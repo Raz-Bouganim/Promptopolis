@@ -106,11 +106,18 @@ export interface AgentPromptEvent extends EventBase {
   readonly text: string;
 }
 
-/** One `query()` turn ended cleanly and the session can still be resumed — the
- *  agent is idle, awaiting a follow-up, NOT gone. `agent.exited` is reserved for
- *  a session that ended abnormally or was stopped. */
+/** One turn ended cleanly. The agent is resumable, NOT gone, but its stream may
+ *  still carry background work and a resumed turn until `agent.stream_closed`.
+ *  `agent.exited` is reserved for a session that ended abnormally or was stopped. */
 export interface AgentTurnFinishedEvent extends EventBase {
   readonly kind: "agent.turn_finished";
+}
+
+/** The session's `query()` stream is over: nothing more arrives until a
+ *  follow-up. Unlike `agent.turn_finished`, this also means no
+ *  background subagent is still running — they live inside that stream. */
+export interface AgentStreamClosedEvent extends EventBase {
+  readonly kind: "agent.stream_closed";
 }
 
 /** The model started a tool call. Drives the walk to a room. */
@@ -198,6 +205,7 @@ export type PromptopolisEvent =
   | SessionStartedEvent
   | AgentPromptEvent
   | AgentTurnFinishedEvent
+  | AgentStreamClosedEvent
   | ToolStartedEvent
   | ToolFinishedEvent
   | AgentThinkingEvent

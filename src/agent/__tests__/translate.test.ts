@@ -419,14 +419,15 @@ describe("translate — subagent dispatch (Task/Agent)", () => {
     expect(child.parentAgentId).toBe("root");
     expect(child.status).toBe("exited");
     expect(child.journal.map((j) => j.tool)).toEqual(["Bash"]);
-    // The root ran the dispatch tool and finished its turn cleanly.
-    expect(world.agents["root"]!.status).toBe("idle");
+    // The root ran the dispatch tool and finished its turn; it goes idle on the
+    // `agent.stream_closed` the session writes, not on anything translated.
+    expect(world.agents["root"]!.status).toBe("waiting");
     expect(world.agents["root"]!.journal.map((j) => j.tool)).toEqual(["Agent"]);
   });
 });
 
 describe("translate + reduce — the full pipe on a recorded stream", () => {
-  it("drives an agent from spawn to idle, walking into the Library", () => {
+  it("drives an agent from spawn to a finished turn, walking into the Library", () => {
     const drafts = sdkStream.flatMap((m) => translate(m, "a1", null));
     const events = stamp(drafts);
 
@@ -439,8 +440,8 @@ describe("translate + reduce — the full pipe on a recorded stream", () => {
 
     const agent = world.agents["a1"]!;
     expect(agent.sessionId).toBe("sess-1");
-    // A clean turn end leaves the agent idle and resumable, not exited.
-    expect(agent.status).toBe("idle");
+    // A clean turn end leaves the agent resumable, not exited.
+    expect(agent.status).toBe("waiting");
     expect(locations).toContain("library");
   });
 });

@@ -60,6 +60,7 @@ export function AgentList({
             <div>tools: {a.activeTools.map((t) => t.tool).join(", ")}</div>
           )}
           {a.thought && <div>💭 {a.thought}</div>}
+          {a.status === "waiting" && <div>… turn done, background work still running</div>}
           {a.status === "idle" && <div>✓ idle — send a follow-up turn</div>}
           {a.pendingPermissions[0] && <div>⏸ awaiting: {a.pendingPermissions[0].tool}</div>}
           {a.exitReason && <div>ended: {a.exitReason}</div>}

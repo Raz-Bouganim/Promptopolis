@@ -601,8 +601,11 @@ describe("reducer — follow-up interaction (session resume)", () => {
     ev({ seq: 12, agentId: "F", kind: "agent.turn_finished" }),
   ];
 
+  const closed = (seq: number): PromptopolisEvent =>
+    ev({ seq, agentId: "F", kind: "agent.stream_closed", source: "system" });
+
   it("a clean turn end leaves the agent idle, not exited", () => {
-    const world = replay(stream.slice(0, 8), initialWorld());
+    const world = replay([...stream.slice(0, 8), closed(9)], initialWorld());
     const agent = world.agents["F"]!;
     expect(agent.status).toBe("idle");
     expect(agent.location).toBe("route");
@@ -628,7 +631,7 @@ describe("reducer — follow-up interaction (session resume)", () => {
   });
 
   it("ends idle again after the follow-up turn, session id retained", () => {
-    const world = replay(stream, initialWorld());
+    const world = replay([...stream, closed(13)], initialWorld());
     const agent = world.agents["F"]!;
     expect(agent.status).toBe("idle");
     expect(agent.promptCount).toBe(2);

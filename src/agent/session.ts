@@ -70,14 +70,16 @@ export interface AgentHandle {
 export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const abort = opts.abortController ?? new AbortController();
   let sessionId: string | null = null;
-  // running: a query() turn is streaming. idle: a turn ended cleanly and the
+  // running: a query() stream is open. idle: the stream ended cleanly and the
   // session is resumable. exited: finished for good, nothing more will run.
+  // Idle follows the stream, not `agent.turn_finished`: a parent whose subagent
+  // runs in the background finishes its turn, then resumes on the same stream.
   let lifecycle: "running" | "idle" | "exited" = "running";
   let stopped = false;
 
-  // `lifecycle` is only ever mutated inside `emit`; read it through this helper
-  // so a call site's earlier `=== "exited"` guard doesn't narrow a later one to
-  // an "unintentional comparison" (the closure write is invisible to TS's CFA).
+  // `lifecycle` is mutated inside closures (`emit`, `runTurn`); read it through
+  // this helper so a call site's earlier `=== "exited"` guard doesn't narrow a
+  // later one to an "unintentional comparison" (TS's CFA can't see those writes).
   const hasExited = (): boolean => lifecycle === "exited";
 
   let logError: Error | null = null;
@@ -95,10 +97,11 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
 
   const emit = (draft: Parameters<typeof log.append>[0]): PromptopolisEvent => {
     const event = log.append(draft);
+    // Subagents' prompts and exits ride this log too; only the root's move the lifecycle.
+    const ours = event.agentId === opts.agentId;
     if (event.kind === "agent.session_started") sessionId = event.sessionId;
-    else if (event.kind === "agent.prompt") lifecycle = "running";
-    else if (event.kind === "agent.turn_finished") lifecycle = "idle";
-    else if (event.kind === "agent.exited") lifecycle = "exited";
+    else if (ours && event.kind === "agent.prompt") lifecycle = "running";
+    else if (ours && event.kind === "agent.exited") lifecycle = "exited";
     owners.track(event);
     opts.onEvent?.(event);
     return event;
@@ -217,6 +220,23 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
           emit(draft);
         }
       }
+      // A `stop()` whose abort ended the iterator without throwing, or a stream
+      // that ended before init: no session id means nothing to resume.
+      if (!hasExited() && (stopped || sessionId === null)) {
+        emit({
+          kind: "agent.exited",
+          source: "system",
+          agentId: opts.agentId,
+          sessionId,
+          code: null,
+          reason: stopped ? "stopped" : "ended before the session started",
+        });
+      }
+      // Idle first: an `onEvent` handler may `stop()` on this very event.
+      if (!hasExited()) lifecycle = "idle";
+      // Also after an errored `result` exit: that ends a turn, not the stream,
+      // so background subagents may have run until here.
+      emit({ kind: "agent.stream_closed", source: "system", agentId: opts.agentId, sessionId });
     } catch (err) {
       const aborted = abort.signal.aborted || (err instanceof Error && err.name === "AbortError");
 
@@ -244,6 +264,10 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
           code: null,
           ...(logError ? { reason: "log write failed" } : aborted ? { reason: "stopped" } : {}),
         });
+      } else {
+        // Exited on an errored `result` while the stream ran on; its background
+        // subagents end here.
+        emit({ kind: "agent.stream_closed", source: "system", agentId: opts.agentId, sessionId });
       }
     }
   };
@@ -308,7 +332,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     if (stopped) return;
     stopped = true;
     if (lifecycle === "idle") {
-      // No streaming turn to abort — close the idle session with a clean exit.
+      // No open stream to abort — close the idle session with a clean exit.
       emit({
         kind: "agent.exited",
         source: "system",

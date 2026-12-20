@@ -133,6 +133,10 @@ select:disabled {
   color: var(--status-bad);
 }
 
+.status-waiting {
+  color: var(--status-active);
+}
+
 .status-idle {
   color: var(--status-idle);
 }

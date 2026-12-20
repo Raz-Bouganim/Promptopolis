@@ -17,7 +17,8 @@ export type AgentStatus =
   | "working" // one or more tool calls are in flight
   | "blocked" // a canUseTool request is pending on the user
   | "erroring" // last tool result was an error
-  | "idle" // a turn finished cleanly; session resumable, awaiting a follow-up
+  | "waiting" // turn finished, stream still open: background work runs and it may resume
+  | "idle" // the session's stream closed cleanly; resumable, awaiting a follow-up
   | "exited";
 
 export interface ActiveTool {

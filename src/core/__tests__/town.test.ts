@@ -93,6 +93,7 @@ describe("townBuildings", () => {
         ev({ seq: 2, agentId: "ext", kind: "agent.exited", code: 0 }),
         spawn(1, "idl", "/repo"),
         ev({ seq: 2, agentId: "idl", kind: "agent.turn_finished" }),
+        ev({ seq: 3, agentId: "idl", kind: "agent.stream_closed" }),
       ),
     );
     expect(win).toMatchObject({ needsAttention: 1, busy: 1, done: 2 });
