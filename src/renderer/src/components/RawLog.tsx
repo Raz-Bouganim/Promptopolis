@@ -80,6 +80,8 @@ function summarize(e: PromptopolisEvent): string {
     case "agent.prompt":
       return `“${firstLine(e.text)}”`;
     case "agent.turn_finished":
+      return "turn finished";
+    case "agent.stream_closed":
       return "idle — awaiting follow-up";
     case "session.compacted":
       return e.trigger ?? "";

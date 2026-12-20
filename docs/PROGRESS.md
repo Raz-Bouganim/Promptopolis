@@ -16,8 +16,7 @@ code-conventions authority; keep `npm run check` green before every commit.
 building states, replay scrub). Art direction follows the Promptopolis brand (Horizon P logo +
 palette, PR #8). Propose a task and wait for a go.
 
-Other open follow-ups: Agent SDK 0.3.306 → current (own PR, verify with a real `npm run
-spike`); Electron hardening (`sandbox: false` in `main/index.ts`, add `setWindowOpenHandler` +
+Other open follow-ups: Electron hardening (`sandbox: false` in `main/index.ts`, add `setWindowOpenHandler` +
 `will-navigate` guards).
 
 Backlog, in rough priority order:
@@ -83,6 +82,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-20** — Background work (Agent SDK 0.3.348, PR #7 merged): after a turn the agent
+  is `waiting` until its stream closes (new `agent.stream_closed` event), so a parent with a
+  background subagent or Bash keeps its resumed answer; subagents still live when the stream
+  closes or the session is torn down are ended; a subagent's own exit no longer marks the root
+  session finished; `stop()` aborts that open stream.
 - **2026-12-15** — Project stabilization. PR #4: CI (`check` + `build`, Ubuntu + macOS),
   Dependabot (weekly, grouped, majors ignored, Agent SDK separate), npm audit 13 → 0, Electron
   45.0 → 45.7, Node pinned (`.nvmrc`, `engines`), README. Repo settings: Dependabot alerts +
@@ -102,6 +106,11 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-20** — **`idle` means the stream closed, not the turn finished.** Between
+  `agent.turn_finished` and `agent.stream_closed` the agent is `waiting`: background work (a
+  subagent, a backgrounded Bash) runs in that stream and the SDK resumes the agent on it.
+  Deriving `waiting` from live subagent sprites instead missed background Bash and could stick
+  on a child whose `task_notification` never came.
 - **2026-09-11** — **The encounter dialog's quantification never touches the filesystem** — no
   glob expansion, no `fs.readdir` walk to turn `rm -rf ./dist` into a real "214 files" count.
   `toolImpact` derives its count from the raw input text alone (line counts, literal `rm`

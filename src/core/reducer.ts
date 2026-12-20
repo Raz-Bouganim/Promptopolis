@@ -16,6 +16,7 @@
 
 import type { PromptopolisEvent, RateLimitUpdatedEvent } from "./events.ts";
 import { roomForTool } from "./rooms.ts";
+import { settleTethered } from "./tethered.ts";
 import { bubbleLine } from "./text/bubble-line.ts";
 import { toolKind, toolTarget } from "./text/tool-labels.ts";
 import {
@@ -114,7 +115,7 @@ export function reduce(state: WorldState, event: PromptopolisEvent): WorldState 
   const next: WorldState = {
     ...state,
     maxSeqSeen: Math.max(state.maxSeqSeen, event.seq),
-    agents: { ...state.agents, [event.agentId]: agent },
+    agents: settleTethered({ ...state.agents, [event.agentId]: agent }, event),
   };
 
   if (event.kind !== "rate_limit.updated") return next;
@@ -208,8 +209,19 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     }
 
     case "agent.turn_finished":
-      // The turn is done but the session is resumable — idle, not gone. Keep
-      // `thought` so the last thing it said stays in the bubble while it waits.
+      // The turn is done, but its stream stays open while background work
+      // (a subagent, a backgrounded Bash) runs, and the agent may resume on it.
+      // `agent.stream_closed` makes it idle. Keep `thought` in the bubble.
+      return {
+        ...base,
+        status: "waiting",
+        location: "route",
+        activeTools: [],
+        pendingPermissions: [],
+        refusedToolCallIds: [],
+      };
+
+    case "agent.stream_closed":
       return {
         ...base,
         status: "idle",

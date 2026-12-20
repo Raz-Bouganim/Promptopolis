@@ -53,9 +53,12 @@ const handle = spawnAgent({
       `#${String(event.seq).padStart(3, "0")} ${event.kind.padEnd(22)} ` +
         (a ? `${a.location.padEnd(8)} ${a.status.padEnd(9)}${who}` : ""),
     );
-    // One-shot: the spike proves the pipe for a single turn. The agent now goes
-    // `idle` (session resumable) rather than exiting, so end it explicitly.
-    if (event.kind === "agent.turn_finished") handle.stop();
+    // One-shot: the spike proves the pipe for a single prompt, then ends the
+    // session explicitly. Wait for the stream, not `turn_finished`: a root
+    // with a background subagent resumes and finishes another turn first.
+    if (event.kind === "agent.stream_closed") {
+      handle.stop();
+    }
   },
 });
 

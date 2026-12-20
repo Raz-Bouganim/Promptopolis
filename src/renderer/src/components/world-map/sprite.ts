@@ -14,6 +14,7 @@ const STATUS_TINT: Record<AgentStatus, number> = {
   working: 0x7fd7a5,
   blocked: 0xffcf5c,
   erroring: 0xff7a7a,
+  waiting: 0x9aa0d8,
   idle: 0x6f77b0,
   exited: 0x55566f,
 };
@@ -54,6 +55,7 @@ function bubbleText(a: AgentState): string {
   if (a.pendingPermissions[0]) return `wait: ${a.pendingPermissions[0].tool}`;
   if (a.activeTools[0]) return a.activeTools[0].tool;
   if (a.exitReason) return a.exitReason;
+  if (a.status === "waiting") return "· background work ·";
   if (a.status === "idle") return "· idle ·";
   return "";
 }
