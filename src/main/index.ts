@@ -5,11 +5,12 @@
  *
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
- * it — so swapping Electron for Tauri later means rewriting only this file and
- * the preload.
+ * it — so swapping Electron for Tauri later means rewriting only this file,
+ * `window-guards.ts` and the preload.
  */
 
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { BrowserWindow, app, ipcMain } from "electron";
 import {
   IPC,
@@ -21,11 +22,15 @@ import {
   type StopAgentRequest,
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
+import { lockToAppPage } from "./window-guards.ts";
 
 const isDev = !app.isPackaged;
 
 // The app icon lives at the repo root, two levels up from the built `out/main/`.
 const ICON_PATH = join(__dirname, "../../resources/icon.png");
+
+const devServerUrl = isDev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
+const APP_URL = devServerUrl ?? pathToFileURL(join(__dirname, "../renderer/index.html")).href;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -44,10 +49,12 @@ function createWindow(): void {
     backgroundColor: "#13201f",
     icon: ICON_PATH,
     webPreferences: {
-      preload: join(__dirname, "../preload/index.mjs"),
-      sandbox: false,
+      preload: join(__dirname, "../preload/index.cjs"),
+      sandbox: true,
     },
   });
+
+  lockToAppPage(win.webContents, APP_URL);
 
   win.on("closed", () => {
     // No renderer to answer encounters any more — fail them closed and end the
@@ -64,11 +71,7 @@ function createWindow(): void {
     supervisor.failAllAsks();
   });
 
-  if (isDev && process.env["ELECTRON_RENDERER_URL"]) {
-    void win.loadURL(process.env["ELECTRON_RENDERER_URL"]);
-  } else {
-    void win.loadFile(join(__dirname, "../renderer/index.html"));
-  }
+  void win.loadURL(APP_URL);
 
   mainWindow = win;
 }
