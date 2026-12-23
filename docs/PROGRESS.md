@@ -16,9 +16,6 @@ code-conventions authority; keep `npm run check` green before every commit.
 building states, replay scrub). Art direction follows the Promptopolis brand (Horizon P logo +
 palette, PR #8). Propose a task and wait for a go.
 
-Other open follow-ups: Electron hardening (`sandbox: false` in `main/index.ts`, add `setWindowOpenHandler` +
-`will-navigate` guards).
-
 Backlog, in rough priority order:
 - **Map identity ring is thin / buried** (2026-09-05 QA pass): the per-agent accent ring in
   `components/world-map/sprite.ts` (1.5px, `r+2`) is drowned by the status ring (`r+4`) +
@@ -563,8 +560,10 @@ _Things learned the hard way. One line each — what broke, and what fixed it._
 - **Node native TS stripping rejects TS-only syntax** — constructor parameter properties
   (`constructor(private x)`) throw `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`. Use explicit field
   declarations. Also needs `.ts` on every relative import.
-- **electron-vite emits the preload as `index.mjs`** (package is `"type": "module"`), not
-  `index.js` — `BrowserWindow` `preload:` path must say `.mjs`.
+- **The preload must be CommonJS (`index.cjs`)** — the window is sandboxed, and a sandboxed
+  preload can't be an ES module. electron-vite defaults to `.mjs` here (package is
+  `"type": "module"`), so `electron.vite.config.ts` pins `formats: ["cjs"]`. A preload that fails
+  to load looks like an empty world: check that `window.promptopolis` exists.
 - **`tsconfig` needed `allowImportingTsExtensions` + `noEmit` + `jsx: react-jsx`** once explicit
   extensions and TSX landed; `@types/node` + `types: ["node"]` for the Node built-ins.
 - **The Agent SDK's `allowedTools` means auto-approve, not restrict** — the option that caps the
