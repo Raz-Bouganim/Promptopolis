@@ -22,7 +22,7 @@ function expire(agents: Agents, rootId: string, reason: string): Agents {
       activeTools: [],
       pendingPermissions: [],
       refusedToolCallIds: [],
-      location: "route",
+      location: "hall",
     };
   }
   return next;

@@ -43,8 +43,12 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
       </div>
 
       <div className={styles.focusMeta}>
-        <span className="room">📍 {agent.location}</span>
-        <span>·</span>
+        {agent.status !== "exited" && (
+          <>
+            <span className="room">📍 {agent.location}</span>
+            <span>·</span>
+          </>
+        )}
         <span>
           {agent.promptCount} turn{agent.promptCount === 1 ? "" : "s"}
         </span>

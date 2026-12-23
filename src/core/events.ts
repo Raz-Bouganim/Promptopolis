@@ -26,11 +26,9 @@ export const SCHEMA_VERSION = 1 as const;
  *  wired through the same reducer so adding them later is data, not plumbing. */
 export type EventSource = "agent" | "repo" | "system" | "user";
 
-/** The rooms that exist in Phase 0. `route` is not a room — it is the default
- *  "between rooms / thinking / idle" location a sprite occupies when no tool
- *  places it somewhere specific. */
 export type Room = "library" | "forge" | "gym" | "center";
-export type Location = Room | "route";
+/** `hall` is not a room: agents arrive, wait and idle there, and do work no room covers. */
+export type Location = Room | "hall";
 
 /** Raw tool input, as emitted by the SDK. Kept whole and opaque so
  *  classification can improve later without a schema change. */

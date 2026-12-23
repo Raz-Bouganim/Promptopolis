@@ -41,8 +41,12 @@ export function AgentList({
           <AgentDot agentId={a.id} /> <strong className={styles.name}>{a.name}</strong>{" "}
           <span>({a.agentClass})</span>
           {" — "}
-          <span className="room">{a.location}</span>
-          {" · "}
+          {a.status !== "exited" && (
+            <>
+              <span className="room">{a.location}</span>
+              {" · "}
+            </>
+          )}
           <span className={`status-${a.status}`}>{a.status}</span>
           {a.promptCount > 1 && <span> · {a.promptCount} turns</span>}
           {a.status !== "exited" && (
