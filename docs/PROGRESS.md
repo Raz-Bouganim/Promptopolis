@@ -17,8 +17,9 @@ World plan Raz approved on 2026-12-23:
 
 1. Truthful map — rooms from shell commands, the hall, unique names, finished agents leave. Done.
 2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
-   `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). **Next.**
+   `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). Done.
 3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
+   **Next.** Then one Mac check with a real login: HP moves in a real run, and the town fills in.
 4. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
 5. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 6. After the first version — replay scrub, then levels and badges. Fences come later too.
@@ -84,6 +85,8 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-23** — World step 2, honest agents: HP bar from `getContextUsage` (new
+  `context.measured` event), a class guide under the composer, class limits in a `PreToolUse` hook.
 - **2026-12-23** — World step 1, truthful map: a shell-command-to-room table, the hall in the
   middle of the map with its own label strip, suggested and enforced unique agent names, exited
   agents off the map.
@@ -111,6 +114,14 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-23** — **HP is the room left before compaction, not of the full window.** The limit is
+  `maxTokens` minus the auto-compact buffer, so an empty bar means "compacts now". `modelUsage`'s
+  `contextWindow` is not a substitute: it said 1M where the session's real maximum was 400k.
+- **2026-12-23** — **Class limits are a `PreToolUse` hook with `onFailure: "block"`**, no longer part
+  of `canUseTool`. Reproduced first: with `Bash(*)` in the user's settings, `canUseTool` was never
+  called and a write ran. The hook also makes every class but Builder ask before an MCP tool, which
+  the `tools` cap doesn't cover. `cd` joined the Runner and Keeper lists, since the hook now also
+  sees the read-only commands Claude Code used to approve by itself.
 - **2026-12-23** — **`Location` is a room or `"hall"`; `route` is gone.** Work no room covers
   (`npm install`, web, MCP, dispatching a subagent) moves the agent to the hall instead of leaving
   it wherever it last was, which claimed the wrong kind of work. Locations are derived, never
@@ -377,6 +388,10 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 ## Gotchas
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
+
+- **The real CLI can be tested without a login:** point `ANTHROPIC_BASE_URL` at a small local server
+  that streams a scripted Messages API reply, with a dummy `ANTHROPIC_API_KEY` and a throwaway
+  `HOME`. Hooks, permissions and `getContextUsage` all behave for real; only the model is fake.
 
 - **`javascript_tool` reads the DOM synchronously, before React has flushed.** Pushing an event
   and reading `document.body.innerText` in the SAME call returns the PREVIOUS render — it looks

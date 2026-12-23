@@ -1,5 +1,11 @@
-.bar {
+.composer {
   grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -20,11 +26,9 @@
 }
 
 .notice {
-  grid-column: 1 / -1;
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-top: -4px;
 }
 
 .noticeText {

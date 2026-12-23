@@ -12,6 +12,8 @@ import type { AgentClassPolicy } from "./policy.ts";
  *  it is confirmed the SDK's `tools` cap propagates into a subagent. */
 export const builder: AgentClassPolicy = {
   name: "Builder",
+  purpose: "writes the code",
+  mcp: "settings",
   tools: [
     "Read",
     "Grep",

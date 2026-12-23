@@ -4,5 +4,7 @@ import type { AgentClassPolicy } from "./policy.ts";
  *  of drifting into a rewrite. */
 export const reviewer: AgentClassPolicy = {
   name: "Reviewer",
+  purpose: "finds problems",
+  mcp: "ask",
   tools: ["Read", "Grep", "Glob"],
 };
