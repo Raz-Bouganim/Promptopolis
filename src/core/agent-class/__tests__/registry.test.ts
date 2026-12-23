@@ -125,6 +125,39 @@ describe("bashCommandAllowed — default-deny allow-list for Runner / Keeper", (
     }
   });
 
+  it("lets a Keeper commit with a quoted or heredoc message", () => {
+    for (const cmd of [
+      'git commit -m "guard: a -> b; see `notes`"'.replaceAll("`", "'"),
+      "git commit -m \"$(cat <<'EOF'\nFix the map\n\nIt's done; `ls` works -> yes\nEOF\n)\"",
+      "git commit -F - <<'EOF'\nFix the map\nEOF",
+      "find . -name '*.ts' -print",
+    ]) {
+      expect(bashCommandAllowed("Keeper", cmd), cmd).toEqual({ ok: true });
+    }
+  });
+
+  it("refuses a Runner or Keeper write hidden behind an allowed command", () => {
+    for (const cls of ["Runner", "Keeper"]) {
+      for (const cmd of [
+        "echo $(rm x)",
+        'git log "$(rm x)"',
+        "echo `rm x`",
+        "cat <(rm x)",
+        "echo x > file",
+        "git log >> notes.txt",
+        "find . -delete",
+        "find 'a;b' -delete",
+        "find . -fprint0 out",
+        "find . -ok rm {} \\;",
+        "find . $(echo -delete)",
+        'A="x git log" rm y',
+        "cat <<EOF > file\nx\nEOF",
+      ]) {
+        expect(bashCommandAllowed(cls, cmd).ok, `${cls}: ${cmd}`).toBe(false);
+      }
+    }
+  });
+
   it("does not constrain a Builder or an unknown class", () => {
     expect(bashCommandAllowed("Builder", "rm -rf dist && echo x > y")).toEqual({
       ok: true,

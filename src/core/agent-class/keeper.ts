@@ -1,4 +1,4 @@
-import { ENV_PREFIX } from "./bash-guard.ts";
+import { ENV_PREFIX, FIND_WITH_SUBSTITUTION, FIND_WRITES } from "./bash-guard.ts";
 import type { AgentClassPolicy } from "./policy.ts";
 
 /** The only class allowed to write history. Nothing lands without passing the
@@ -15,6 +15,8 @@ export const keeper: AgentClassPolicy = {
         `${ENV_PREFIX}(?:cat|less|head|tail|grep|rg|ls|find|diff|wc|stat|pwd|echo|true)(?:\\s|$)`,
       ),
     ],
+    // Commit messages usually arrive as one.
+    allowHeredoc: true,
     // Keeper writes history — not config, not hooks, not `-c` overrides that
     // turn a pager or hook into a shell. Those are how "only git" becomes
     // "arbitrary code".
@@ -22,6 +24,8 @@ export const keeper: AgentClassPolicy = {
       /\bgit\s+config\b(?![^|;&]*--get\b)/,
       /\bgit\s+-c\s+\S*(?:pager|hooksPath|editor|sshCommand|askpass)/i,
       /\bgit\s+(?:filter-branch|filter-repo)\b/,
+      FIND_WRITES,
+      FIND_WITH_SUBSTITUTION,
     ],
     reason: "Keeper may only run git (plus read-only inspection).",
   },
