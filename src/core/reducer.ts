@@ -15,7 +15,7 @@
  */
 
 import type { PromptopolisEvent, RateLimitUpdatedEvent } from "./events.ts";
-import { roomForTool } from "./rooms.ts";
+import { locationForTool } from "./rooms.ts";
 import { settleTethered } from "./tethered.ts";
 import { bubbleLine } from "./text/bubble-line.ts";
 import { toolKind, toolTarget } from "./text/tool-labels.ts";
@@ -66,7 +66,7 @@ function blankAgent(id: string): AgentState {
     cwd: "",
     sessionId: null,
     parentAgentId: null,
-    location: "route",
+    location: "hall",
     status: "spawning",
     thought: null,
     activeTools: [],
@@ -153,7 +153,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       // A subagent's `agent.spawned` (from `task_started`) normally arrives
       // before any of its own events — but a partial-log replay or a
       // snapshot+live overlap can deliver a child tool call first, creating a
-      // blank agent that has already progressed. Only reset to spawning/route
+      // blank agent that has already progressed. Only reset to spawning/hall
       // when this really is the agent's first event; otherwise keep the
       // identity fields and leave the live status alone.
       const fresh = prev.lastSeq === 0;
@@ -164,7 +164,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         cwd: event.cwd,
         parentAgentId: event.parentAgentId ?? prev.parentAgentId,
         status: fresh ? "spawning" : prev.status,
-        location: fresh ? "route" : prev.location,
+        location: fresh ? "hall" : prev.location,
       };
     }
 
@@ -215,7 +215,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       return {
         ...base,
         status: "waiting",
-        location: "route",
+        location: "hall",
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
@@ -225,14 +225,13 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       return {
         ...base,
         status: "idle",
-        location: "route",
+        location: "hall",
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
       };
 
     case "tool.started": {
-      const room = roomForTool(event.tool, event.input);
       const alreadyActive = base.activeTools.some((t) => t.toolCallId === event.toolCallId);
       // A re-delivered start (snapshot + live overlap) for a call already in the
       // trail — even one that has since finished — must not add a second row.
@@ -264,7 +263,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
             }),
         journal: alreadyJournaled ? base.journal : [...base.journal, journalEntry],
         // Location follows the most recently started tool.
-        location: room ?? base.location,
+        location: locationForTool(event.tool, event.input),
         thought: null,
       };
     }
@@ -370,7 +369,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
-        location: "route",
+        location: "hall",
       };
 
     default: {

@@ -36,9 +36,8 @@ after the spike.
 - All art original or CC0. No Nintendo assets, names or fonts.
 
 ## Current phase
-**Between phases.** Phases 0-2 (spike, Legibility, Parallel) are done. Next: **Phase 3 —
-World** (character creation, real art, progression, building states, replay scrub). Pick the
-task with the user via `/kickoff`.
+**Phase 3 — World**, built one step per PR from an approved plan; the steps and the next one
+are in `docs/PROGRESS.md`. Phases 0-2 are done.
 
 ## Session hygiene
 - `/kickoff` at the start of a session, `/wrap-up` at the end.

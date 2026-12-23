@@ -5,8 +5,8 @@ import { Container, Graphics } from "pixi.js";
 import type { Location } from "../../../../core/events.ts";
 import { agentColor } from "../../../../core/text/agent-color.ts";
 import type { AgentState, WorldState } from "../../../../core/world.ts";
-import { agentList } from "../../../../core/selectors.ts";
-import { ROOMS, tileRoom } from "./geometry.ts";
+import { agentsOnMap } from "../../../../core/selectors.ts";
+import { ROOMS, roomInterior, tileRoom } from "./geometry.ts";
 import { drawSprite, makeSprite, type Sprite } from "./sprite.ts";
 
 export interface RenderContext {
@@ -20,9 +20,7 @@ export interface RenderContext {
 }
 
 export function renderAgents(world: WorldState, ctx: RenderContext): void {
-  const visible = agentList(world).filter(
-    (a) => ctx.focusedProject === null || a.cwd === ctx.focusedProject,
-  );
+  const visible = agentsOnMap(world, ctx.focusedProject);
 
   const byRoom = new Map<Location, AgentState[]>();
   for (const a of visible) {
@@ -33,22 +31,20 @@ export function renderAgents(world: WorldState, ctx: RenderContext): void {
 
   const seen = new Set<string>();
   for (const [loc, agents] of byRoom) {
-    const room = ROOMS[loc] ?? ROOMS.route;
-    const innerW = room.w - 24;
-    const innerTop = room.y + 26;
-    const { cols, cellW, cellH } = tileRoom(agents.length, innerW, room.h - 34);
+    const inner = roomInterior(ROOMS[loc]);
+    const { cols, cellW, cellH } = tileRoom(agents.length, inner.w, inner.h);
 
     agents.forEach((a, i) => {
       seen.add(a.id);
       const sprite = getSprite(ctx, a.id);
-      const x = room.x + 12 + cellW * ((i % cols) + 0.5);
-      const y = innerTop + cellH * (Math.floor(i / cols) + 0.5);
+      const x = inner.x + cellW * ((i % cols) + 0.5);
+      const y = inner.y + cellH * (Math.floor(i / cols) + 0.5);
       drawSprite(sprite, a, x, y, cellW, a.id === ctx.selectedId);
     });
   }
 
-  drawTethers(world, ctx, seen);
   disposeMissing(ctx.sprites, seen);
+  drawTethers(visible, ctx);
 }
 
 function getSprite(ctx: RenderContext, id: string): Sprite {
@@ -64,15 +60,15 @@ function getSprite(ctx: RenderContext, id: string): Sprite {
 /** A thin line from each subagent to its parent, in the child's identity
  *  colour. Drawn into `ctx.tethers`, which sits at the back of the layer so it
  *  paints beneath every sprite. */
-function drawTethers(world: WorldState, ctx: RenderContext, seen: Set<string>): void {
+function drawTethers(visible: readonly AgentState[], ctx: RenderContext): void {
   ctx.tethers.clear();
-  for (const a of agentList(world)) {
-    if (a.parentAgentId === null || !seen.has(a.id)) continue;
+  for (const a of visible) {
+    if (a.parentAgentId === null) continue;
     const child = ctx.sprites.get(a.id);
     const parent = ctx.sprites.get(a.parentAgentId);
     if (!child || !parent) continue;
 
-    const faded = a.status === "exited" || parent.container.alpha < 1;
+    const faded = parent.container.alpha < 1;
     const color = agentColor(a.id);
     ctx.tethers
       .moveTo(child.container.x, child.container.y)

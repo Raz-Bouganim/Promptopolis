@@ -6,6 +6,7 @@
  */
 
 import { useRef, useState } from "react";
+import { isNameTaken, suggestedName } from "../../../core/agent-names.ts";
 import { knownClasses } from "../../../core/agent-class/registry.ts";
 import type { WorldState } from "../../../core/world.ts";
 
@@ -14,6 +15,8 @@ const CLASSES = knownClasses();
 export interface Composer {
   classes: readonly string[];
   name: string;
+  /** Used when the name field is left blank. */
+  namePlaceholder: string;
   agentClass: string;
   cwd: string;
   prompt: string;
@@ -47,7 +50,8 @@ export function useComposer(
   selectedId: string | null,
   setSelectedId: (id: string | null) => void,
 ): Composer {
-  const [name, setName] = useState("Rowan");
+  // `null` until typed, so the field follows the next free name.
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [agentClass, setAgentClass] = useState(CLASSES[0] ?? "Builder");
   const [cwd, setCwd] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -64,6 +68,7 @@ export function useComposer(
   // A known-exited agent can't take another turn, so fall back to spawning.
   const followMode = selectedId !== null && selected?.status !== "exited";
   const targetName = selected?.name ?? "agent";
+  const suggestion = suggestedName(world);
 
   const send = async (): Promise<void> => {
     if (!prompt.trim() || sending.current) return;
@@ -84,6 +89,12 @@ export function useComposer(
         setNotice("a repo path is required to spawn an agent");
         return;
       }
+      const typed = (typedName ?? "").trim();
+      const name = typed === "" ? suggestion : typed;
+      if (isNameTaken(world, name)) {
+        setNotice(`${name} is already working here. Pick another name, like ${suggestion}`);
+        return;
+      }
       const { agentId } = await window.promptopolis.spawnAgent({
         name,
         agentClass,
@@ -91,6 +102,7 @@ export function useComposer(
         prompt,
       });
       setPrompt("");
+      setTypedName(null);
       // Target the new agent so the next turn continues its session.
       setSelectedId(agentId);
     } finally {
@@ -114,11 +126,12 @@ export function useComposer(
 
   return {
     classes: CLASSES,
-    name,
+    name: followMode ? targetName : (typedName ?? suggestion),
+    namePlaceholder: suggestion,
     agentClass,
     cwd,
     prompt,
-    setName,
+    setName: setTypedName,
     setAgentClass,
     setCwd,
     setPrompt,

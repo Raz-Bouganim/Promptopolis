@@ -23,7 +23,7 @@ export function Composer({ composer, showNewButton }: ComposerProps): JSX.Elemen
         <input
           value={c.name}
           onChange={(e) => c.setName(e.target.value)}
-          placeholder="name"
+          placeholder={c.namePlaceholder}
           disabled={c.followMode}
         />
         <select

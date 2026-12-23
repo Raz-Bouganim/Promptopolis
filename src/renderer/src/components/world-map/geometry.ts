@@ -15,7 +15,11 @@ const CANVAS_MARGIN = 4;
 const SLOT_MIN_W = 66;
 /** Rows never compress past this — columns narrow instead, so stacked rows
  *  can't overprint each other's labels. */
-const SLOT_ROW_H = 50;
+const SLOT_ROW_H = 54;
+/** Strip at the top of each room kept clear for its label. */
+const LABEL_H = 26;
+const PAD_X = 12;
+const PAD_BOTTOM = 8;
 
 interface RoomRect {
   x: number;
@@ -28,12 +32,22 @@ interface RoomRect {
 
 /** Room layout, mirroring `core/rooms.ts` — adding a room is a row here + there. */
 export const ROOMS: Record<Location, RoomRect> = {
-  library: { x: 16, y: 16, w: 280, h: 168, label: "LIBRARY", color: 0x2b3a67 },
-  forge: { x: 304, y: 16, w: 280, h: 168, label: "FORGE", color: 0x6b3a1e },
-  gym: { x: 16, y: 192, w: 280, h: 168, label: "GYM", color: 0x27492f },
-  center: { x: 304, y: 192, w: 280, h: 168, label: "CENTER", color: 0x5c2a44 },
-  route: { x: 16, y: 368, w: 568, h: 56, label: "ROUTE", color: 0x33354a },
+  library: { x: 16, y: 16, w: 280, h: 152, label: "LIBRARY", color: 0x2b3a67 },
+  forge: { x: 304, y: 16, w: 280, h: 152, label: "FORGE", color: 0x6b3a1e },
+  gym: { x: 16, y: 272, w: 280, h: 152, label: "GYM", color: 0x27492f },
+  center: { x: 304, y: 272, w: 280, h: 152, label: "CENTER", color: 0x5c2a44 },
+  hall: { x: 16, y: 176, w: 568, h: 88, label: "HALL", color: 0x33354a },
 };
+
+/** The part of a room agents stand in, below its label. */
+export function roomInterior(room: RoomRect): Pick<RoomRect, "x" | "y" | "w" | "h"> {
+  return {
+    x: room.x + PAD_X,
+    y: room.y + LABEL_H,
+    w: room.w - PAD_X * 2,
+    h: room.h - LABEL_H - PAD_BOTTOM,
+  };
+}
 
 interface Tiling {
   cols: number;

@@ -12,18 +12,23 @@ name, window title, icon, favicon, color tokens), and the GitHub repo is now
 PokeHub. CI must be green to merge into `main` (ruleset). `docs/STANDARDS.md` is the
 code-conventions authority; keep `npm run check` green before every commit.
 
-**START HERE next session:** **Phase 3** (World: character creation, real art, progression,
-building states, replay scrub). Art direction follows the Promptopolis brand (Horizon P logo +
-palette, PR #8). Propose a task and wait for a go.
+**START HERE next session:** **Phase 3 (World)** is under way, one PR per step, following the
+World plan Raz approved on 2026-12-23:
+
+1. Truthful map — rooms from shell commands, the hall, unique names, finished agents leave. Done.
+2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
+   `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). **Next.**
+3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
+4. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
+5. You and your roster — character creation, inherited role, `.claude/agents` read and save.
+6. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
 - **Map identity ring is thin / buried** (2026-09-05 QA pass): the per-agent accent ring in
   `components/world-map/sprite.ts` (1.5px, `r+2`) is drowned by the status ring (`r+4`) +
-  selection ring (`r+7`), and vanishes on `exited` agents (container alpha 0.4). Needs an
-  art-direction call — defer to Phase 3 unless it bites sooner.
+  selection ring (`r+7`). Fold into the real-art step.
 - Swap the hand-rolled `Markdown.tsx` for `react-markdown` **only if** the transcript becomes
   central and the mini-renderer's gaps (nested lists, task lists) start to bite. Not now.
-- UI refactor / real art is **Phase 3**, not now — acknowledged and deferred on purpose.
 
 Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archive.md`, 2026-09-05):
 - `docs/STANDARDS.md` is the code-conventions doc (architecture boundaries, sanctioned design
@@ -79,6 +84,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-23** — World step 1, truthful map: a shell-command-to-room table, the hall in the
+  middle of the map with its own label strip, suggested and enforced unique agent names, exited
+  agents off the map.
 - **2026-12-20** — Background work (Agent SDK 0.3.348, PR #7 merged): after a turn the agent
   is `waiting` until its stream closes (new `agent.stream_closed` event), so a parent with a
   background subagent or Bash keeps its resumed answer; subagents still live when the stream
@@ -102,6 +110,16 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-08-29** — Vision and architecture specified; Phase 0 scaffold built.
 
 ## Decisions
+
+- **2026-12-23** — **`Location` is a room or `"hall"`; `route` is gone.** Work no room covers
+  (`npm install`, web, MCP, dispatching a subagent) moves the agent to the hall instead of leaving
+  it wherever it last was, which claimed the wrong kind of work. Locations are derived, never
+  logged, so old logs replay unchanged.
+- **2026-12-23** — **Shell commands get a room from the programs they run** (`core/bash-rooms.ts`),
+  not from words anywhere in the text. Its parser is separate from the class guard's
+  `bashSegments` on purpose: that one must over-split to stay safe, this one must ignore quotes.
+- **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards still
+  count them; that view is rebuilt in step 3.
 
 - **2026-12-20** — **`idle` means the stream closed, not the turn finished.** Between
   `agent.turn_finished` and `agent.stream_closed` the agent is `waiting`: background work (a
@@ -658,3 +676,5 @@ _Decisions made in a session that contradict the spec. Recorded here, not edited
   unverified. If that propagation holds, Scout + Reviewer are the natural next classes to allow
   (read-only fan-out). A hard guarantee for a delegating restricted class still ultimately
   needs the read-only-filesystem-per-class item already noted above.
+- VISION's **Route** ("thinking, idle") is now the hall: a central space every room opens onto,
+  which also holds work that has no room yet.

@@ -42,7 +42,7 @@ describe("reducer — replay from a real log file", () => {
       const loc = world.agents["scout-1"]?.location;
       if (loc && seen.at(-1) !== loc) seen.push(loc);
     }
-    expect(seen).toEqual(["route", "library", "forge", "gym", "route"]);
+    expect(seen).toEqual(["hall", "library", "forge", "gym", "hall"]);
   });
 
   it("marks the agent blocked while a permission request is pending", () => {
@@ -469,13 +469,13 @@ describe("reducer — subagent tethering", () => {
     );
     expect(world.agents["sub-toolu_1"]!.location).toBe("library");
     expect(world.agents["sub-toolu_1"]!.status).toBe("working");
-    expect(world.agents["P"]!.location).toBe("route");
+    expect(world.agents["P"]!.location).toBe("hall");
   });
 
   it("tolerates the child's agent.spawned arriving AFTER its first tool call", () => {
     // Partial-log replay / snapshot+live overlap: a blank child agent is created
     // by the out-of-order tool call and has already progressed. The late spawn
-    // fills in identity without yanking it back to spawning/route.
+    // fills in identity without yanking it back to spawning/hall.
     const world = replay(
       [
         parentSpawn,
@@ -608,7 +608,7 @@ describe("reducer — follow-up interaction (session resume)", () => {
     const world = replay([...stream.slice(0, 8), closed(9)], initialWorld());
     const agent = world.agents["F"]!;
     expect(agent.status).toBe("idle");
-    expect(agent.location).toBe("route");
+    expect(agent.location).toBe("hall");
     expect(agent.activeTools).toEqual([]);
     expect(agent.exitCode).toBeNull();
     // the last thing it said stays in the bubble while it waits
