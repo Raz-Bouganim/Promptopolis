@@ -222,6 +222,9 @@ Global error rules apply (typed results for expected failures, throw only for
 - **`npm run check`** = `typecheck` + `lint` (`--max-warnings 0`) + `format:check`
   + `test`. Run it before every commit. CI (`.github/workflows/ci.yml`) runs
   `check` + `build` on Ubuntu and macOS for every PR and every push to `main`.
+- **CodeQL** (`.github/workflows/codeql.yml`) scans our own TypeScript and the workflow files for
+  security bugs on every PR, every push to `main` and weekly. Results are in the repo's Security
+  tab: fix each one, or dismiss it there with a reason.
 - **Dependabot** (`.github/dependabot.yml`) opens one grouped minor/patch PR a
   week for npm and one for GitHub Actions. Majors are ignored (upgraded by hand,
   on purpose). The Agent SDK always gets its own PR, never grouped — its stream
