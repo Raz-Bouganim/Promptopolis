@@ -15,12 +15,18 @@ concurrency:
 jobs:
   check:
     name: check + build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # The Arm machines behind `macos-latest` were unavailable for hours on 2026-12-23, so the
+        # Mac job uses an Intel one. `os` only names the check, which the main ruleset requires.
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: macos-latest
+            runner: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
