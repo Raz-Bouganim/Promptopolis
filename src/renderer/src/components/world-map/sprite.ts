@@ -3,6 +3,7 @@
 
 import { Container, Graphics, Text } from "pixi.js";
 import { agentColor } from "../../../../core/text/agent-color.ts";
+import { toolLabel } from "../../../../core/text/tool-labels.ts";
 import type { ActiveTool, AgentState, AgentStatus } from "../../../../core/world.ts";
 import { BODY_R, clampCenteredX, fitMono, SUB_BODY_R } from "./geometry.ts";
 
@@ -58,7 +59,7 @@ function activityLabel(a: AgentState, { toolCallId, tool }: ActiveTool): string 
  *  ASCII only — Pixi's canvas monospace has no glyph for pause/emoji marks. */
 function bubbleText(a: AgentState): string {
   if (a.thought) return a.thought;
-  if (a.pendingPermissions[0]) return `wait: ${a.pendingPermissions[0].tool}`;
+  if (a.pendingPermissions[0]) return `wait: ${toolLabel(a.pendingPermissions[0].tool)}`;
   const latest = a.activeTools.at(-1);
   if (latest) return activityLabel(a, latest);
   if (a.status === "waiting") return "· background work ·";

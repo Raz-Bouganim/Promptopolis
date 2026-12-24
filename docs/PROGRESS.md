@@ -19,11 +19,14 @@ World plan Raz approved on 2026-12-23:
 2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
    `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). Done.
 3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
-   Done, except one Mac check with a real login: HP moves in a real run, and the town fills in.
-4. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
-   **Next.**
-5. You and your roster — character creation, inherited role, `.claude/agents` read and save.
-6. After the first version — replay scrub, then levels and badges. Fences come later too.
+   Done.
+4. Engine update — agents ask you questions, use skills, take a message mid-turn and can be
+   interrupted. Done.
+5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
+   `claude agents --json`. **Next.**
+6. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
+7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
+8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
 - **Map identity ring is thin / buried** (2026-09-05 QA pass): the per-agent accent ring in
@@ -40,7 +43,7 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   table and a few tuned rules (comments explain each).
 - The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
   WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
-  Markdown, Composer, AgentList, RawLog, EncounterDialog, AgentDot — each `.tsx` with a
+  Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
   use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
@@ -54,8 +57,8 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   and the saved choices. No fences/compounds yet — that's a later slice.
 - `npm run spike -- --cwd <repo> --class <Class> --prompt "…"` exercises the whole pipe
   headlessly (no Electron, no map) and prints world state per event — best for debugging the
-  reducer. It now `stop()`s itself on the first `agent.turn_finished` (agents no longer
-  self-exit after one turn); it does not exercise follow-up.
+  reducer. It `stop()`s itself on the first `agent.stream_closed`, skips any question the
+  agent asks, and does not exercise follow-up.
 - `npm run dev` also serves the renderer at `localhost:5173`; it survives a missing preload
   bridge (empty world, no crash), so the map is eyeballable in a plain browser.
 - `src/core/text/` holds the shared pure text helpers, one concern per file: `bubble-line.ts`
@@ -86,6 +89,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Engine update: one streaming-input `query()` per session, with `interrupt` beside
+  `end`; `AskUserQuestion` answered in a question dialog; `Skill` for every class; a failed turn
+  leaves the agent erroring instead of ending it.
 - **2026-12-24** — World step 3, your town: buildings from Claude Code's session history
   (`agent/project-history.ts`), add / hide, enter a building to fill in its path, idle and
   untouched states, travel to an agent from the agent list.
@@ -118,6 +124,21 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-24** — **One streaming-input `query()` per session** replaces one resumed `query()` per
+  turn, so a turn can be interrupted and a message can land mid-turn (the agent reads it at its
+  next tool step). The cost: an idle agent keeps its `claude` process until you end it.
+- **2026-12-24** — **"Nothing is running" = session state `idle` and no background tasks**
+  (`agent/quiet-watch.ts`); that is when `agent.stream_closed` is logged. The kind kept its name so
+  older logs still replay. When a background task ends, an agent reads as idle for a few
+  milliseconds before it resumes.
+- **2026-12-24** — **A failed or interrupted turn is not an exit.** `agent.turn_finished` carries
+  `outcome`; a failed one settles as `erroring` with `turnError` until the next message.
+- **2026-12-24** — **Questions are permission asks with answers.** `AskUserQuestion` reaches
+  `canUseTool`, and the answers go back in `updatedInput`. Allowing one without answers counts as
+  skipping it, so a headless run never invents an answer.
+- **2026-12-24** — **Every class has `Skill`; only an open shell runs a skill's embedded commands.**
+  Runner and Keeper get `disableSkillShellExecution`. A skill's own frontmatter hooks still run for
+  any class: Claude asks first, and they are the user's files, like hooks in project settings.
 - **2026-12-24** — **A project is a repository's main checkout.** Subfolders and worktrees share its
   building (`agent/project-root.ts`), and `agent.spawned` records it as `project`. It is resolved
   from `.git` when the agent starts, not guessed from path prefixes, because a session run in the
@@ -370,11 +391,12 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `agent.exited`. A session is many turns; `agent.exited` is reserved for stop / error
   subtypes / abnormal end. `idle` sprites can be re-prompted; the "finished agent stays
   finished" reducer guard still makes a real exit permanent.
-- **2026-08-30** — Resume is **per-turn `query({ resume: sessionId })`**, not SDK streaming-
+- _(superseded 2026-12-24)_ **2026-08-30** — Resume is **per-turn `query({ resume: sessionId })`**, not SDK streaming-
   input mode — matches "attach mode = tail a file", keeps `session.ts` close to the old
   one-`query()` shape, and the log just keeps appending. Between turns the `claude` process
   is gone; only the session id and the open log file persist.
-- **2026-08-30** — `handle.followUp()` resolves when the turn is **accepted/queued**, not when
+- _(superseded 2026-12-24: it is synchronous and only a finished agent rejects it)_ **2026-08-30** —
+  `handle.followUp()` resolves when the turn is **accepted/queued**, not when
   it completes (a turn runs for minutes). The event stream already reports progress + outcome.
   `{ ok: false }` means only "couldn't accept" (finished / no session yet). This is why the
   IPC handler doesn't freeze the composer.
@@ -407,6 +429,14 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **Commands embedded in a skill (`` !`cmd` ``) skip the `PreToolUse` hook.** Reproduced with a Runner
+  before `disableSkillShellExecution`. Commands the model runs itself do pass it, also under a
+  skill's `allowed-tools` and inside a `context: fork` skill.
+- **`session_state_changed` needs `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`** in the environment, and
+  says `idle` while a background Bash still runs (it waits for a background subagent).
+- **`interrupt()` also ends background subagents**, and aborts a pending `canUseTool` through its
+  `signal`. The interrupted turn arrives as an error result with `terminal_reason: "aborted_…"`.
+- **An API error result has `subtype: "success"`** with `is_error: true` and its text in `result`.
 - **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
   the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
   that the hand-written tests had missed.

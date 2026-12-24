@@ -4,6 +4,7 @@
 // Not unit-tested — verified live via the stub (PROGRESS.md).
 
 import { useState } from "react";
+import { QUESTION_TOOL } from "../../core/questions.ts";
 import { agentList } from "../../core/selectors.ts";
 import styles from "./App.module.css";
 import { AgentFocus } from "./components/AgentFocus.tsx";
@@ -12,6 +13,7 @@ import { BudgetGauge } from "./components/BudgetGauge.tsx";
 import { Composer } from "./components/Composer.tsx";
 import { EncounterDialog } from "./components/EncounterDialog.tsx";
 import { MapPanel } from "./components/MapPanel.tsx";
+import { QuestionDialog } from "./components/QuestionDialog.tsx";
 import { RawLog } from "./components/RawLog.tsx";
 import { useComposer } from "./hooks/use-composer.ts";
 import { usePermissionQueue } from "./hooks/use-permission-queue.ts";
@@ -31,7 +33,9 @@ export function App(): JSX.Element {
       town.enter(project);
     },
   );
-  const permissions = usePermissionQueue();
+  const permissions = usePermissionQueue(world);
+  const AskDialog =
+    permissions.current?.ask.tool === QUESTION_TOOL ? QuestionDialog : EncounterDialog;
 
   const selected = selectedId ? world.agents[selectedId] : undefined;
 
@@ -82,7 +86,8 @@ export function App(): JSX.Element {
       </div>
 
       {permissions.current && (
-        <EncounterDialog
+        <AskDialog
+          key={permissions.current.id}
           ask={permissions.current}
           waiting={permissions.waiting}
           onAnswer={permissions.answer}

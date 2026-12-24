@@ -5,7 +5,7 @@
 
 import type { PromptopolisEvent } from "../core/events.ts";
 import type { ProjectRecord, TownChoices } from "../core/town.ts";
-import type { PermissionAsk, PermissionDecision } from "./permissions.ts";
+import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
 
@@ -29,9 +29,8 @@ export interface PermissionAskEnvelope {
   ask: PermissionAsk;
 }
 
-export interface PermissionAnswer {
+export interface PermissionAnswer extends AskReply {
   id: string;
-  decision: PermissionDecision;
 }
 
 export interface StopAgentRequest {
@@ -63,6 +62,8 @@ export const IPC = {
   spawnAgent: "agent:spawn",
   /** renderer -> main, send: StopAgentRequest */
   stopAgent: "agent:stop",
+  /** renderer -> main, send: agent id */
+  interruptAgent: "agent:interrupt",
   /** renderer -> main, invoke: FollowUpRequest -> FollowUpResult */
   followUpAgent: "agent:followup",
   /** renderer -> main, invoke: returns every event from every known session log */
@@ -100,6 +101,8 @@ export interface PromptopolisBridge {
   onAgentEvent(handler: (event: PromptopolisEvent) => void): () => void;
   onPermissionAsk(handler: (envelope: PermissionAskEnvelope) => void): () => void;
   answerPermission(answer: PermissionAnswer): void;
+  /** End the agent's current turn, keeping its session. */
+  interruptAgent(agentId: string): void;
   loadTown(): Promise<TownData>;
   hideProject(path: string): Promise<TownChoices>;
   addProject(path: string): Promise<TownChoices>;

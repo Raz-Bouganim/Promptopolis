@@ -4,6 +4,12 @@
  */
 
 import type { ToolInput } from "../events.ts";
+import { QUESTION_TOOL, questionsIn } from "../questions.ts";
+
+/** A tool's name as the user reads it. */
+export function toolLabel(tool: string): string {
+  return tool === QUESTION_TOOL ? "Question" : tool;
+}
 
 /**
  * A short, human "what did it touch" label for a tool call — the filename it
@@ -38,6 +44,10 @@ export function toolTarget(tool: string, input: ToolInput): string | null {
     case "Agent":
     case "Task":
       return str("description") ?? str("subagent_type") ?? null;
+    case "Skill":
+      return str("skill") ?? null;
+    case QUESTION_TOOL:
+      return questionsIn(input)[0]?.text ?? null;
     default:
       return null;
   }

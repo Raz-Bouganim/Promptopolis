@@ -22,7 +22,7 @@ export type AgentStatus =
   | "thinking" // model producing text/reasoning, no tool in flight
   | "working" // one or more tool calls are in flight
   | "blocked" // a canUseTool request is pending on the user
-  | "erroring" // last tool result was an error
+  | "erroring" // last tool result was an error, or the last turn failed
   | "waiting" // turn finished, stream still open: background work runs and it may resume
   | "idle" // the session's stream closed cleanly; resumable, awaiting a follow-up
   | "exited";
@@ -120,6 +120,8 @@ export interface AgentState {
   readonly exitCode: number | null;
   /** Why the session ended abnormally (SDK result subtype), if it did. */
   readonly exitReason: string | null;
+  /** Why the last turn failed. `null` when it didn't, and once the user replies. */
+  readonly turnError: string | null;
   /** User turns handed to this agent so far (initial task + every follow-up).
    *  Honest flavour for the focus view; derived from the log, never a second
    *  source of truth. */

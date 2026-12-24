@@ -176,28 +176,14 @@ describe("tethered subagents", () => {
     expect(world.agents[C]!.exitReason).toBe("session ended");
   });
 
-  it("keeps a background subagent alive through the parent's errored-result exit", () => {
+  it.each([
+    ["turn fails", { kind: "agent.turn_finished", outcome: "failed" }],
+    ["next prompt arrives", { kind: "agent.prompt", source: "user", text: "and now?" }],
+  ] as const)("keeps a background subagent alive when the parent's %s", (_name, fields) => {
     const world = replay(
-      [
-        ...backgroundRun.filter((e) => e.seq <= 9),
-        ev({ seq: 10, agentId: P, kind: "agent.exited", code: 1, reason: "error_max_turns" }),
-        ev({ seq: 11, agentId: C, kind: "agent.message", text: "still counting" }),
-      ],
+      [...backgroundRun.filter((e) => e.seq <= 10), ev({ seq: 11, agentId: P, ...fields })],
       initialWorld(),
     );
-    expect(world.agents[P]!.status).toBe("exited");
     expect(world.agents[C]!.status).toBe("working");
-  });
-
-  it("ends a subagent that never reported when the parent gets its next prompt", () => {
-    const world = replay(
-      [
-        ...backgroundRun.filter((e) => e.seq <= 10),
-        ev({ seq: 11, agentId: P, kind: "agent.prompt", source: "user", text: "and now?" }),
-      ],
-      initialWorld(),
-    );
-    expect(world.agents[P]!.status).toBe("thinking");
-    expect(world.agents[C]!.status).toBe("exited");
   });
 });

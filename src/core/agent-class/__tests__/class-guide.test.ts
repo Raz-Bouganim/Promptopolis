@@ -24,6 +24,11 @@ describe("classGuide", () => {
     });
   });
 
+  it("says when a skill can't run its own commands", () => {
+    expect(levels("Builder")).toMatchObject({ "Use your skills": "yes" });
+    expect(levels("Runner")).toMatchObject({ "Use your skills": "limited" });
+  });
+
   it("returns null for an unknown class", () => {
     expect(classGuide("Explore")).toBeNull();
   });

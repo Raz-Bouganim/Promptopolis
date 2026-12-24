@@ -43,6 +43,8 @@ const bridge: PromptopolisBridge = {
 
   answerPermission: (answer: PermissionAnswer) => ipcRenderer.send(IPC.permissionAnswer, answer),
 
+  interruptAgent: (agentId: string) => ipcRenderer.send(IPC.interruptAgent, agentId),
+
   loadTown: () => ipcRenderer.invoke(IPC.loadTown),
 
   hideProject: (path: string) => ipcRenderer.invoke(IPC.hideProject, path),
