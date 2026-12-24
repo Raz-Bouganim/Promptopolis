@@ -90,6 +90,8 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — `ToolSearch` for every class, so connector tools load when needed instead of all at
+  the start (a Scout on the owner's Mac began at 348k tokens).
 - **2026-12-24** — Terminal agents: Claude Code sessions started elsewhere show in their buildings as
   hollow dots, with what they wait for, view only (`agent/outside-sessions.ts`).
 - **2026-12-24** — Engine update: one streaming-input `query()` per session, with `interrupt` beside
@@ -453,6 +455,10 @@ _Things learned the hard way. One line each — what broke, and what fixed it._
 - **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
   the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
   that the hand-written tests had missed.
+- **A `tools` list without `ToolSearch` loads every MCP tool in full when a session starts.** The CLI
+  drops on-demand loading silently, and `ENABLE_TOOL_SEARCH` doesn't bring it back. With 150 fake MCP
+  tools a Scout started at 147k tokens, against 5k with `ToolSearch` listed.
+
 - **The real CLI can be tested without a login:** point `ANTHROPIC_BASE_URL` at a small local server
   that streams a scripted Messages API reply, with a dummy `ANTHROPIC_API_KEY` and a throwaway
   `HOME`. Hooks, permissions and `getContextUsage` all behave for real; only the model is fake.

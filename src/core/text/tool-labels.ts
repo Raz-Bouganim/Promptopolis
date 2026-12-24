@@ -46,6 +46,8 @@ export function toolTarget(tool: string, input: ToolInput): string | null {
       return str("description") ?? str("subagent_type") ?? null;
     case "Skill":
       return str("skill") ?? null;
+    case "ToolSearch":
+      return str("query") ?? null;
     case QUESTION_TOOL:
       return questionsIn(input)[0]?.text ?? null;
     default:

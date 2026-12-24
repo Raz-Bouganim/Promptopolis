@@ -39,8 +39,9 @@ export type ToolVerdict =
   | { readonly kind: "deny"; readonly reason: string };
 
 /** Tools that can't get a class past its limits, so every class has them. A skill only
- *  adds instructions, and a subagent it starts keeps the class's tools and hook. */
-export const COMMON_TOOLS: readonly string[] = ["AskUserQuestion", "Skill"];
+ *  adds instructions, and a subagent it starts keeps the class's tools and hook. Without
+ *  `ToolSearch`, every MCP tool's full description is loaded when a session starts. */
+export const COMMON_TOOLS: readonly string[] = ["AskUserQuestion", "Skill", "ToolSearch"];
 
 /** One agent class. `name` is the label used everywhere (roster files, the
  *  composer, event logs). */
