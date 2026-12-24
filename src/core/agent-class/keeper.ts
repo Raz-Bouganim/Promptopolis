@@ -6,13 +6,15 @@ import type { AgentClassPolicy } from "./policy.ts";
  *  read-only inspection. */
 export const keeper: AgentClassPolicy = {
   name: "Keeper",
+  purpose: "keeps the git history",
+  mcp: "ask",
   tools: ["Bash", "Read", "Grep", "Glob"],
   bash: {
     allow: [
       new RegExp(`${ENV_PREFIX}git(?:\\s|$)`),
       // Read-only inspection is fine alongside git.
       new RegExp(
-        `${ENV_PREFIX}(?:cat|less|head|tail|grep|rg|ls|find|diff|wc|stat|pwd|echo|true)(?:\\s|$)`,
+        `${ENV_PREFIX}(?:cd|cat|less|head|tail|grep|rg|ls|find|diff|wc|stat|pwd|echo|true)(?:\\s|$)`,
       ),
     ],
     // Commit messages usually arrive as one.
@@ -27,6 +29,7 @@ export const keeper: AgentClassPolicy = {
       FIND_WRITES,
       FIND_WITH_SUBSTITUTION,
     ],
+    scope: "git and reading",
     reason: "Keeper may only run git (plus read-only inspection).",
   },
 };

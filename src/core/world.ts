@@ -6,7 +6,13 @@
  * arrays for each change; the compiler enforces that it never mutates in place.
  */
 
-import { SCHEMA_VERSION, type Location, type RateLimitReading, type ToolInput } from "./events.ts";
+import {
+  SCHEMA_VERSION,
+  type ContextReading,
+  type Location,
+  type RateLimitReading,
+  type ToolInput,
+} from "./events.ts";
 
 /** Glance-level status. Phase 0 covers the states that fall straight out of the
  *  event stream with zero inference (VISION "Stuck agents" table). `stalled` and
@@ -107,6 +113,8 @@ export interface AgentState {
    *  the reducer consults this to settle the status calmly. Cleared per id when
    *  that result lands. */
   readonly refusedToolCallIds: readonly string[];
+  /** `null` until measured, and again after a compaction. Always `null` for a subagent. */
+  readonly context: ContextReading | null;
   readonly exitCode: number | null;
   /** Why the session ended abnormally (SDK result subtype), if it did. */
   readonly exitReason: string | null;

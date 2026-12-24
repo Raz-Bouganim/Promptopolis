@@ -21,7 +21,8 @@ as a Pokemon-style map. The product name is **Promptopolis**; use it in anything
   selectors and takes `now` as an argument. Breaking this breaks replay, undo and scrubbing.
 - Every event carries a `source` field (`'agent' | 'repo' | 'system' | 'user'`) from day one.
 - Room assignment is a lookup table, never a switch statement.
-- Permissions flow through the Agent SDK's `canUseTool` callback.
+- User approvals flow through the Agent SDK's `canUseTool` callback; class limits through a
+  `PreToolUse` hook, because calls the user's settings allow never reach `canUseTool`.
 
 ## Stack
 Electron + React + TypeScript + PixiJS + `@anthropic-ai/claude-agent-sdk`. Package manager: npm.

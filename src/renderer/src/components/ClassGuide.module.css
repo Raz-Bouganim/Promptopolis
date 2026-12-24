@@ -1,0 +1,31 @@
+.guide {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.abilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.yes > span {
+  color: var(--status-ok);
+}
+
+.limited > span {
+  color: var(--status-warn);
+}
+
+.no {
+  color: var(--fg-muted);
+}
+
+.no > span {
+  color: var(--status-bad);
+}

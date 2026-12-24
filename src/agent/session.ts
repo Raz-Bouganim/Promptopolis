@@ -11,15 +11,18 @@
  * with another user turn, appending to the SAME log. Between turns the agent is
  * `idle`, not `exited` — a fire-and-forget composer can't clear Phase 1's bar.
  *
- * Permissions flow through the SDK's `canUseTool` callback (CLAUDE.md). The
- * decision itself is delegated to `requestPermission` — in the app that is the
- * encounter screen; in a headless spike it defaults to allow-once.
+ * User approvals flow through the SDK's `canUseTool` callback. Class limits are a
+ * `PreToolUse` hook instead: a call the user's settings already allow never
+ * reaches `canUseTool`. The user's decision is delegated to `requestPermission` —
+ * in the app that is the encounter screen; in a headless spike it defaults to
+ * allow-once.
  */
 
-import { query, type CanUseTool } from "@anthropic-ai/claude-agent-sdk";
-import type { PromptopolisEvent } from "../core/events.ts";
-import { bashCommandAllowed, toolsForClass } from "../core/agent-class/registry.ts";
+import { query, type CanUseTool, type HookCallback } from "@anthropic-ai/claude-agent-sdk";
+import type { PromptopolisEvent, ToolInput } from "../core/events.ts";
+import { toolVerdict, toolsForClass } from "../core/agent-class/registry.ts";
 import type { PermissionAsk, PermissionDecision } from "../shared/permissions.ts";
+import { contextMeter } from "./context-meter.ts";
 import { EventLog } from "./event-log.ts";
 import { toolCallOwners } from "./tool-call-owners.ts";
 import { translate } from "./translate.ts";
@@ -126,6 +129,37 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
 
   const classTools = toolsForClass(opts.agentClass);
 
+  const enforceClass: HookCallback = async (hook) => {
+    if (hook.hook_event_name !== "PreToolUse") return {};
+    const input = (hook.tool_input ?? {}) as ToolInput;
+    const verdict = toolVerdict(opts.agentClass, hook.tool_name, input);
+    if (verdict.kind === "pass") return {};
+
+    if (verdict.kind === "deny") {
+      // Logged as an ask the class answered, so the refusal doesn't read as a failure.
+      const call = {
+        agentId: owners.resolve(hook.tool_use_id).id,
+        sessionId,
+        toolCallId: hook.tool_use_id,
+      };
+      emit({
+        ...call,
+        kind: "permission.requested",
+        source: "agent",
+        tool: hook.tool_name,
+        input,
+      });
+      emit({ ...call, kind: "permission.resolved", source: "system", decision: "refuse" });
+    }
+    return {
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: verdict.kind,
+        permissionDecisionReason: verdict.reason,
+      },
+    };
+  };
+
   const canUseTool: CanUseTool = async (toolName, input, { toolUseID, title, suggestions }) => {
     const asker = owners.resolve(toolUseID);
 
@@ -139,33 +173,16 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       input,
     });
 
-    // Bash is one tool spanning many capabilities, so Runner ("no writes") and
-    // Keeper ("git only") are gated here, not via the tool allow-list. The user
-    // isn't asked — the class already decided. A subagent runs under the
-    // parent's class, so this applies to its Bash calls too.
-    if (toolName === "Bash") {
-      const command = typeof input["command"] === "string" ? input["command"] : "";
-      const verdict = bashCommandAllowed(opts.agentClass, command);
-      if (!verdict.ok) {
-        emit({
-          kind: "permission.resolved",
-          source: "system",
-          agentId: asker.id,
-          sessionId,
-          toolCallId: toolUseID,
-          decision: "refuse",
-        });
-        return { behavior: "deny", message: verdict.reason };
-      }
-    }
-
     const ask: PermissionAsk = {
       agentId: asker.id,
       agentName: asker.name,
       toolCallId: toolUseID,
       tool: toolName,
       input,
-      canRemember: (suggestions?.length ?? 0) > 0,
+      // The class asks again next time, so "Always" would be a false promise.
+      canRemember:
+        (suggestions?.length ?? 0) > 0 &&
+        toolVerdict(opts.agentClass, toolName, input).kind !== "ask",
       ...(title ? { title } : {}),
     };
 
@@ -212,13 +229,27 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
           // `parent_tool_use_id` either way; `translate` keys the child off it.
           forwardSubagentText: true,
           canUseTool,
+          hooks: { PreToolUse: [{ hooks: [enforceClass], onFailure: "block" }] },
         },
+      });
+
+      const measureContext = contextMeter(stream, (reading) => {
+        if (hasExited()) return;
+        emit({
+          kind: "context.measured",
+          source: "system",
+          agentId: opts.agentId,
+          sessionId,
+          ...reading,
+        });
       });
 
       for await (const msg of stream) {
         for (const draft of translate(msg, opts.agentId, sessionId, opts.cwd)) {
           emit(draft);
         }
+        const isMainReply = msg.type === "assistant" && msg.parent_tool_use_id === null;
+        if (isMainReply || msg.type === "result") void measureContext();
       }
       // A `stop()` whose abort ended the iterator without throwing, or a stream
       // that ended before init: no session id means nothing to resume.

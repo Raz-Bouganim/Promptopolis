@@ -14,13 +14,15 @@ const RUNNER_RUNNERS =
   "jest|vitest|mocha|ava|tap|playwright|cypress|eslint|prettier|tsc|biome|ruff|" +
   "mypy|flake8|pylint|black|phpunit|composer|" +
   "cat|less|more|head|tail|grep|rg|ag|ls|find|tree|diff|wc|stat|pwd|echo|printf|" +
-  "true|false|which|type|file|date|whoami|uname|test|sleep|sort|uniq";
+  "cd|true|false|which|type|file|date|whoami|uname|test|sleep|sort|uniq";
 
 /** Runs tests and builds but cannot touch source — so it cannot make a red
  *  suite green by weakening the test. `Bash` is on the tool list but gated to
  *  the runners above plus read-only git and inspection. */
 export const runner: AgentClassPolicy = {
   name: "Runner",
+  purpose: "runs tests and builds",
+  mcp: "ask",
   tools: ["Bash", "Read", "Grep", "Glob"],
   bash: {
     allow: [
@@ -33,6 +35,7 @@ export const runner: AgentClassPolicy = {
       ),
     ],
     deny: [...WRITE_SMELLS, FIND_WITH_SUBSTITUTION],
+    scope: "tests, builds, linters and reading",
     reason: "Runner may only run tests, builds, linters and read-only inspection.",
   },
 };

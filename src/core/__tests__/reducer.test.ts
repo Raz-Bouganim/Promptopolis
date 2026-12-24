@@ -4,7 +4,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PromptopolisEvent } from "../events.ts";
 import { parseLog } from "../log.ts";
 import { reduce, replay } from "../reducer.ts";
-import { isStalled, needsAttention, rateLimitBudget, subagentsOf } from "../selectors.ts";
+import {
+  contextLeft,
+  isStalled,
+  needsAttention,
+  rateLimitBudget,
+  subagentsOf,
+} from "../selectors.ts";
 import { initialWorld, TRANSCRIPT_LIMIT } from "../world.ts";
 
 const fixture = fileURLToPath(
@@ -1440,5 +1446,26 @@ describe("reducer + selectors — the plan rate-limit budget", () => {
     expect(budget.status).toBe("rejected");
     expect(budget.sevenDay).toBeNull();
     expect(budget.fiveHour?.fractionLeft).toBe(0);
+  });
+});
+
+describe("reducer — context", () => {
+  const measured = (seq: number, usedTokens: number): PromptopolisEvent =>
+    ev({ seq, agentId: "a", kind: "context.measured", usedTokens, limitTokens: 100 });
+
+  it("keeps the latest reading and flags the last 15%", () => {
+    const agent = replay([measured(1, 20), measured(2, 85)], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toMatchObject({ tokens: 15, isLow: true });
+  });
+
+  it("never goes below empty", () => {
+    const agent = replay([measured(1, 130)], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toMatchObject({ fraction: 0, tokens: 0 });
+  });
+
+  it("drops the reading when the session compacts", () => {
+    const compacted = ev({ seq: 2, agentId: "a", kind: "session.compacted" });
+    const agent = replay([measured(1, 90), compacted], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toBeNull();
   });
 });
