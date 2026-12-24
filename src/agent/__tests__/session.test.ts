@@ -28,21 +28,43 @@ const backgroundRun: readonly object[] = [
 
 let streamed: readonly object[] = backgroundRun;
 
+type Hook = (input: object) => Promise<object>;
+interface SeenOptions {
+  hooks: { PreToolUse: [{ hooks: [Hook]; onFailure: string }] };
+}
+let seenOptions: SeenOptions | undefined;
+
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
-  query: () =>
-    (async function* () {
-      for (const msg of streamed) yield msg;
-    })(),
+  query: ({ options }: { options: SeenOptions }) => {
+    seenOptions = options;
+    const stream = (async function* () {
+      for (const msg of streamed) {
+        yield msg;
+        await new Promise((r) => setImmediate(r));
+      }
+    })();
+    return Object.assign(stream, {
+      getContextUsage: () =>
+        Promise.resolve({
+          totalTokens: 50_000,
+          maxTokens: 400_000,
+          categories: [{ tokens: 33_000, kind: "buffer" }],
+        }),
+    });
+  },
 }));
 
 const { spawnAgent } = await import("../session.ts");
 
-function start(): { events: PromptopolisEvent[]; handle: ReturnType<typeof spawnAgent> } {
+function start(agentClass = "Builder"): {
+  events: PromptopolisEvent[];
+  handle: ReturnType<typeof spawnAgent>;
+} {
   const events: PromptopolisEvent[] = [];
   const handle = spawnAgent({
     agentId: "root",
     name: "root",
-    agentClass: "builder",
+    agentClass,
     cwd: "/repo",
     prompt: "go",
     logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
@@ -57,7 +79,8 @@ describe("spawnAgent — background subagents", () => {
   it("logs the stream closing after the subagent reports", async () => {
     const { events, handle } = start();
     await settle();
-    expect(events.map((e) => e.kind).slice(-3)).toEqual([
+    const lifecycle = events.map((e) => e.kind).filter((k) => k !== "context.measured");
+    expect(lifecycle.slice(-3)).toEqual([
       "agent.turn_finished",
       "agent.exited",
       "agent.stream_closed",
@@ -88,5 +111,43 @@ describe("spawnAgent — background subagents", () => {
     streamed = backgroundRun;
     expect(events.at(-2)).toMatchObject({ kind: "agent.exited", code: null });
     expect(events.at(-1)?.kind).toBe("agent.stream_closed");
+  });
+});
+
+describe("spawnAgent — context", () => {
+  it("logs one reading for a turn whose context did not change", async () => {
+    const { events, handle } = start();
+    await settle();
+    expect(events.filter((e) => e.kind === "context.measured")).toMatchObject([
+      { agentId: "root", source: "system", usedTokens: 50_000, limitTokens: 367_000 },
+    ]);
+    handle.stop();
+    await handle.done;
+  });
+});
+
+describe("spawnAgent — class limits", () => {
+  const bash = (command: string): object => ({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command },
+    tool_use_id: "toolu_9",
+  });
+
+  it("denies in a hook that fails closed, and logs the refusal as the class's", async () => {
+    const { events, handle } = start("Runner");
+    await settle();
+    const [{ hooks, onFailure }] = seenOptions!.hooks.PreToolUse;
+    expect(onFailure).toBe("block");
+    expect(await hooks[0](bash("npm test"))).toEqual({});
+    expect(await hooks[0](bash("rm -rf src"))).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "deny" },
+    });
+    expect(events.slice(-2)).toMatchObject([
+      { kind: "permission.requested", toolCallId: "toolu_9" },
+      { kind: "permission.resolved", source: "system", decision: "refuse" },
+    ]);
+    handle.stop();
+    await handle.done;
   });
 });

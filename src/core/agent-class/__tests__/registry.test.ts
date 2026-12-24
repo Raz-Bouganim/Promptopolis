@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bashCommandAllowed, knownClasses, toolsForClass } from "../registry.ts";
+import { bashCommandAllowed, knownClasses, toolsForClass, toolVerdict } from "../registry.ts";
 
 describe("toolsForClass — classes are hard tool restrictions", () => {
   it("Reviewer finds problems but cannot fix or run them", () => {
@@ -69,6 +69,7 @@ describe("bashCommandAllowed — default-deny allow-list for Runner / Keeper", (
       "CI=1 FORCE_COLOR=0 npm test",
       "git status",
       "git diff HEAD~1 && cat src/auth.js",
+      "cd app && npm test",
     ]) {
       expect(bashCommandAllowed("Runner", cmd), cmd).toEqual({ ok: true });
     }
@@ -138,5 +139,26 @@ describe("bashCommandAllowed — default-deny allow-list for Runner / Keeper", (
     const v = bashCommandAllowed("Runner", "echo x > y.ts");
     expect(v.ok).toBe(false);
     if (!v.ok) expect(v.reason).toMatch(/Runner/);
+  });
+});
+
+describe("toolVerdict", () => {
+  it("denies a shell command outside the class's limits, with the reason", () => {
+    expect(toolVerdict("Runner", "Bash", { command: "npm test" })).toEqual({ kind: "pass" });
+    expect(toolVerdict("Runner", "Bash", { command: "rm -rf src" })).toMatchObject({
+      kind: "deny",
+      reason: expect.stringMatching(/Runner/) as string,
+    });
+  });
+
+  it("denies a gated class's Bash call that carries no command", () => {
+    expect(toolVerdict("Keeper", "Bash", {}).kind).toBe("deny");
+  });
+
+  it("makes every class but Builder ask before an MCP tool", () => {
+    for (const cls of ["Scout", "Reviewer", "Runner", "Keeper"]) {
+      expect(toolVerdict(cls, "mcp__github__create_issue", {}).kind, cls).toBe("ask");
+    }
+    expect(toolVerdict("Builder", "mcp__github__create_issue", {}).kind).toBe("pass");
   });
 });

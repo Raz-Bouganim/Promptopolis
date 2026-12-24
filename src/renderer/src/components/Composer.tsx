@@ -7,6 +7,7 @@
  */
 
 import type { Composer as ComposerModel } from "../hooks/use-composer.ts";
+import { ClassGuide } from "./ClassGuide.tsx";
 import styles from "./Composer.module.css";
 
 interface ComposerProps {
@@ -18,7 +19,7 @@ interface ComposerProps {
 export function Composer({ composer, showNewButton }: ComposerProps): JSX.Element {
   const c = composer;
   return (
-    <>
+    <div className={styles.composer}>
       <div className={styles.bar}>
         <input
           value={c.name}
@@ -31,9 +32,9 @@ export function Composer({ composer, showNewButton }: ComposerProps): JSX.Elemen
           onChange={(e) => c.setAgentClass(e.target.value)}
           disabled={c.followMode}
         >
-          {c.classes.map((cls) => (
-            <option key={cls} value={cls}>
-              {cls}
+          {c.classes.map(({ name, label }) => (
+            <option key={name} value={name}>
+              {label}
             </option>
           ))}
         </select>
@@ -59,11 +60,13 @@ export function Composer({ composer, showNewButton }: ComposerProps): JSX.Elemen
         )}
       </div>
 
+      {!c.followMode && <ClassGuide agentClass={c.agentClass} />}
+
       {c.notice && (
         <div className={styles.notice}>
           <span className={styles.noticeText}>{c.notice}</span>
         </div>
       )}
-    </>
+    </div>
   );
 }

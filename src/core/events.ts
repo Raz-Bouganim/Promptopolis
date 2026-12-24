@@ -162,11 +162,22 @@ export interface AgentMessageEvent extends EventBase {
   readonly text: string;
 }
 
-/** Auto-compaction ran (stream-json `system/compact_boundary`). Carried now so
- *  the HP bar can be "a real automatic event" later without a new pipeline. */
+/** Compaction ran, so the last `context.measured` no longer holds. */
 export interface SessionCompactedEvent extends EventBase {
   readonly kind: "session.compacted";
   readonly trigger?: string;
+}
+
+/** How full a session's context is. */
+export interface ContextReading {
+  readonly usedTokens: number;
+  /** Where auto-compaction starts, or the full window when it is off. */
+  readonly limitTokens: number;
+}
+
+/** Main agent only: the SDK doesn't report a subagent's context. */
+export interface ContextMeasuredEvent extends EventBase, ContextReading {
+  readonly kind: "context.measured";
 }
 
 /** A `canUseTool` request is pending — the agent is paused on the user. */
@@ -209,6 +220,7 @@ export type PromptopolisEvent =
   | AgentThinkingEvent
   | AgentMessageEvent
   | SessionCompactedEvent
+  | ContextMeasuredEvent
   | PermissionRequestedEvent
   | PermissionResolvedEvent
   | RateLimitUpdatedEvent

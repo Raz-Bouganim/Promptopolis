@@ -74,6 +74,7 @@ function blankAgent(id: string): AgentState {
     journal: [],
     pendingPermissions: [],
     refusedToolCallIds: [],
+    context: null,
     exitCode: null,
     exitReason: null,
     promptCount: 0,
@@ -320,9 +321,13 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       };
 
     case "session.compacted":
-      // Recorded for later (the HP bar wants a real compaction event). No
-      // world-state change beyond the seq/ts bump in `base`.
-      return base;
+      return { ...base, context: null };
+
+    case "context.measured":
+      return {
+        ...base,
+        context: { usedTokens: event.usedTokens, limitTokens: event.limitTokens },
+      };
 
     case "permission.requested": {
       const alreadyPending = base.pendingPermissions.some((p) => p.toolCallId === event.toolCallId);

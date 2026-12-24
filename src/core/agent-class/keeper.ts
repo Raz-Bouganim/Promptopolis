@@ -6,13 +6,15 @@ import type { AgentClassPolicy } from "./policy.ts";
  *  read-only inspection. */
 export const keeper: AgentClassPolicy = {
   name: "Keeper",
+  purpose: "keeps the git history",
+  mcp: "ask",
   tools: ["Bash", "Read", "Grep", "Glob"],
   bash: {
     allow: [
       new RegExp(`${ENV_PREFIX}git(?:\\s|$)`),
       // Read-only inspection is fine alongside git.
       new RegExp(
-        `${ENV_PREFIX}(?:cat|less|head|tail|grep|rg|ls|find|diff|wc|stat|pwd|echo|true)(?:\\s|$)`,
+        `${ENV_PREFIX}(?:cd|cat|less|head|tail|grep|rg|ls|find|diff|wc|stat|pwd|echo|true)(?:\\s|$)`,
       ),
     ],
     // Keeper writes history — not config, not hooks, not `-c` overrides that
@@ -23,6 +25,7 @@ export const keeper: AgentClassPolicy = {
       /\bgit\s+-c\s+\S*(?:pager|hooksPath|editor|sshCommand|askpass)/i,
       /\bgit\s+(?:filter-branch|filter-repo)\b/,
     ],
+    scope: "git and reading",
     reason: "Keeper may only run git (plus read-only inspection).",
   },
 };

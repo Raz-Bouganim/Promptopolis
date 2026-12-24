@@ -7,13 +7,28 @@
 
 import { useRef, useState } from "react";
 import { isNameTaken, suggestedName } from "../../../core/agent-names.ts";
+import { classGuide } from "../../../core/agent-class/class-guide.ts";
 import { knownClasses } from "../../../core/agent-class/registry.ts";
 import type { WorldState } from "../../../core/world.ts";
 
-const CLASSES = knownClasses();
+export interface ClassOption {
+  name: string;
+  label: string;
+}
+
+const CLASSES: readonly ClassOption[] = knownClasses().map((name) => {
+  const purpose = classGuide(name)?.purpose;
+  return { name, label: purpose ? `${name}: ${purpose}` : name };
+});
+
+/** The follow-up target's class may be a subagent type, which can't be picked. */
+function classOptions(shown: string): readonly ClassOption[] {
+  if (CLASSES.some((c) => c.name === shown)) return CLASSES;
+  return [...CLASSES, { name: shown, label: shown }];
+}
 
 export interface Composer {
-  classes: readonly string[];
+  classes: readonly ClassOption[];
   name: string;
   /** Used when the name field is left blank. */
   namePlaceholder: string;
@@ -52,7 +67,7 @@ export function useComposer(
 ): Composer {
   // `null` until typed, so the field follows the next free name.
   const [typedName, setTypedName] = useState<string | null>(null);
-  const [agentClass, setAgentClass] = useState(CLASSES[0] ?? "Builder");
+  const [agentClass, setAgentClass] = useState(CLASSES[0]?.name ?? "Builder");
   const [cwd, setCwd] = useState("");
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,6 +83,7 @@ export function useComposer(
   // A known-exited agent can't take another turn, so fall back to spawning.
   const followMode = selectedId !== null && selected?.status !== "exited";
   const targetName = selected?.name ?? "agent";
+  const shownClass = followMode ? (selected?.agentClass ?? agentClass) : agentClass;
   const suggestion = suggestedName(world);
 
   const send = async (): Promise<void> => {
@@ -125,11 +141,11 @@ export function useComposer(
       : null;
 
   return {
-    classes: CLASSES,
+    classes: classOptions(shownClass),
     name: followMode ? targetName : (typedName ?? suggestion),
     namePlaceholder: suggestion,
-    agentClass,
-    cwd,
+    agentClass: shownClass,
+    cwd: followMode ? (selected?.cwd ?? cwd) : cwd,
     prompt,
     setName: setTypedName,
     setAgentClass,

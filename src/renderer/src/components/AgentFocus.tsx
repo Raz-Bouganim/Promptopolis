@@ -1,7 +1,7 @@
 /**
  * The agent-focus zoom — VISION's "one agent, full detail" level. Reads a single
  * `AgentState` (built by the pure reducer) and shows the conversation so far,
- * a recent-tools trail, and an HP-bar placeholder for context-window remaining.
+ * a recent-tools trail, and the HP bar.
  *
  * It is a projection: everything here comes from `world.agents[id]`, nothing is
  * fetched or stored. The transcript is `agent.prompt` + `agent.message` events
@@ -16,6 +16,7 @@ import type { AgentState, JournalEntry, RecentTool } from "../../../core/world.t
 import { cx } from "../cx.ts";
 import { AgentDot } from "./AgentDot.tsx";
 import styles from "./AgentFocus.module.css";
+import { HpBar } from "./HpBar.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 interface AgentFocusProps {
@@ -60,15 +61,7 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
         )}
       </div>
 
-      {/* HP bar — context window remaining (VISION "Reading state at a glance").
-          No real number yet: `session.compacted` is captured but not turned into
-          a percentage. Rendered as an explicit placeholder, not a full bar that
-          could be mistaken for "100% left". */}
-      <div className={styles.hp}>
-        <div className={styles.hpLabel}>HP · context remaining</div>
-        <div className={cx(styles.hpTrack, styles.hpTrackEmpty)} />
-        <div className={styles.hpNote}>not yet measured</div>
-      </div>
+      <HpBar agent={agent} />
 
       <div className={styles.focusTools}>
         <div className={styles.focusToolsHead}>

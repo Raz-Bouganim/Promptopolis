@@ -83,6 +83,8 @@ function summarize(e: PromptopolisEvent): string {
       return "turn finished";
     case "agent.stream_closed":
       return "idle — awaiting follow-up";
+    case "context.measured":
+      return `${e.usedTokens} of ${e.limitTokens} tokens`;
     case "session.compacted":
       return e.trigger ?? "";
     case "permission.requested":
