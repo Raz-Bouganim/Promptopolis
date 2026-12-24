@@ -56,7 +56,10 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
 
 const { spawnAgent } = await import("../session.ts");
 
-function start(agentClass = "Builder"): {
+function start(
+  agentClass = "Builder",
+  project?: string,
+): {
   events: PromptopolisEvent[];
   handle: ReturnType<typeof spawnAgent>;
 } {
@@ -66,6 +69,7 @@ function start(agentClass = "Builder"): {
     name: "root",
     agentClass,
     cwd: "/repo",
+    ...(project !== undefined && { project }),
     prompt: "go",
     logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
     onEvent: (e) => events.push(e),
@@ -85,6 +89,15 @@ describe("spawnAgent — background subagents", () => {
       "agent.exited",
       "agent.stream_closed",
     ]);
+    handle.stop();
+    await handle.done;
+  });
+
+  it("puts the agent and its subagents in the same project", async () => {
+    const { events, handle } = start("Builder", "/main-checkout");
+    await settle();
+    const spawned = events.filter((e) => e.kind === "agent.spawned");
+    expect(spawned.map((e) => e.project)).toEqual(["/main-checkout", "/main-checkout"]);
     handle.stop();
     await handle.done;
   });

@@ -91,6 +91,8 @@ export interface AgentState {
   readonly name: string;
   readonly agentClass: string;
   readonly cwd: string;
+  /** The building this agent is in. `""` only before `agent.spawned`. */
+  readonly project: string;
   readonly sessionId: string | null;
   readonly parentAgentId: string | null;
   readonly location: Location;

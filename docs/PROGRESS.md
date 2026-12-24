@@ -19,8 +19,9 @@ World plan Raz approved on 2026-12-23:
 2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
    `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). Done.
 3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
-   **Next.** Then one Mac check with a real login: HP moves in a real run, and the town fills in.
+   Done, except one Mac check with a real login: HP moves in a real run, and the town fills in.
 4. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
+   **Next.**
 5. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 6. After the first version — replay scrub, then levels and badges. Fences come later too.
 
@@ -38,19 +39,19 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `npm run lint:fix` / `npm run format` autofix. `eslint.config.js` carries the import-boundary
   table and a few tuned rules (comments explain each).
 - The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
-  WorldMap + `world-map/` render helpers, TownView + BuildingCard + StatusDot, AgentFocus,
+  WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
   Markdown, Composer, AgentList, RawLog, EncounterDialog, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
-  use-map-zoom) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
+  use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
-  panel beside the text world view: `use-map-zoom.ts` picks the "town" zoom (`TownView`, plain
+  panel beside the text world view: `use-town.ts` holds the town and which building is open: the "town" zoom (`TownView`, plain
   DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
 - `WorldMap.tsx` is only the Pixi lifecycle; the drawing lives in `components/world-map/`:
   `geometry.ts` (pure layout maths + room data), `sprite.ts` (one sprite), `rooms.ts`,
   `render-agents.ts` (the layout loop + tethers).
-- Town projects are grouped by agent `cwd` in `core/town.ts` `townBuildings()` (pure, tested in
-  `core/__tests__/town.test.ts`). No fences/compounds yet — that's a later slice.
+- The town is laid out by `core/town.ts` `layOutTown()` (pure) from the world, the project history
+  and the saved choices. No fences/compounds yet — that's a later slice.
 - `npm run spike -- --cwd <repo> --class <Class> --prompt "…"` exercises the whole pipe
   headlessly (no Electron, no map) and prints world state per event — best for debugging the
   reducer. It now `stop()`s itself on the first `agent.turn_finished` (agents no longer
@@ -85,6 +86,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — World step 3, your town: buildings from Claude Code's session history
+  (`agent/project-history.ts`), add / hide, enter a building to fill in its path, idle and
+  untouched states, travel to an agent from the agent list.
 - **2026-12-23** — World step 2, honest agents: HP bar from `getContextUsage` (new
   `context.measured` event), a class guide under the composer, class limits in a `PreToolUse` hook.
 - **2026-12-23** — World step 1, truthful map: a shell-command-to-room table, the hall in the
@@ -114,6 +118,15 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-24** — **A project is a repository's main checkout.** Subfolders and worktrees share its
+  building (`agent/project-root.ts`), and `agent.spawned` records it as `project`. It is resolved
+  from `.git` when the agent starts, not guessed from path prefixes, because a session run in the
+  home folder would otherwise swallow every project below it.
+- **2026-12-24** — **The town saves only hidden and added projects**, in `town.json` under Electron's
+  `userData`. Deleting it just resets the town. The rest comes from the history, read once per launch.
+- **2026-12-24** — **Buildings keep the history's order** and don't move when an agent starts, so a
+  project stays where you last saw it. Hiding one doesn't pull in the next, and a hidden project
+  shows again while an agent is in it. This replaces the 2026-09-08 "one-project world has no town".
 - **2026-12-23** — **HP is the room left before compaction, not of the full window.** The limit is
   `maxTokens` minus the auto-compact buffer, so an empty bar means "compacts now". `modelUsage`'s
   `contextWindow` is not a substitute: it said 1M where the session's real maximum was 400k.
@@ -129,8 +142,8 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-23** — **Shell commands get a room from the programs they run** (`core/bash-rooms.ts`),
   not from words anywhere in the text. Its parser is separate from the class guard's
   `bashSegments` on purpose: that one must over-split to stay safe, this one must ignore quotes.
-- **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards still
-  count them; that view is rebuilt in step 3.
+- **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards
+  don't show them either (since step 3).
 
 - **2026-12-20** — **`idle` means the stream closed, not the turn finished.** Between
   `agent.turn_finished` and `agent.stream_closed` the agent is `waiting`: background work (a

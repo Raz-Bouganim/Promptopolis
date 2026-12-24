@@ -34,6 +34,8 @@ export interface SpawnAgentOptions {
   name: string;
   agentClass: string;
   cwd: string;
+  /** The project `cwd` belongs to, for it and its subagents. Defaults to `cwd`. */
+  project?: string;
   prompt: string;
   /** Absolute path for this session's NDJSON log. */
   logPath: string;
@@ -99,7 +101,9 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const owners = toolCallOwners(opts.agentId, opts.name);
 
   const emit = (draft: Parameters<typeof log.append>[0]): PromptopolisEvent => {
-    const event = log.append(draft);
+    const event = log.append(
+      draft.kind === "agent.spawned" ? { ...draft, project: opts.project ?? opts.cwd } : draft,
+    );
     // Subagents' prompts and exits ride this log too; only the root's move the lifecycle.
     const ours = event.agentId === opts.agentId;
     if (event.kind === "agent.session_started") sessionId = event.sessionId;

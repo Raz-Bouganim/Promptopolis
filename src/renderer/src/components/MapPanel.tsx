@@ -1,49 +1,50 @@
-// The map panel: the town/building zoom, its breadcrumb, and the back control.
-// WorldMap stays mounted across the toggle — Pixi init/destroy is fragile
-// (PROGRESS gotchas). Verified live via the stub.
+// The map panel: the town, or the rooms of the building you entered. WorldMap stays
+// mounted across the toggle — Pixi init/destroy is fragile (PROGRESS gotchas).
+// Verified live via the stub.
 
 import type { WorldState } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
-import { useMapZoom } from "../hooks/use-map-zoom.ts";
+import type { TownModel } from "../hooks/use-town.ts";
 import { TownView } from "./TownView.tsx";
 import { WorldMap } from "./WorldMap.tsx";
 import styles from "./MapPanel.module.css";
 
 interface MapPanelProps {
   world: WorldState;
+  town: TownModel;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onEnter: (project: string) => void;
 }
 
-export function MapPanel({ world, selectedId, onSelect }: MapPanelProps): JSX.Element {
-  const map = useMapZoom(world);
-  const title = map.view === "town" ? "Town" : map.focused ? `Town / ${map.focused.label}` : "Map";
-
+export function MapPanel({
+  world,
+  town,
+  selectedId,
+  onSelect,
+  onEnter,
+}: MapPanelProps): JSX.Element {
+  const { open } = town;
   return (
     <div className={cx("panel", styles.panel)}>
       <div className={styles.header}>
-        <h2>{title}</h2>
-        {map.focused && (
-          <button className={styles.back} onClick={map.back}>
+        <h2 title={open?.project}>{open ? `Town / ${open.label}` : "Town"}</h2>
+        {open && (
+          <button className={styles.back} onClick={town.leave}>
             ← town
           </button>
         )}
       </div>
 
-      <div hidden={map.view !== "town"}>
-        <TownView
-          buildings={map.buildings}
-          selectedId={selectedId}
-          onSelect={onSelect}
-          onEnter={map.enter}
-        />
+      <div hidden={open !== null}>
+        <TownView town={town} selectedId={selectedId} onSelect={onSelect} onEnter={onEnter} />
       </div>
-      <div hidden={map.view !== "building"}>
+      <div hidden={open === null}>
         <WorldMap
           world={world}
           selectedId={selectedId}
           onSelect={onSelect}
-          focusedProject={map.focused?.project ?? null}
+          focusedProject={open?.project ?? null}
         />
       </div>
     </div>
