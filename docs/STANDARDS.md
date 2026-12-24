@@ -76,9 +76,9 @@ same job:
 - **`AgentClassPolicy` strategy modules, in `core/agent-class/`.** One module per
   class (`scout.ts`, `builder.ts`, `reviewer.ts`, `runner.ts`, `keeper.ts`), each
   declaring its tool allow-list and (for Runner/Keeper) its Bash policy against a
-  shared `AgentClassPolicy` type. The Bash-command parsing (`bashSegments`,
+  shared `AgentClassPolicy` type. The Bash-command parsing (`shellSegments`,
   `WRITE_SMELLS`, the default-deny allow-list logic — full of hard-won edge cases)
-  stays in **one** shared `bash-guard.ts`; the class modules only declare
+  stays in the shared `bash-guard.ts` and `shell-segments.ts`; the class modules only declare
   patterns and call it. A `registry.ts` maps class name → policy.
 
 **Singletons:** banned in `core/` and anything replay-touching (kills

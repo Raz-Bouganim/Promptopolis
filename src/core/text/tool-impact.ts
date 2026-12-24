@@ -1,7 +1,8 @@
 /** `count` is set only when the input alone proves it — an ambiguous rm target
  *  or a chained non-`rm` command leaves it out rather than guess. */
 
-import { bashSegments, WRITE_SMELLS } from "../agent-class/bash-guard.ts";
+import { WRITE_SMELLS } from "../agent-class/bash-guard.ts";
+import { shellSegments, type ShellSegment } from "../agent-class/shell-segments.ts";
 import type { ToolInput } from "../events.ts";
 import { toolTarget } from "./tool-labels.ts";
 
@@ -12,11 +13,15 @@ export interface ToolImpact {
   readonly count?: number;
   /** Singular noun for `count`, pluralized by `describeImpact`. */
   readonly unit?: string;
-  /** A real `WRITE_SMELLS` regex hit, not a guess. */
+  /** The command itself shows a write, not a guess. */
   readonly hiddenWrite?: boolean;
 }
 
-const GLOB_CHARS = /[*?[\]{}]/;
+/** For a command `shellSegments` can't read. Skips `2>&1` and `>/dev/null`. */
+const REDIRECT_TO_FILE = />>?\s*(?!&|\/dev\/null\b)[^\s|&;<>]/;
+
+/** Could stand for more, or fewer, targets than the words written. */
+const EXPANDS = /[*?[\]{}$`]/;
 
 /**
  * The encounter dialog's honest quantification of a tool call, in place of
@@ -51,22 +56,24 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
       const command = str("command");
       if (!command) return { verb: "run", target: null };
       const trimmed = command.trim();
-      const hiddenWrite = WRITE_SMELLS.some((re) => re.test(trimmed));
-      const removed = removeTargets(trimmed);
+      const segments = shellSegments(trimmed);
+      const hiddenWrite = segments
+        ? segments.some(showsWrite)
+        : [...WRITE_SMELLS, REDIRECT_TO_FILE].some((re) => re.test(trimmed));
+      const removed = segments && removeCount(segments);
       if (removed) {
         return {
           verb: "delete",
           target: trimmed,
-          count: removed.length,
+          count: removed,
           unit: "named target",
           ...(hiddenWrite ? { hiddenWrite } : {}),
         };
       }
-      const segments = bashSegments(trimmed);
       return {
         verb: "run",
         target: trimmed,
-        ...(segments.length > 1 ? { count: segments.length, unit: "command" } : {}),
+        ...(segments && segments.length > 1 ? { count: segments.length, unit: "command" } : {}),
         ...(hiddenWrite ? { hiddenWrite } : {}),
       };
     }
@@ -82,20 +89,21 @@ export function describeImpact(impact: ToolImpact): string {
   return `wants to ${impact.verb} ${impact.count} ${noun}`;
 }
 
-/** Literal `rm`/`rmdir` arguments across every segment — `null` if any could
- *  expand to more than itself (a glob, `$var`, backticks). */
-function removeTargets(command: string): string[] | null {
-  const targets: string[] = [];
-  for (const segment of bashSegments(command)) {
-    const [head, ...rest] = segment.split(/\s+/).filter(Boolean);
+function showsWrite({ text, writesFile, hasHeredoc }: ShellSegment): boolean {
+  return writesFile || hasHeredoc || WRITE_SMELLS.some((re) => re.test(text));
+}
+
+/** Literal `rm`/`rmdir` arguments across every segment — `null` if there are none,
+ *  or if any could expand to more than itself. */
+function removeCount(segments: readonly ShellSegment[]): number | null {
+  let count = 0;
+  for (const { bare, text } of segments) {
+    const [head, ...args] = bare.split(/\s+/);
     if (head !== "rm" && head !== "rmdir") continue;
-    for (const tok of rest) {
-      if (tok.startsWith("-")) continue;
-      if (GLOB_CHARS.test(tok) || tok.includes("$") || tok.includes("`")) return null;
-      targets.push(tok);
-    }
+    if (EXPANDS.test(text)) return null;
+    count += args.filter((arg) => !arg.startsWith("-")).length;
   }
-  return targets.length > 0 ? targets : null;
+  return count > 0 ? count : null;
 }
 
 function lineCount(s: string): number {

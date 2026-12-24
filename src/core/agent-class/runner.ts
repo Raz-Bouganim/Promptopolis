@@ -1,4 +1,4 @@
-import { ENV_PREFIX, WRITE_SMELLS } from "./bash-guard.ts";
+import { ENV_PREFIX, FIND_WITH_SUBSTITUTION, WRITE_SMELLS } from "./bash-guard.ts";
 import type { AgentClassPolicy } from "./policy.ts";
 
 /** First tokens a Runner may invoke: test/build/lint runners, language
@@ -34,7 +34,7 @@ export const runner: AgentClassPolicy = {
           `config\\s+--get)(?:\\s|$)`,
       ),
     ],
-    deny: WRITE_SMELLS,
+    deny: [...WRITE_SMELLS, FIND_WITH_SUBSTITUTION],
     scope: "tests, builds, linters and reading",
     reason: "Runner may only run tests, builds, linters and read-only inspection.",
   },

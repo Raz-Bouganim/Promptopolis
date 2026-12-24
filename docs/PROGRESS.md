@@ -44,8 +44,8 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
   use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
-  panel beside the text world view: `use-town.ts` holds the town and which building is open: the "town" zoom (`TownView`, plain
-  DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
+  panel beside the text world view: `use-town.ts` holds the town and
+  which building is open, giving the "town" zoom (`TownView`, plain DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
 - `WorldMap.tsx` is only the Pixi lifecycle; the drawing lives in `components/world-map/`:
   `geometry.ts` (pure layout maths + room data), `sprite.ts` (one sprite), `rooms.ts`,
@@ -127,6 +127,11 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-24** — **Buildings keep the history's order** and don't move when an agent starts, so a
   project stays where you last saw it. Hiding one doesn't pull in the next, and a hidden project
   shows again while an agent is in it. This replaces the 2026-09-08 "one-project world has no town".
+- **2026-12-23** — **The class guard reads shell syntax and refuses what it can't read**
+  (`shell-segments.ts`), instead of splitting on separators. Commands inside `$(...)`, backticks
+  and `<(...)` are checked like any other, a gated class can never redirect into a file, and quoted
+  text is data, so a Keeper can commit with a multi-line message. Still open: git and the Runner's
+  tools can run other programs by themselves (`git rebase --exec`, `npx <anything>`).
 - **2026-12-23** — **HP is the room left before compaction, not of the full window.** The limit is
   `maxTokens` minus the auto-compact buffer, so an empty bar means "compacts now". `modelUsage`'s
   `contextWindow` is not a substitute: it said 1M where the session's real maximum was 400k.
@@ -141,7 +146,7 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   logged, so old logs replay unchanged.
 - **2026-12-23** — **Shell commands get a room from the programs they run** (`core/bash-rooms.ts`),
   not from words anywhere in the text. Its parser is separate from the class guard's
-  `bashSegments` on purpose: that one must over-split to stay safe, this one must ignore quotes.
+  `shellSegments` on purpose: that one refuses what it can't read, this one makes its best guess.
 - **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards
   don't show them either (since step 3).
 
@@ -210,7 +215,7 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `Application`s mounting/unmounting on every zoom toggle is exactly the init/destroy fragility
   the gotchas warn about. `WorldMap` stays the single Pixi surface and never unmounts —
   `App.tsx` toggles the two views with `hidden`.
-- **2026-09-08** — **A one-project (or empty) world has no town.** `useMapZoom` forces
+- **2026-09-08** — **A one-project (or empty) world has no town.** (Replaced 2026-12-24.) `useMapZoom` forces
   `view: "building"` and `focused: null` (WorldMap shows the whole world) when
   `townBuildings(world).length <= 1` — the common single-repo case is byte-for-byte unchanged,
   the town only appears when there's actually something to overview.
@@ -402,6 +407,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
+  the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
+  that the hand-written tests had missed.
 - **The real CLI can be tested without a login:** point `ANTHROPIC_BASE_URL` at a small local server
   that streams a scripted Messages API reply, with a dummy `ANTHROPIC_API_KEY` and a throwaway
   `HOME`. Hooks, permissions and `getContextUsage` all behave for real; only the model is fake.

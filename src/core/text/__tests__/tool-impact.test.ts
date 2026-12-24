@@ -59,7 +59,11 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
 
   it("gives up the count when an rm argument is a variable or command substitution", () => {
     expect(toolImpact("Bash", { command: "rm $FILE" }).count).toBeUndefined();
-    expect(toolImpact("Bash", { command: "rm `cat list`" }).count).toBeUndefined();
+    expect(toolImpact("Bash", { command: "rm `cat list`" })).toMatchObject({
+      verb: "run",
+      count: 2,
+      unit: "command",
+    });
   });
 
   it("counts chained non-rm commands by segment", () => {
@@ -83,6 +87,20 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
     const impact = toolImpact("Bash", { command: "echo hi > out.txt" });
     expect(impact.hiddenWrite).toBe(true);
     expect(impact.count).toBeUndefined();
+  });
+
+  it("reads quoted text as text, not as commands or writes", () => {
+    const impact = toolImpact("Bash", { command: 'git commit -m "a -> b; c"' });
+    expect(impact.count).toBeUndefined();
+    expect(impact.hiddenWrite).toBeUndefined();
+    expect(toolImpact("Bash", { command: 'rm "my file.txt" 2>/dev/null' }).count).toBe(1);
+  });
+
+  it("still flags a write in a command it can't split", () => {
+    const impact = toolImpact("Bash", { command: "(echo hi > out.txt)" });
+    expect(impact).toMatchObject({ verb: "run", hiddenWrite: true });
+    expect(impact.count).toBeUndefined();
+    expect(toolImpact("Bash", { command: "find $(pwd)" }).hiddenWrite).toBeUndefined();
   });
 
   it("has no command means run with a null target", () => {

@@ -18,13 +18,14 @@
 export type BashVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 /**
- * Per-class Bash gating. A command passes when EVERY `;`/`&&`/`||`/`|`-separated
- * segment matches no `deny` pattern and (when `allow` is non-empty) at least one
- * `allow` pattern.
+ * Per-class Bash gating. A command passes when EVERY simple command in it, nested
+ * ones included, matches no `deny` pattern and at least one `allow` pattern.
  */
 export interface BashPolicy {
   readonly allow: readonly RegExp[];
   readonly deny: readonly RegExp[];
+  /** Off by default: a heredoc can feed a script to an interpreter. */
+  readonly allowHeredoc?: boolean;
   /** What the allowed commands amount to, shown in the class guide. */
   readonly scope: string;
   /** Shown to the model on denial and written to the event log. */

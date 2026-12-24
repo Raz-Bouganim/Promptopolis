@@ -66,7 +66,7 @@ function roomsForPipeline(pipeline: string): (Room | undefined)[] {
 /**
  * The room a shell command belongs in, judged by the programs it runs.
  *
- * Unlike the class guard's `bashSegments`, this skips quoted text: a wrong room is
+ * Looser than the class guard's `shellSegments`, which refuses what it can't read: a wrong room is
  * cosmetic, a missed command there is not.
  *
  * @returns `undefined` when no program in it is recognised
