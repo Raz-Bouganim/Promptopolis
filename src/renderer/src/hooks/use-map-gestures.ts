@@ -8,11 +8,10 @@ const WHEEL_NOTCH = 60;
 const WHEEL_REST_MS = 170;
 const LINE_HEIGHT = 33;
 
-/** Drag to move, wheel or pinch to zoom, click an agent to select it. */
+/** Drag to move, wheel or pinch to zoom, click an agent or an island. */
 export function useMapGestures(
   hostRef: RefObject<HTMLElement>,
   viewRef: RefObject<MapView | null>,
-  onSelect: (agentId: string) => void,
 ): void {
   useEffect(() => {
     const host = hostRef.current;
@@ -34,7 +33,7 @@ export function useMapGestures(
     const onPointerMove = (e: PointerEvent): void => {
       const point = pointOf(e);
       if (!press) {
-        host.style.cursor = viewRef.current?.agentAt(point) ? "pointer" : "";
+        host.style.cursor = viewRef.current?.isClickable(point) ? "pointer" : "";
         return;
       }
       const dx = point.x - press.x;
@@ -44,10 +43,9 @@ export function useMapGestures(
       if (moved > DRAG_THRESHOLD) viewRef.current?.drag(dx, dy);
     };
     const onPointerUp = (e: PointerEvent): void => {
-      const agentId =
-        press && press.moved <= DRAG_THRESHOLD ? viewRef.current?.agentAt(pointOf(e)) : null;
+      const isClick = press !== null && press.moved <= DRAG_THRESHOLD;
       press = null;
-      if (agentId) onSelect(agentId);
+      if (isClick) viewRef.current?.click(pointOf(e));
     };
     const onPointerCancel = (): void => {
       press = null;
@@ -82,5 +80,5 @@ export function useMapGestures(
       host.removeEventListener("pointercancel", onPointerCancel);
       host.removeEventListener("wheel", onWheel);
     };
-  }, [hostRef, viewRef, onSelect]);
+  }, [hostRef, viewRef]);
 }

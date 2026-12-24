@@ -93,6 +93,8 @@ export const IPC = {
   addProject: "town:add",
   /** renderer -> main, invoke: opens the folder picker -> TownChoices */
   chooseProjectFolder: "town:choose-folder",
+  /** renderer -> main, invoke: project paths -> TownChoices */
+  placeProjects: "town:place",
   /** renderer -> main, invoke: project paths -> FoundLink[] */
   findLinks: "town:find-links",
   /** renderer -> main, invoke: two project paths -> TownChoices */
@@ -122,6 +124,8 @@ export interface PromptopolisBridge {
   addProject(path: string): Promise<TownChoices>;
   /** Adds the folder the user picks; cancelling changes nothing. */
   chooseProjectFolder(): Promise<TownChoices>;
+  /** Gives projects that have no place in the sea one, and saves it. */
+  placeProjects(paths: string[]): Promise<TownChoices>;
   /** Signs that some of these projects belong together. */
   findLinks(projects: readonly string[]): Promise<FoundLink[]>;
   joinProjects(a: string, b: string): Promise<TownChoices>;

@@ -15,6 +15,7 @@ describe("town choices file", () => {
     const choices: TownChoices = {
       hidden: ["/a"],
       added: ["/b"],
+      berths: { "/b": 0, "/c": 3 },
       joined: [["/b", "/c"]],
       apart: [["/a", "/b"]],
     };
@@ -31,10 +32,14 @@ describe("town choices file", () => {
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
 
-    writeFileSync(file, '{"hidden":["/a",3],"added":"x","joined":[["/a"],["/a","/b"],5]}');
+    writeFileSync(
+      file,
+      '{"hidden":["/a",3],"added":"x","joined":[["/a"],["/a","/b"],5],"berths":{"/a":1,"/b":1,"/c":-1,"/d":"2","/e":1e9}}',
+    );
     expect(readTownChoices(file)).toEqual({
       ...NO_CHOICES,
       hidden: ["/a"],
+      berths: { "/a": 1 },
       joined: [["/a", "/b"]],
     });
   });

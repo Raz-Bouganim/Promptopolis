@@ -1,112 +1,338 @@
-// The island map on its canvas: the open island, the camera and the names. Checked by eye.
+// The map on its canvas: the sea, its islands, the ship and the camera. Checked by eye.
 
 import { Container, type Application } from "pixi.js";
-import { createCamera } from "./camera.ts";
-import type { CrewMember } from "./crew.ts";
-import type { Point } from "./island/paths.ts";
-import { createIslandScene, type IslandModel, type IslandScene } from "./island-scene.ts";
+import { Archipelago } from "./archipelago.ts";
+import { blendViews, CHART_ZOOM, createCamera, type View } from "./camera.ts";
+import type { Member } from "./company.ts";
+import { lengthOf, type Point } from "./island/paths.ts";
+import type { Isle, IslandModel } from "./isle.ts";
 import { createLabels } from "./labels.ts";
+import { createChartView } from "./sea/chart-view.ts";
+import { createShipView } from "./sea/ship-view.ts";
+import { pointAlong, seaRoute } from "./sea/voyage.ts";
+import { createWater } from "./sea/water.ts";
+import { createTextureShelf } from "./textures.ts";
 
 /** Longer gaps, such as after the window was hidden, count as this much. */
 const LONGEST_FRAME_SECONDS = 0.05;
+const FLIGHT_SECONDS = 0.55;
+/** Frames a second while nothing but the water moves. */
+const CALM_FPS = 30;
+const LIVELY_FPS = 60;
 
-/** How far a click may miss an agent, in art pixels. */
-const CLICK_MARGIN = 4;
+export interface MapState {
+  readonly islands: readonly IslandModel[];
+  /** The island you are on, or `null` for the whole sea. */
+  readonly open: string | null;
+  readonly selectedId: string | null;
+}
+
+/** Where an island's name goes on the canvas; `null` hides it. */
+export type SignSpots = ReadonlyMap<string, Point | null>;
+
+export interface MapEvents {
+  onOpen(project: string): void;
+  /** The user zoomed out to the whole sea. */
+  onLeave(): void;
+  onSelect(agentId: string): void;
+  onFrame(signs: SignSpots): void;
+}
 
 export interface MapView {
-  /** Shows an island, or the last one as it was for `null`. */
-  show(model: IslandModel | null, selectedId: string | null): void;
+  show(state: MapState): void;
   resize(width: number, height: number): void;
   zoom(direction: 1 | -1, anchor?: Point): void;
   pinch(factor: number, anchor: Point): void;
   settle(): void;
   drag(dx: number, dy: number): void;
-  /** The agent drawn at a point on the canvas. */
-  agentAt(point: Point): string | null;
+  click(point: Point): void;
+  /** Whether a click there would do something. */
+  isClickable(point: Point): boolean;
   destroy(): void;
 }
 
-export function createMapView(app: Application, isStill: boolean): MapView {
+interface Voyage {
+  readonly to: Isle;
+  readonly route: readonly Point[];
+  readonly seconds: number;
+  readonly from: View;
+  progress: number;
+  /** The user took over the camera. */
+  isUnwatched: boolean;
+}
+
+export function createMapView(app: Application, isStill: boolean, events: MapEvents): MapView {
   const density = app.renderer.resolution;
   const camera = createCamera();
+  const shelf = createTextureShelf();
+  const openSea = createWater({ origin: { x: 0, y: 0 }, coast: null, scale: 1, band: 1 });
+  const chart = createChartView(shelf);
+  const sea = new Archipelago(chart);
+  const ship = createShipView(shelf);
   const world = new Container();
+  world.addChild(openSea.mesh, sea.closeUps, chart.container, ship.container);
   const labels = createLabels(density);
   app.stage.addChild(world, labels.container);
 
-  let scene: IslandScene | null = null;
-  let drawn = "";
-  let selected: string | null = null;
+  /** The island you are on. The ship stays at the last one while you look at the sea. */
+  let here: Isle | null = null;
+  let harbor: Isle | null = null;
+  let voyage: Voyage | null = null;
+  let selectedId: string | null = null;
   /** Until the user moves the map, it keeps the selected agent in view. */
   let isFollowing = false;
+  /** What a resize brings back in full, until the user moves the map. */
+  let isFramed = true;
+  let isHeld = false;
   let elapsed = 0;
 
-  const open = (model: IslandModel): void => {
-    const wanted = JSON.stringify([model.project, model.isOvergrown]);
-    if (scene && drawn === wanted) return;
-    scene?.destroy();
-    scene = createIslandScene(model.project, model.isOvergrown);
-    drawn = wanted;
-    world.addChild(scene.container);
-    camera.frame(scene.layout);
+  const toSea = ({ x, y }: Point): Point => {
+    const { zoom, left, top } = camera.current();
+    return { x: (x - left) / zoom, y: (y - top) / zoom };
+  };
+  const restingView = (): View =>
+    here ? camera.islandView(here.frame) : camera.seaView(harbor?.center);
+
+  const showSea = (): void => {
+    here = null;
+    isFramed = true;
+    isFollowing = false;
+    endVoyage();
+    camera.flyTo(restingView(), FLIGHT_SECONDS);
+  };
+
+  const endVoyage = (): void => {
+    if (voyage) harbor = voyage.to;
+    voyage = null;
+  };
+
+  const travelTo = (isle: Isle): void => {
+    endVoyage();
+    const from = harbor;
+    here = isle;
+    isFramed = true;
+    sea.prepare(isle);
+    if (from === null || from === isle || isStill) {
+      harbor = isle;
+      camera.flyTo(restingView(), FLIGHT_SECONDS);
+      return;
+    }
+    const route = seaRoute(from.mooring, isle.mooring, sea.isles);
+    const seconds = Math.max(1, Math.min(1.9, 0.9 + lengthOf(route) / 2700));
+    voyage = {
+      to: isle,
+      route,
+      seconds,
+      from: camera.current(),
+      progress: 0,
+      isUnwatched: false,
+    };
+  };
+
+  /** Moves the ship on, with the camera following it to the island. */
+  const sail = (seconds: number): Point => {
+    const { route, to, from } = voyage!;
+    voyage!.progress = Math.min(1, voyage!.progress + seconds / voyage!.seconds);
+    const share = easeInOut(voyage!.progress);
+    const at = pointAlong(route, share);
+    if (!voyage!.isUnwatched) {
+      const end = camera.islandView(to.frame);
+      const toShip = Math.min(1, share * 3);
+      const toIsland = easeInOut(Math.max(0, (share - 0.6) / 0.4));
+      const track = blendViews({ ...from, zoom: 1 }, { ...at, zoom: 1 }, toShip);
+      const { x, y } = blendViews(track, { ...end, zoom: 1 }, toIsland);
+      camera.place({ x, y, zoom: blendViews(from, end, share).zoom });
+    }
+    if (voyage!.progress === 1) endVoyage();
+    return at;
+  };
+
+  /** Opens the island the user zoomed into, and leaves it when they zoom out to the sea. */
+  const noticeMove = (): void => {
+    if (isHeld || voyage || camera.isFlying()) return;
+    const { zoom, x, y } = camera.current();
+    if (zoom < CHART_ZOOM) {
+      if (!here) return;
+      here = null;
+      isFollowing = false;
+      events.onLeave();
+    } else if (!here) {
+      const isle = sea.isleAt({ x, y });
+      if (!isle) return;
+      here = isle;
+      harbor = isle;
+      events.onOpen(isle.project);
+    }
+  };
+
+  const placeSigns = (isFar: boolean): void => {
+    const { zoom, left, top } = camera.current();
+    const { width, height } = app.screen;
+    const spots = new Map<string, Point | null>();
+    for (const isle of sea.isles) {
+      const aboveIt = isle.center.y - isle.radius.y - (isFar ? 58 : 50);
+      const x = Math.round(isle.center.x * zoom + left);
+      const y = Math.round(aboveIt * zoom + top);
+      const isInView = x > 0 && x < width && y > 0 && y < height;
+      spots.set(isle.project, isInView && (isFar || isle !== here) ? { x, y } : null);
+    }
+    events.onFrame(spots);
   };
 
   const tick = (): void => {
-    if (!scene) return;
     const seconds = Math.min(app.ticker.deltaMS / 1000, LONGEST_FRAME_SECONDS);
     elapsed += seconds;
-    const followed = isFollowing && scene.members().find((m) => m.agent.id === selected);
-    if (followed) camera.follow(followed.feet, isStill ? Infinity : seconds);
+    const time = isStill ? 0 : elapsed;
+    sea.advance(isStill ? Infinity : seconds);
+
+    const shipAt = voyage ? sail(seconds) : (harbor?.mooring ?? null);
+    const followed = isFollowing && !voyage && here && memberOf(here, selectedId);
+    if (here && followed) {
+      const { x, y } = followed.walker.position;
+      const feet = { x: here.origin.x + x, y: here.origin.y + y };
+      camera.follow(feet, here.frame, isStill ? Infinity : seconds);
+    }
     camera.advance(seconds, isStill);
+    noticeMove();
+
     const { zoom, left, top } = camera.current();
     world.scale.set(zoom);
     world.position.set(left, top);
-    scene.update(seconds, elapsed, isStill, zoom * density);
-    labels.update(scene.layout, scene.members(), selected, ({ x, y }) => ({
-      x: x * zoom + left,
-      y: y * zoom + top,
-    }));
+    const chartAlpha = Math.max(0, Math.min(1, (CHART_ZOOM + 0.06 - zoom) / 0.12));
+    const corner = toSea({ x: 0, y: 0 });
+    const end = toSea({ x: app.screen.width, y: app.screen.height });
+    const isInView = ({ origin, layout }: Isle): boolean =>
+      origin.x < end.x &&
+      origin.y < end.y &&
+      origin.x + layout.width > corner.x &&
+      origin.y + layout.height > corner.y;
+
+    // The chart stands in for a close-up that is still being drawn.
+    const isComplete = chartAlpha === 1 || sea.prepareInView(isInView, elapsed);
+    const isChartBehind = chartAlpha === 0 && !isComplete;
+    world.setChildIndex(chart.container, isChartBehind ? 1 : 2);
+    chart.container.visible = chartAlpha > 0 || isChartBehind;
+    if (chart.container.visible) {
+      chart.update(sea.isles, time, zoom * density, isChartBehind ? 1 : chartAlpha);
+    }
+    openSea.mesh.visible = sea.closeUps.visible = chartAlpha < 1;
+    if (chartAlpha < 1) {
+      const pixel = zoom * density;
+      openSea.update(time, pixel, 1);
+      sea.updateCloseUps(isInView, { selectedId, elapsed, isStill, zoom: pixel });
+    }
+    ship.update(shipAt, seconds, time, chartAlpha);
+
+    const isNamed = here !== null && chartAlpha === 0;
+    labels.container.visible = isNamed;
+    if (here && isNamed) {
+      const { origin, layout, company } = here;
+      labels.update(layout, company.members, selectedId, ({ x, y }) => ({
+        x: (x + origin.x) * zoom + left,
+        y: (y + origin.y) * zoom + top,
+      }));
+    }
+    placeSigns(chartAlpha > 0.5);
+    app.ticker.maxFPS = voyage || isHeld || camera.isFlying() ? LIVELY_FPS : CALM_FPS;
   };
   app.ticker.add(tick);
 
+  const showIslands = (models: readonly IslandModel[]): void => {
+    const isLandNew = sea.show(models);
+    const isGone = (isle: Isle | null): boolean => isle !== null && !sea.isles.includes(isle);
+    if (voyage && isGone(voyage.to)) voyage = null;
+    if (isGone(harbor)) harbor = null;
+    if (isGone(here)) {
+      here = null;
+      isFramed = true;
+    }
+    const extent = sea.extent();
+    if (!isLandNew || !extent) return;
+    camera.setSea(extent);
+    if (isFramed && !voyage) camera.place(restingView());
+  };
+
+  const agentAt = (point: Point): string | null =>
+    sea.agentAt(toSea(point), camera.current().zoom < CHART_ZOOM);
+  /** An island to sail to, so not the one you are on. */
+  const targetAt = (point: Point): Isle | null => {
+    const isle = sea.isleAt(toSea(point));
+    return isle && isle !== here ? isle : null;
+  };
+
+  const takeOver = (): void => {
+    isFollowing = false;
+    isFramed = false;
+    if (voyage) voyage.isUnwatched = true;
+  };
+
   return {
-    show(model, selectedId) {
-      if (!model) return;
-      open(model);
-      scene?.show(model, selectedId);
-      if (selectedId !== selected) {
-        selected = selectedId;
-        isFollowing = true;
+    show(state) {
+      showIslands(state.islands);
+      if (state.selectedId !== selectedId) {
+        selectedId = state.selectedId;
+        isFollowing = selectedId !== null;
       }
+      if (state.open === (here?.project ?? null)) return;
+      const isle = sea.isleOf(state.open);
+      if (isle) travelTo(isle);
+      else if (state.open === null) showSea();
     },
     resize(width, height) {
       app.renderer.resize(width, height);
       camera.resize(width, height, density);
+      if (isFramed && !voyage) camera.place(restingView());
     },
-    zoom: (direction, anchor) => camera.step(direction, anchor),
-    pinch: (factor, anchor) => camera.pinch(factor, anchor),
-    settle: () => camera.settle(),
+    zoom(direction, anchor) {
+      if (direction === 1 && !anchor && !here && harbor) {
+        events.onOpen(harbor.project);
+        return;
+      }
+      takeOver();
+      camera.step(direction, anchor);
+    },
+    pinch(factor, anchor) {
+      isHeld = true;
+      takeOver();
+      camera.pinch(factor, anchor);
+    },
+    settle() {
+      isHeld = false;
+      camera.settle();
+    },
     drag(dx, dy) {
-      isFollowing = false;
+      takeOver();
       camera.drag(dx, dy);
     },
-    agentAt({ x, y }) {
-      const { zoom, left, top } = camera.current();
-      const point = { x: (x - left) / zoom, y: (y - top) / zoom };
-      const hits = (scene?.members() ?? []).filter((m) => isOn(m, point));
-      return hits.sort((a, b) => b.feet.y - a.feet.y)[0]?.agent.id ?? null;
+    click(point) {
+      if (voyage) {
+        endVoyage();
+        camera.flyTo(restingView(), FLIGHT_SECONDS);
+        return;
+      }
+      const agentId = agentAt(point);
+      if (agentId) {
+        events.onSelect(agentId);
+        return;
+      }
+      const isle = targetAt(point);
+      if (isle) events.onOpen(isle.project);
     },
+    isClickable: (point) => agentAt(point) !== null || targetAt(point) !== null,
     destroy() {
       app.ticker.remove(tick);
-      scene?.destroy();
-      scene = null;
+      sea.destroy();
+      chart.destroy();
+      openSea.destroy();
+      shelf.destroy();
     },
   };
 }
 
-function isOn({ feet, height }: CrewMember, { x, y }: Point): boolean {
-  return (
-    Math.abs(x - feet.x) < 8 + CLICK_MARGIN &&
-    y < feet.y + CLICK_MARGIN &&
-    y > feet.y - height - CLICK_MARGIN
-  );
+function memberOf({ company }: Isle, agentId: string | null): Member | undefined {
+  return company.members.find((m) => m.agent.id === agentId);
+}
+
+function easeInOut(share: number): number {
+  return share * share * (3 - 2 * share);
 }

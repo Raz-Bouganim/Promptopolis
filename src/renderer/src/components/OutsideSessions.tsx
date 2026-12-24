@@ -3,7 +3,7 @@ import { StatusDot } from "./StatusDot.tsx";
 import styles from "./OutsideSessions.module.css";
 
 /** What a session outside Promptopolis is doing, in a few words. */
-export function outsideActivity({ status, waitingFor }: OutsideSession): string {
+function outsideActivity({ status, waitingFor }: OutsideSession): string {
   if (status !== "blocked") return status;
   return waitingFor ? `needs you: ${waitingFor}` : "needs you";
 }

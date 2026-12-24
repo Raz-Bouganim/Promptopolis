@@ -10,12 +10,3 @@
   background: none;
   box-shadow: inset 0 0 0 2px currentColor;
 }
-
-.clickable {
-  cursor: pointer;
-}
-
-.selected {
-  outline: 2px solid var(--fg);
-  outline-offset: 1px;
-}

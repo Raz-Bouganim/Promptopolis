@@ -1,7 +1,12 @@
 import type { Point } from "./paths.ts";
 
+/** A number for any point. */
+export interface Field {
+  at(x: number, y: number): number;
+}
+
 /** One number per pixel. Reading outside the grid reads its edge. */
-export class Grid {
+export class Grid implements Field {
   readonly width: number;
   readonly height: number;
   readonly cells: Float32Array;

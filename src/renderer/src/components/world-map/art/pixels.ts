@@ -3,6 +3,9 @@ import { INK, type Color } from "./palette.ts";
 /** `undefined` leaves the pixel as it is. */
 type Fill = Color | undefined | ((x: number, y: number) => Color | undefined);
 
+/** Finished RGBA pixels, not premultiplied. */
+export type Bitmap = Pick<Pixels, "width" | "height" | "data">;
+
 /** A small RGBA picture drawn pixel by pixel. */
 export class Pixels {
   readonly width: number;
@@ -60,7 +63,7 @@ export class Pixels {
     return this;
   }
 
-  stamp(other: Pixels, left: number, top: number): this {
+  stamp(other: Bitmap, left: number, top: number): this {
     for (let y = 0; y < other.height; y++) {
       for (let x = 0; x < other.width; x++) {
         const [r = 0, g = 0, b = 0, alpha = 0] = other.data.subarray((y * other.width + x) * 4);
