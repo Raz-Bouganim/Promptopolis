@@ -7,6 +7,7 @@
  * queue, so a message can arrive mid-turn and a turn can be interrupted.
  */
 
+import { randomUUID } from "node:crypto";
 import { query, type Query } from "@anthropic-ai/claude-agent-sdk";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { hasOpenShell, toolsForClass } from "../core/agent-class/registry.ts";
@@ -44,6 +45,8 @@ export interface FollowUpResult {
 export interface AgentHandle {
   agentId: string;
   logPath: string;
+  /** Claude Code's id for the session, known before it starts. */
+  sessionId: () => string;
   /** Resolves when the agent is finished for good and the log has flushed. A quiet
    *  agent awaiting a message has NOT resolved this. */
   done: Promise<void>;
@@ -61,6 +64,8 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const prompts = promptQueue();
   const owners = toolCallOwners(opts.agentId, opts.name);
   let stream: Query | null = null;
+  const firstSessionId = randomUUID();
+  /** `null` until the session starts. */
   let sessionId: string | null = null;
   let isQuiet = false;
   let hasExited = false;
@@ -116,6 +121,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       prompt: prompts,
       options: {
         cwd: opts.cwd,
+        sessionId: firstSessionId,
         abortController: abort,
         // Replaces the whole environment, so it has to carry the user's.
         env: { ...process.env, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" },
@@ -179,6 +185,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   return {
     agentId: opts.agentId,
     logPath: opts.logPath,
+    sessionId: () => sessionId ?? firstSessionId,
     done,
 
     followUp(text) {

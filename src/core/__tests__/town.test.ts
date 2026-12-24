@@ -9,6 +9,8 @@ import {
   hideProject,
   isUntouched,
   layOutTown,
+  withOutsideUse,
+  type OutsideSession,
   type ProjectRecord,
   type Town,
   type TownBuilding,
@@ -178,5 +180,52 @@ describe("isUntouched", () => {
 
     const [active] = buildingsOf(world(spawn(1, "a", "/repo")));
     expect(isUntouched(active!, Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe("sessions outside Promptopolis", () => {
+  const session = (project: string, fields: Partial<OutsideSession> = {}): OutsideSession => ({
+    id: `s-${project}`,
+    name: "proj-82",
+    project,
+    startedAt: 2000,
+    status: "working",
+    waitingFor: null,
+    ...fields,
+  });
+
+  it("stand in their building and count with its agents", () => {
+    const outside = [session("/p1"), session("/p1", { id: "b", status: "blocked" })];
+    const [building] = layOutTown(
+      world(spawn(1, "a", "/p1")),
+      history(1),
+      NO_CHOICES,
+      outside,
+    ).buildings;
+    expect(building).toMatchObject({ outside, busy: 2, needsAttention: 1, idle: 0 });
+    expect(building!.agents).toHaveLength(1);
+  });
+
+  it("bring a new or hidden project into the town", () => {
+    const hidden = hideProject(NO_CHOICES, "/p1");
+    const town = layOutTown(initialWorld(), history(1), hidden, [session("/p1"), session("/new")]);
+    expect(town.buildings.map((b) => b.project)).toEqual(["/p1", "/new"]);
+  });
+
+  it("keep an old building from reading as untouched", () => {
+    const [building] = layOutTown(initialWorld(), history(1), NO_CHOICES, [
+      session("/p1"),
+    ]).buildings;
+    expect(isUntouched(building!, UNTOUCHED_AFTER_MS * 2)).toBe(false);
+  });
+
+  it("update when their project was used, without moving it", () => {
+    const sessions = [session("/p2"), session("/p1", { status: "idle" }), session("/new")];
+    expect(withOutsideUse(history(3), { sessions, readAt: 9000 })).toEqual([
+      { path: "/p1", lastUsed: 2000 },
+      { path: "/p2", lastUsed: 9000 },
+      { path: "/p3", lastUsed: 998 },
+      { path: "/new", lastUsed: 9000 },
+    ]);
   });
 });

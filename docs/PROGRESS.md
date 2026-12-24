@@ -23,8 +23,9 @@ World plan Raz approved on 2026-12-23:
 4. Engine update — agents ask you questions, use skills, take a message mid-turn and can be
    interrupted. Done.
 5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
-   `claude agents --json`. **Next.**
+   `claude agents --json`. Done.
 6. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
+   **Next**, once the island look and layout are approved.
 7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
@@ -43,7 +44,7 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   table and a few tuned rules (comments explain each).
 - The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
   WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
-  Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, AgentDot — each `.tsx` with a
+  Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, OutsideSessions, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
   use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
@@ -89,6 +90,8 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Terminal agents: Claude Code sessions started elsewhere show in their buildings as
+  hollow dots, with what they wait for, view only (`agent/outside-sessions.ts`).
 - **2026-12-24** — Engine update: one streaming-input `query()` per session, with `interrupt` beside
   `end`; `AskUserQuestion` answered in a question dialog; `Skill` for every class; a failed turn
   leaves the agent erroring instead of ending it.
@@ -124,6 +127,12 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-24** — **Sessions started elsewhere are a reading, not events.** Like the project history,
+  they come from Claude Code each time and are never logged, so there is no copy of them to go stale.
+  They have no room or sprite, because `claude agents --json` doesn't say what a session works on.
+- **2026-12-24** — **Read every 5 seconds, only while the window is visible**, with the program the
+  Agent SDK ships: an app opened from the Dock doesn't get the user's `PATH`. Watching
+  `~/.claude/sessions` would be cheaper, but its files aren't a documented interface.
 - **2026-12-24** — **One streaming-input `query()` per session** replaces one resumed `query()` per
   turn, so a turn can be interrupted and a message can land mid-turn (the agent reads it at its
   next tool step). The cost: an idle agent keeps its `claude` process until you end it.
@@ -429,6 +438,10 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **`claude agents --json` lists Promptopolis's own agents too**, as `interactive`. They are left out by
+  session id, which is why `session.ts` picks the id before the process starts.
+- **With `disableAgentView` set it fails** instead of listing nothing, so the town says the sessions
+  can't be shown.
 - **Commands embedded in a skill (`` !`cmd` ``) skip the `PreToolUse` hook.** Reproduced with a Runner
   before `disableSkillShellExecution`. Commands the model runs itself do pass it, also under a
   skill's `allowed-tools` and inside a `context: fork` skill.

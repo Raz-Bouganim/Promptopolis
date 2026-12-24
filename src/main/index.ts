@@ -13,9 +13,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrowserWindow, app, dialog, ipcMain } from "electron";
+import { readOutsideSessions } from "../agent/outside-sessions.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
-import { addProject, hideProject, type TownChoices } from "../core/town.ts";
+import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
 import {
   IPC,
   type FollowUpRequest,
@@ -155,6 +156,10 @@ void app.whenReady().then(() => {
   ipcMain.handle(IPC.worldSnapshot, () => supervisor.snapshot());
 
   ipcMain.handle(IPC.loadTown, loadTown);
+  ipcMain.handle(IPC.outsideSessions, async (): Promise<OutsideReading> => ({
+    sessions: await readOutsideSessions(supervisor.sessionIds()),
+    readAt: Date.now(),
+  }));
   ipcMain.handle(IPC.hideProject, (_evt, path: string) =>
     changeTown((choices) => hideProject(choices, path)),
   );

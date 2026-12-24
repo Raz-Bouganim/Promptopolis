@@ -9,16 +9,25 @@ import styles from "./StatusDot.module.css";
 interface StatusDotProps {
   status: AgentStatus;
   title?: string;
+  /** For a session Promptopolis only watches. */
+  hollow?: boolean;
   selected?: boolean;
   onSelect?: () => void;
 }
 
-export function StatusDot({ status, title, selected, onSelect }: StatusDotProps): JSX.Element {
+export function StatusDot({
+  status,
+  title,
+  hollow,
+  selected,
+  onSelect,
+}: StatusDotProps): JSX.Element {
   return (
     <span
       className={cx(
         styles.dot,
         `status-${status}`,
+        hollow && styles.hollow,
         selected && styles.selected,
         onSelect && styles.clickable,
       )}

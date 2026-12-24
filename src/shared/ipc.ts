@@ -4,7 +4,7 @@
  */
 
 import type { PromptopolisEvent } from "../core/events.ts";
-import type { ProjectRecord, TownChoices } from "../core/town.ts";
+import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
@@ -81,6 +81,8 @@ export const IPC = {
   permissionAnswer: "permission:answer",
   /** renderer -> main, invoke: TownData */
   loadTown: "town:load",
+  /** renderer -> main, invoke: OutsideReading */
+  outsideSessions: "town:outside-sessions",
   /** renderer -> main, invoke: project path -> TownChoices */
   hideProject: "town:hide",
   /** renderer -> main, invoke: project path -> TownChoices */
@@ -104,6 +106,8 @@ export interface PromptopolisBridge {
   /** End the agent's current turn, keeping its session. */
   interruptAgent(agentId: string): void;
   loadTown(): Promise<TownData>;
+  /** Rejects when Claude Code can't list them. */
+  readOutsideSessions(): Promise<OutsideReading>;
   hideProject(path: string): Promise<TownChoices>;
   addProject(path: string): Promise<TownChoices>;
   /** Adds the folder the user picks; cancelling changes nothing. */

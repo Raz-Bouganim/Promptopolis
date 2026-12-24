@@ -3,8 +3,9 @@
 
 import type { KeyboardEvent } from "react";
 import { timeAgo } from "../../../core/text/duration.ts";
-import { isUntouched, type TownBuilding } from "../../../core/town.ts";
+import { isEmpty, isUntouched, type TownBuilding } from "../../../core/town.ts";
 import { cx } from "../cx.ts";
+import { outsideActivity } from "./OutsideSessions.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import styles from "./BuildingCard.module.css";
 
@@ -25,7 +26,7 @@ export function BuildingCard({
   onEnter,
   onHide,
 }: BuildingCardProps): JSX.Element {
-  const { project, label, agents, needsAttention, busy, idle, lastUsed } = building;
+  const { project, label, agents, outside, needsAttention, busy, idle, lastUsed } = building;
   const enter = (): void => onEnter(project);
 
   return (
@@ -47,7 +48,7 @@ export function BuildingCard({
     >
       <div className={styles.head}>
         <span className={styles.label}>{label}</span>
-        {agents.length === 0 && (
+        {isEmpty(building) && (
           <button
             className={styles.hide}
             aria-label={`hide ${label}`}
@@ -72,6 +73,14 @@ export function BuildingCard({
             onSelect={() => onSelect(a.id)}
           />
         ))}
+        {outside.map((s) => (
+          <StatusDot
+            key={s.id}
+            status={s.status}
+            title={`${s.name}, outside Promptopolis — ${outsideActivity(s)}`}
+            hollow
+          />
+        ))}
       </div>
 
       <div className={styles.tally}>
@@ -82,7 +91,12 @@ export function BuildingCard({
         )}
         {busy > 0 && <span className="status-working">{busy} working</span>}
         {idle > 0 && <span className="status-idle">{idle} idle</span>}
-        {agents.length === 0 && (
+        {outside.length > 0 && (
+          <span className={styles.quiet} title="running outside Promptopolis">
+            {outside.length} outside
+          </span>
+        )}
+        {isEmpty(building) && (
           <span className={styles.quiet}>
             {lastUsed === null ? "no sessions yet" : `used ${timeAgo(now - lastUsed)}`}
           </span>

@@ -136,6 +136,11 @@ export class AgentSupervisor {
     return handle.followUp(trimmed);
   }
 
+  /** Claude Code's session ids of every agent started here. */
+  sessionIds(): ReadonlySet<string> {
+    return new Set([...this.agents.values()].map((handle) => handle.sessionId()));
+  }
+
   /** End one agent's current turn, keeping its session. */
   interrupt(agentId: string): void {
     void this.agents.get(agentId)?.interrupt();
