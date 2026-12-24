@@ -12,6 +12,7 @@
 
 import { type CSSProperties, useState } from "react";
 import { agentColor } from "../../../core/text/agent-color.ts";
+import { PLACE_NAMES } from "../../../core/text/place-names.ts";
 import { toolLabel } from "../../../core/text/tool-labels.ts";
 import type { AgentState, JournalEntry, RecentTool } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
@@ -47,7 +48,7 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
       <div className={styles.focusMeta}>
         {agent.status !== "exited" && (
           <>
-            <span className="room">📍 {agent.location}</span>
+            <span className="room">📍 {PLACE_NAMES[agent.location]}</span>
             <span>·</span>
           </>
         )}

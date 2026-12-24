@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { isNameTaken, suggestedName } from "../agent-names.ts";
 import type { PromptopolisEvent } from "../events.ts";
 import { replay } from "../reducer.ts";
-import { agentsOnMap } from "../selectors.ts";
 import { initialWorld, type WorldState } from "../world.ts";
 
 const envelope = {
@@ -64,13 +63,5 @@ describe("agent names", () => {
       w = replay([spawned(name)], w);
     }
     expect(seen.size).toBe(30);
-  });
-});
-
-describe("agentsOnMap", () => {
-  it("drops exited agents and other projects", () => {
-    const w = world(spawned("a"), spawned("b"), spawned("c"), exited("b"));
-    expect(agentsOnMap(w, null).map((a) => a.id)).toEqual(["a", "c"]);
-    expect(agentsOnMap(w, "/a").map((a) => a.id)).toEqual(["a"]);
   });
 });

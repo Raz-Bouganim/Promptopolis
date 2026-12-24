@@ -24,15 +24,15 @@ World plan Raz approved on 2026-12-23:
    interrupted. Done.
 5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
    `claude agents --json`. Done.
-6. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
-   **Next**, once the island look and layout are approved.
+6. The island map, in the look approved on 2026-12-24: each project an island, all art drawn in
+   code. **Under way**, in four PRs: (a) go inside a project and see its island, agents walking;
+   (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
+   list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
+   crates for commits to push. (a) is done, (b) is **next**.
 7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
-- **Map identity ring is thin / buried** (2026-09-05 QA pass): the per-agent accent ring in
-  `components/world-map/sprite.ts` (1.5px, `r+2`) is drowned by the status ring (`r+4`) +
-  selection ring (`r+7`). Fold into the real-art step.
 - Swap the hand-rolled `Markdown.tsx` for `react-markdown` **only if** the transcript becomes
   central and the mini-renderer's gaps (nested lists, task lists) start to bite. Not now.
 
@@ -46,14 +46,18 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
   Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, OutsideSessions, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
-  use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
+  use-town, use-map-gestures) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
   panel beside the text world view: `use-town.ts` holds the town and
-  which building is open, giving the "town" zoom (`TownView`, plain DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
+  which building is open, giving the "town" zoom (`TownView`, plain DOM) or the "building" zoom (`WorldMap`, Pixi, one project's island).
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
 - `WorldMap.tsx` is only the Pixi lifecycle; the drawing lives in `components/world-map/`:
-  `geometry.ts` (pure layout maths + room data), `sprite.ts` (one sprite), `rooms.ts`,
-  `render-agents.ts` (the layout loop + tethers).
+  `art/` draws every picture in code, pixel by pixel, without Pixi; `island/` makes a project's
+  island from its path (layout, coast, ground, scenery), also without Pixi; beside them,
+  `map-view.ts` ties the camera, the island scene and the labels together, `sea.ts` is the water
+  shader, `crew.ts` draws agents and `walk.ts` moves them (pure).
+- To see the map in the cloud, Chromium and Electron need software WebGL:
+  `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - The town is laid out by `core/town.ts` `layOutTown()` (pure) from the world, the project history
   and the saved choices. No fences/compounds yet — that's a later slice.
 - `npm run spike -- --cwd <repo> --class <Class> --prompt "…"` exercises the whole pipe
@@ -90,6 +94,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Island map, part 1: inside a project you see its island (`components/world-map/`),
+  made from the project's path, with moving water, agents walking to their work, zoom, drag and
+  following the selected agent. Rain on the Gym = the last test or build failed; overgrown = not
+  used in 30 days. The room rectangles and circles are gone.
 - **2026-12-24** — Links between projects (`agent/project-links.ts`, `core/links.ts`): the town suggests a pair
   when one uses the other's npm package or sits inside its folder, and the user joins them or says
   they're not related. Answers are kept in `town.json`. It is the data for the island map's joined land.
@@ -134,6 +142,19 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-08-29** — Vision and architecture specified; Phase 0 scaffold built.
 
 ## Decisions
+
+- **2026-12-24** — **An island is a function of the project's path.** Its coast, arrangement, trees and
+  roofs come from a hash of it, so a project looks the same every time with nothing saved.
+- **2026-12-24** — **All map art is drawn in code**, replacing the plan to recolor CC0 tiles: the
+  approved look needs land of any shape, and code has no license to track. The label font is
+  Jersey 15 (OFL), bundled with its license.
+- **2026-12-24** — **Headgear shows the class, the coat shows the agent's own color.** A place lights
+  up only while an agent stands there. Text always shows the real place at once; walking is visual
+  and lasts at most 2.6 seconds.
+- **2026-12-24** — **The map says Harbor and Camp for `center` and `hall`** (`core/text/place-names.ts`),
+  as in the approved design. Ids in events and the room table keep their names, so old logs replay.
+- **2026-12-24** — **The map needs WebGL and says so when there is none.** The water is a shader, and
+  Pixi's fallback renderer can't draw it. The rest of the app works without the map.
 
 - **2026-12-24** — **Sessions started elsewhere are a reading, not events.** Like the project history,
   they come from Claude Code each time and are never logged, so there is no copy of them to go stale.
@@ -446,6 +467,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **Pixi's `preference: "webgl"` still falls back to other renderers.** Pass an array
+  (`["webgl"]`) to allow only the ones listed; `init()` then rejects when none is available.
+- **`x * bigPrime` loses its low bits past 2^53.** Hashes of 32-bit seeds need `Math.imul`.
 - **`claude agents --json` lists Promptopolis's own agents too**, as `interactive`. They are left out by
   session id, which is why `session.ts` picks the id before the process starts.
 - **With `disableAgentView` set it fails** instead of listing nothing, so the town says the sessions

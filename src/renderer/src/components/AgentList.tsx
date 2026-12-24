@@ -1,5 +1,5 @@
 /**
- * The "World" panel: one row per agent with its class, room, status, turn count
+ * The "World" panel: one row per agent with its class, place, status, turn count
  * and buttons to interrupt its turn or end it. Clicking a row selects that agent (drives the focus panel,
  * the map highlight, follow-up mode). Pure render of world state.
  *
@@ -9,6 +9,7 @@
 import { type CSSProperties } from "react";
 import { agentColor } from "../../../core/text/agent-color.ts";
 import { canInterrupt } from "../../../core/selectors.ts";
+import { PLACE_NAMES } from "../../../core/text/place-names.ts";
 import { toolLabel } from "../../../core/text/tool-labels.ts";
 import type { AgentState } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
@@ -45,7 +46,7 @@ export function AgentList({
           {" — "}
           {a.status !== "exited" && (
             <>
-              <span className="room">{a.location}</span>
+              <span className="room">{PLACE_NAMES[a.location]}</span>
               {" · "}
             </>
           )}
