@@ -46,6 +46,7 @@ const bridge: PromptopolisBridge = {
   interruptAgent: (agentId: string) => ipcRenderer.send(IPC.interruptAgent, agentId),
 
   loadTown: () => ipcRenderer.invoke(IPC.loadTown),
+  readOutsideSessions: () => ipcRenderer.invoke(IPC.outsideSessions),
 
   hideProject: (path: string) => ipcRenderer.invoke(IPC.hideProject, path),
 

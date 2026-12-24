@@ -22,6 +22,11 @@ export function TownView({ town, selectedId, onSelect, onEnter }: TownViewProps)
   return (
     <>
       {town.problem && <p className={styles.problem}>{town.problem}</p>}
+      {!town.isOutsideKnown && (
+        <p className={styles.problem}>
+          Claude Code sessions outside Promptopolis can&apos;t be shown right now.
+        </p>
+      )}
       {town.buildings.length === 0 && (
         <p className={styles.empty}>
           {town.isLoading ? "Looking for your projects…" : "No buildings yet. Add a project below."}

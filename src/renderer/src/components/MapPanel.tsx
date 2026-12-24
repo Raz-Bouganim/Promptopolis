@@ -5,6 +5,7 @@
 import type { WorldState } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
 import type { TownModel } from "../hooks/use-town.ts";
+import { OutsideSessions } from "./OutsideSessions.tsx";
 import { TownView } from "./TownView.tsx";
 import { WorldMap } from "./WorldMap.tsx";
 import styles from "./MapPanel.module.css";
@@ -46,6 +47,7 @@ export function MapPanel({
           onSelect={onSelect}
           focusedProject={open?.project ?? null}
         />
+        <OutsideSessions sessions={open?.outside ?? []} />
       </div>
     </div>
   );

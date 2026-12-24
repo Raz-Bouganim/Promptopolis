@@ -5,17 +5,22 @@ import { useEffect, useState } from "react";
 import {
   NO_CHOICES,
   layOutTown,
+  withOutsideUse,
+  type OutsideReading,
   type ProjectRecord,
   type Town,
   type TownBuilding,
   type TownChoices,
 } from "../../../core/town.ts";
 import type { WorldState } from "../../../core/world.ts";
+import { watchOutsideSessions } from "../watch-outside-sessions.ts";
 
 export interface TownModel extends Town {
   isLoading: boolean;
   /** Why something the user should know about failed, or `null`. */
   problem: string | null;
+  /** False once the sessions outside Promptopolis couldn't be read. */
+  isOutsideKnown: boolean;
   /** The open building, or `null` for the town. */
   open: TownBuilding | null;
   enter: (project: string) => void;
@@ -30,6 +35,8 @@ export function useTown(world: WorldState): TownModel {
   const [choices, setChoices] = useState<TownChoices>(NO_CHOICES);
   const [isLoading, setIsLoading] = useState(() => Boolean(window.promptopolis));
   const [problem, setProblem] = useState<string | null>(null);
+  /** `undefined` before the first reading, `null` when the latest one failed. */
+  const [outside, setOutside] = useState<OutsideReading | null>();
   const [openProject, setOpenProject] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,16 +52,26 @@ export function useTown(world: WorldState): TownModel {
       .finally(() => setIsLoading(false));
   }, []);
 
+  useEffect(
+    () =>
+      watchOutsideSessions((reading) => {
+        setOutside(reading);
+        if (reading) setHistory((h) => withOutsideUse(h, reading));
+      }),
+    [],
+  );
+
   const save = (change: Promise<TownChoices>): void => {
     setProblem(null);
     change.then(setChoices).catch(() => setProblem("That change couldn't be saved."));
   };
 
-  const town = layOutTown(world, history, choices);
+  const town = layOutTown(world, history, choices, outside?.sessions ?? []);
   return {
     ...town,
     isLoading,
     problem,
+    isOutsideKnown: outside !== null,
     open: town.buildings.find((b) => b.project === openProject) ?? null,
     enter: setOpenProject,
     leave: () => setOpenProject(null),

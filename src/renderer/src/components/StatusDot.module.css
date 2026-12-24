@@ -6,6 +6,11 @@
   flex: none;
 }
 
+.hollow {
+  background: none;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
 .clickable {
   cursor: pointer;
 }

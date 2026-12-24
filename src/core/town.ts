@@ -2,7 +2,7 @@
 // now. A building is derived, never stored; only the user's hide/add choices are kept.
 
 import { agentList } from "./selectors.ts";
-import type { AgentState, WorldState } from "./world.ts";
+import type { AgentState, AgentStatus, WorldState } from "./world.ts";
 
 /** How many recent projects the town opens with. */
 export const RECENT_PROJECT_LIMIT = 12;
@@ -15,6 +15,24 @@ export interface ProjectRecord {
   readonly path: string;
   /** Epoch ms. */
   readonly lastUsed: number;
+}
+
+/** A Claude Code session running on this computer that Promptopolis didn't start. */
+export interface OutsideSession {
+  readonly id: string;
+  readonly name: string;
+  readonly project: string;
+  /** Epoch ms. */
+  readonly startedAt: number;
+  readonly status: Extract<AgentStatus, "blocked" | "working" | "idle">;
+  /** What it is blocked on, in Claude Code's words. */
+  readonly waitingFor: string | null;
+}
+
+export interface OutsideReading {
+  readonly sessions: readonly OutsideSession[];
+  /** Epoch ms. */
+  readonly readAt: number;
 }
 
 /** What the user changed about the town, by project path. */
@@ -37,6 +55,7 @@ export interface TownPlace {
 export interface TownBuilding extends TownPlace {
   /** The agents still here; exited ones have left. */
   readonly agents: readonly AgentState[];
+  readonly outside: readonly OutsideSession[];
   /** Blocked or erroring — waiting on you. */
   readonly needsAttention: number;
   /** Spawning, thinking, working, or waiting on background work. */
@@ -52,7 +71,7 @@ export interface Town {
 
 /**
  * Lays out the town. Order follows the history, not live activity, so a building never
- * moves while you look at it. A hidden project shows anyway while agents are in it.
+ * moves while you look at it. A hidden project shows anyway while something runs in it.
  *
  * @param history - latest used first
  */
@@ -60,15 +79,22 @@ export function layOutTown(
   world: WorldState,
   history: readonly ProjectRecord[],
   choices: TownChoices,
+  outside: readonly OutsideSession[] = [],
 ): Town {
-  const agentsByProject = groupByProject(agentList(world));
+  // An agent whose `agent.spawned` hasn't arrived has no project yet.
+  const agentsByProject = groupByProject(agentList(world).filter((a) => a.project !== ""));
+  const outsideByProject = groupByProject(outside);
   const hidden = new Set(choices.hidden);
   const shown = new Set(
     [
       ...history.slice(0, RECENT_PROJECT_LIMIT).map((p) => p.path),
       ...choices.added,
       ...agentsByProject.keys(),
-    ].filter((path) => !hidden.has(path) || agentsByProject.get(path)?.some(isHere)),
+      ...outsideByProject.keys(),
+    ].filter(
+      (path) =>
+        !hidden.has(path) || outsideByProject.has(path) || agentsByProject.get(path)?.some(isHere),
+    ),
   );
 
   const known = [...new Set([...history.map((p) => p.path), ...shown])];
@@ -83,14 +109,38 @@ export function layOutTown(
   return {
     buildings: known
       .filter((path) => shown.has(path))
-      .map((path) => ({ ...place(path), ...tally(agentsByProject.get(path) ?? []) })),
+      .map((path) => ({
+        ...place(path),
+        ...occupants(agentsByProject.get(path) ?? [], outsideByProject.get(path) ?? []),
+      })),
     elsewhere: known.filter((path) => !shown.has(path)).map(place),
   };
 }
 
+/**
+ * The history with the projects of running sessions brought up to date, so the town still
+ * knows them, and when they were used, after the session ends. The order doesn't change.
+ */
+export function withOutsideUse(
+  history: readonly ProjectRecord[],
+  { sessions, readAt }: OutsideReading,
+): ProjectRecord[] {
+  const lastUsed = new Map(history.map((p) => [p.path, p.lastUsed]));
+  for (const { project, status, startedAt } of sessions) {
+    const used = status === "idle" ? startedAt : readAt;
+    lastUsed.set(project, Math.max(used, lastUsed.get(project) ?? 0));
+  }
+  return [...lastUsed].map(([path, time]) => ({ path, lastUsed: time }));
+}
+
+export function isEmpty({ agents, outside }: TownBuilding): boolean {
+  return agents.length === 0 && outside.length === 0;
+}
+
 /** Whether a building has stood without agents or sessions for a long time. */
-export function isUntouched({ agents, lastUsed }: TownBuilding, now: number): boolean {
-  return agents.length === 0 && lastUsed !== null && now - lastUsed > UNTOUCHED_AFTER_MS;
+export function isUntouched(building: TownBuilding, now: number): boolean {
+  const { lastUsed } = building;
+  return isEmpty(building) && lastUsed !== null && now - lastUsed > UNTOUCHED_AFTER_MS;
 }
 
 export function hideProject(choices: TownChoices, path: string): TownChoices {
@@ -115,25 +165,31 @@ function isHere(agent: AgentState): boolean {
   return agent.status !== "exited";
 }
 
-/** Skips an agent whose `agent.spawned` hasn't arrived, since its project isn't known yet. */
-function groupByProject(agents: readonly AgentState[]): Map<string, AgentState[]> {
-  const groups = new Map<string, AgentState[]>();
-  for (const agent of agents) {
-    if (agent.project === "") continue;
-    groups.set(agent.project, [...(groups.get(agent.project) ?? []), agent]);
+function groupByProject<T extends { readonly project: string }>(
+  items: readonly T[],
+): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    groups.set(item.project, [...(groups.get(item.project) ?? []), item]);
   }
   return groups;
 }
 
-function tally(
+function occupants(
   all: readonly AgentState[],
-): Pick<TownBuilding, "agents" | "needsAttention" | "busy" | "idle"> {
+  outside: readonly OutsideSession[],
+): Omit<TownBuilding, keyof TownPlace> {
   const agents = all.filter(isHere);
-  const needsAttention = agents.filter(
-    (a) => a.status === "blocked" || a.status === "erroring",
-  ).length;
-  const idle = agents.filter((a) => a.status === "idle").length;
-  return { agents, needsAttention, idle, busy: agents.length - needsAttention - idle };
+  const statuses = [...agents, ...outside].map((a) => a.status);
+  const needsAttention = statuses.filter((s) => s === "blocked" || s === "erroring").length;
+  const idle = statuses.filter((s) => s === "idle").length;
+  return {
+    agents,
+    outside,
+    needsAttention,
+    idle,
+    busy: statuses.length - needsAttention - idle,
+  };
 }
 
 function latestUse(recorded: number | undefined, agents: readonly AgentState[]): number | null {
