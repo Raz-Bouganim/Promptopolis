@@ -13,7 +13,8 @@ export default defineConfig({
   },
   preload: {
     build: {
-      lib: { entry: resolve(__dirname, "src/preload/index.ts") },
+      // A sandboxed preload can't be an ES module.
+      lib: { entry: resolve(__dirname, "src/preload/index.ts"), formats: ["cjs"] },
     },
   },
   renderer: {

@@ -18,25 +18,42 @@
 export type BashVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 /**
- * Per-class Bash gating. A command passes when EVERY `;`/`&&`/`||`/`|`-separated
- * segment matches no `deny` pattern and (when `allow` is non-empty) at least one
- * `allow` pattern.
+ * Per-class Bash gating. A command passes when EVERY simple command in it, nested
+ * ones included, matches no `deny` pattern and at least one `allow` pattern.
  */
 export interface BashPolicy {
   readonly allow: readonly RegExp[];
   readonly deny: readonly RegExp[];
+  /** Off by default: a heredoc can feed a script to an interpreter. */
+  readonly allowHeredoc?: boolean;
+  /** What the allowed commands amount to, shown in the class guide. */
+  readonly scope: string;
   /** Shown to the model on denial and written to the event log. */
   readonly reason: string;
 }
+
+/** What to do with a tool call before the user's own permission rules run. */
+export type ToolVerdict =
+  | { readonly kind: "pass" }
+  | { readonly kind: "ask"; readonly reason: string }
+  | { readonly kind: "deny"; readonly reason: string };
+
+/** Tools that can't get a class past its limits, so every class has them. A skill only
+ *  adds instructions, and a subagent it starts keeps the class's tools and hook. */
+export const COMMON_TOOLS: readonly string[] = ["AskUserQuestion", "Skill"];
 
 /** One agent class. `name` is the label used everywhere (roster files, the
  *  composer, event logs). */
 export interface AgentClassPolicy {
   readonly name: string;
-  /** The built-in tool names this class may use — a hard cap applied before the
-   *  model sees the option. */
+  /** What it is for, in a few words. */
+  readonly purpose: string;
+  /** The built-in tool names this class may use beside `COMMON_TOOLS` — a hard
+   *  cap applied before the model sees the option. */
   readonly tools: readonly string[];
   /** Extra Bash gating, for classes where `Bash` is on the tool list but must
    *  not be a blank cheque (Runner, Keeper). */
   readonly bash?: BashPolicy;
+  /** `ask` = every MCP call needs the user, whatever their settings allow. */
+  readonly mcp: "settings" | "ask";
 }

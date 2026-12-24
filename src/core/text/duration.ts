@@ -17,3 +17,13 @@ export function shortDuration(ms: number): string {
   if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
   return `${minutes}m`;
 }
+
+/**
+ * How long ago something happened, in its largest unit.
+ *
+ * @returns "3d ago", "5h ago", "12m ago", or "just now" under a minute
+ */
+export function timeAgo(ms: number): string {
+  const [largest = "now"] = shortDuration(ms).split(" ");
+  return largest === "now" ? "just now" : `${largest} ago`;
+}

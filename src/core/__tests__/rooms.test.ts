@@ -1,46 +1,108 @@
 import { describe, expect, it } from "vitest";
-import { roomForTool } from "../rooms.ts";
+import type { Location } from "../events.ts";
+import { locationForTool } from "../rooms.ts";
 
-describe("roomForTool", () => {
-  it("routes read-family tools to the Library", () => {
-    expect(roomForTool("Read", { file_path: "a.ts" })).toBe("library");
-    expect(roomForTool("Grep", { pattern: "x" })).toBe("library");
-    expect(roomForTool("Glob", { pattern: "**/*.ts" })).toBe("library");
-  });
+const bash = (command: string): Location => locationForTool("Bash", { command });
 
-  it("routes write-family tools to the Forge", () => {
-    expect(roomForTool("Write", { file_path: "a.ts" })).toBe("forge");
-    expect(roomForTool("Edit", { file_path: "a.ts" })).toBe("forge");
-    expect(roomForTool("MultiEdit", { file_path: "a.ts" })).toBe("forge");
-  });
-
-  it("sends git bash commands to the Center", () => {
-    expect(roomForTool("Bash", { command: "git status" })).toBe("center");
-    expect(roomForTool("Bash", { command: "cd foo && git commit -m x" })).toBe("center");
-  });
-
-  it("sees git through a leading env-var assignment", () => {
-    expect(roomForTool("Bash", { command: "GIT_PAGER=cat git log" })).toBe("center");
-  });
-
-  it("resolves rule order deterministically — git wins over a trailing test", () => {
-    expect(roomForTool("Bash", { command: "git commit -m x && npm test" })).toBe("center");
-  });
-
-  it("sends test/build/lint bash commands to the Gym", () => {
-    expect(roomForTool("Bash", { command: "npm test" })).toBe("gym");
-    expect(roomForTool("Bash", { command: "pnpm run build" })).toBe("gym");
-    expect(roomForTool("Bash", { command: "npx vitest run" })).toBe("gym");
-    expect(roomForTool("Bash", { command: "eslint src" })).toBe("gym");
-  });
-
-  it("returns undefined for tools/commands that place the sprite nowhere", () => {
-    expect(roomForTool("Bash", { command: "ls -la" })).toBeUndefined();
-    expect(roomForTool("WebFetch", { url: "https://x" })).toBeUndefined();
-    expect(roomForTool("Task", {})).toBeUndefined();
+describe("locationForTool", () => {
+  it.each([
+    ["Read", "library"],
+    ["Grep", "library"],
+    ["Glob", "library"],
+    ["Write", "forge"],
+    ["Edit", "forge"],
+    ["MultiEdit", "forge"],
+    ["WebFetch", "hall"],
+    ["Agent", "hall"],
+    ["mcp__github__create_issue", "hall"],
+  ])("%s happens in the %s", (tool, location) => {
+    expect(locationForTool(tool, {})).toBe(location);
   });
 
   it("does not throw on a Bash call with no command", () => {
-    expect(roomForTool("Bash", {})).toBeUndefined();
+    expect(locationForTool("Bash", {})).toBe("hall");
+  });
+});
+
+describe("shell commands", () => {
+  it.each<[Location, string]>([
+    ["center", "git status"],
+    ["center", "cd foo && git commit -m x"],
+    ["center", "GIT_PAGER=cat git log"],
+    ["center", "git log --oneline | head -5"],
+    ["center", "/usr/bin/git diff"],
+    ["gym", "npm test"],
+    ["gym", "pnpm run build"],
+    ["gym", "npm --prefix app run test:unit"],
+    ["gym", "npx vitest run"],
+    ["gym", "npx tsc --noEmit"],
+    ["gym", "cd app && eslint src"],
+    ["gym", "./node_modules/.bin/vitest"],
+    ["gym", "(cd app && npm run check)"],
+    ["gym", "python3 -m pytest -q"],
+    ["gym", "CI=1 timeout 60 go test ./..."],
+    ["gym", "./scripts/build.sh"],
+    ["forge", "mkdir -p src/a"],
+    ["forge", "sed -i 's/a/b/' x.ts"],
+    ["forge", "echo hi > a.ts"],
+    ["forge", 'echo hi >> "$OUT"'],
+    ["forge", "find . -name '*.tmp' -delete"],
+    ["forge", "find . -name x | xargs rm"],
+    ["library", "ls -la"],
+    ["library", "sed -n 1,20p a.ts"],
+    ["library", "cat a.ts 2>/dev/null"],
+    ["library", "for f in *.ts; do cat $f; done"],
+    ["hall", "npm install"],
+    ["hall", "node scripts/x.js"],
+    ["hall", ""],
+  ])("%s: %s", (location, command) => {
+    expect(bash(command)).toBe(location);
+  });
+
+  it("sends the live run's file-listing commands to the Library", () => {
+    expect(
+      bash(
+        "ls -la && find . -path ./node_modules -prune -o -path './.git' -prune -o -path '*/dist' -prune -o -type f -print | head -300",
+      ),
+    ).toBe("library");
+    expect(bash("cat README.md package.json && head -40 CLAUDE.md && ls out")).toBe("library");
+  });
+
+  it("ignores room words that are only paths or arguments", () => {
+    expect(bash("ls build")).toBe("library");
+    expect(bash("cat src/test/a.ts")).toBe("library");
+    expect(bash("test -f a.ts")).toBe("hall");
+  });
+
+  it("ignores commands inside quotes and heredocs", () => {
+    expect(bash('grep -E "a|git b" src')).toBe("library");
+    expect(bash("rg 'x > y; rm z' src")).toBe("library");
+    expect(bash("cat > a.md <<'EOF'\ngit status\nit's\nEOF")).toBe("forge");
+    expect(bash("python3 - <<EOF\nrm x\nEOF")).toBe("hall");
+  });
+
+  it("does not let an output filter hide what produced the output", () => {
+    expect(bash("npm install 2>&1 | tail -5")).toBe("hall");
+    expect(bash("npm test 2>&1 | grep FAIL")).toBe("gym");
+  });
+
+  it("logging a test run is still a test run", () => {
+    expect(bash("npm test > out.log 2>&1")).toBe("gym");
+    expect(bash("npm test &> out.log")).toBe("gym");
+  });
+
+  it("picks the most consequential room: Center, Forge, Gym, Library", () => {
+    expect(bash("npm test && git commit -m x")).toBe("center");
+    expect(bash("npm test && rm -rf out")).toBe("forge");
+    expect(bash("cat a.ts && npm test")).toBe("gym");
+  });
+
+  it("stays fast on long adversarial input", () => {
+    const start = performance.now();
+    bash(`npm ${"-a b ".repeat(5000)}x`);
+    bash(`sed ${"-a ".repeat(5000)}x`);
+    bash(`cat ${"<<A\n".repeat(2000)}`);
+    bash(`find ${" -exec".repeat(5000)}`);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

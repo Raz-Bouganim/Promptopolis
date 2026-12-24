@@ -76,9 +76,9 @@ same job:
 - **`AgentClassPolicy` strategy modules, in `core/agent-class/`.** One module per
   class (`scout.ts`, `builder.ts`, `reviewer.ts`, `runner.ts`, `keeper.ts`), each
   declaring its tool allow-list and (for Runner/Keeper) its Bash policy against a
-  shared `AgentClassPolicy` type. The Bash-command parsing (`bashSegments`,
+  shared `AgentClassPolicy` type. The Bash-command parsing (`shellSegments`,
   `WRITE_SMELLS`, the default-deny allow-list logic — full of hard-won edge cases)
-  stays in **one** shared `bash-guard.ts`; the class modules only declare
+  stays in the shared `bash-guard.ts` and `shell-segments.ts`; the class modules only declare
   patterns and call it. A `registry.ts` maps class name → policy.
 
 **Singletons:** banned in `core/` and anything replay-touching (kills
@@ -222,6 +222,9 @@ Global error rules apply (typed results for expected failures, throw only for
 - **`npm run check`** = `typecheck` + `lint` (`--max-warnings 0`) + `format:check`
   + `test`. Run it before every commit. CI (`.github/workflows/ci.yml`) runs
   `check` + `build` on Ubuntu and macOS for every PR and every push to `main`.
+- **CodeQL** (`.github/workflows/codeql.yml`) scans our own TypeScript and the workflow files for
+  security bugs on every PR, every push to `main` and weekly. Results are in the repo's Security
+  tab: fix each one, or dismiss it there with a reason.
 - **Dependabot** (`.github/dependabot.yml`) opens one grouped minor/patch PR a
   week for npm and one for GitHub Actions. Majors are ignored (upgraded by hand,
   on purpose). The Agent SDK always gets its own PR, never grouped — its stream

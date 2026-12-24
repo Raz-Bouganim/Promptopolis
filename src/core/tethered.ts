@@ -22,7 +22,7 @@ function expire(agents: Agents, rootId: string, reason: string): Agents {
       activeTools: [],
       pendingPermissions: [],
       refusedToolCallIds: [],
-      location: "route",
+      location: "hall",
     };
   }
   return next;
@@ -30,8 +30,8 @@ function expire(agents: Agents, rootId: string, reason: string): Agents {
 
 /**
  * Ends tethered subagents that can no longer report, applied after the event's
- * own agent is updated. Subagents run inside the parent's stream, so they end
- * when it closes or the session is torn down.
+ * own agent is updated. Subagents run inside the parent's session, so none is left
+ * once nothing in it runs or it ends.
  *
  * @returns `agents` unchanged when no rule applies
  */
@@ -39,17 +39,7 @@ export function settleTethered(agents: Agents, event: PromptopolisEvent): Agents
   const agent = agents[event.agentId];
   if (!agent) return agents;
 
-  // A follow-up only starts once the previous stream is over, so a subagent
-  // still live at the next prompt missed its close.
-  if (event.kind === "agent.stream_closed" || event.kind === "agent.prompt") {
-    return expire(agents, agent.id, "session ended");
-  }
-
-  // Only a session teardown. An errored `result` exit ends a turn while the
-  // stream, and any background subagent in it, keeps going.
-  if (event.kind === "agent.exited" && event.source === "system") {
-    return expire(agents, agent.id, "parent exited");
-  }
-
+  if (event.kind === "agent.stream_closed") return expire(agents, agent.id, "session ended");
+  if (event.kind === "agent.exited") return expire(agents, agent.id, "parent exited");
   return agents;
 }

@@ -1,8 +1,12 @@
 .town {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 10px;
-  align-content: flex-start;
+}
+
+.problem {
+  color: var(--status-warn);
+  margin: 0 0 8px;
 }
 
 .empty {

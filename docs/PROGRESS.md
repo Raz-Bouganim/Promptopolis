@@ -12,21 +12,28 @@ name, window title, icon, favicon, color tokens), and the GitHub repo is now
 PokeHub. CI must be green to merge into `main` (ruleset). `docs/STANDARDS.md` is the
 code-conventions authority; keep `npm run check` green before every commit.
 
-**START HERE next session:** **Phase 3** (World: character creation, real art, progression,
-building states, replay scrub). Art direction follows the Promptopolis brand (Horizon P logo +
-palette, PR #8). Propose a task and wait for a go.
+**START HERE next session:** **Phase 3 (World)** is under way, one PR per step, following the
+World plan Raz approved on 2026-12-23:
 
-Other open follow-ups: Electron hardening (`sandbox: false` in `main/index.ts`, add `setWindowOpenHandler` +
-`will-navigate` guards).
+1. Truthful map — rooms from shell commands, the hall, unique names, finished agents leave. Done.
+2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
+   `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). Done.
+3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
+   Done.
+4. Engine update — agents ask you questions, use skills, take a message mid-turn and can be
+   interrupted. Done.
+5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
+   `claude agents --json`. **Next.**
+6. Real art and walking — CC0 tiles recolored to the brand palette, own characters and rooms.
+7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
+8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
 - **Map identity ring is thin / buried** (2026-09-05 QA pass): the per-agent accent ring in
   `components/world-map/sprite.ts` (1.5px, `r+2`) is drowned by the status ring (`r+4`) +
-  selection ring (`r+7`), and vanishes on `exited` agents (container alpha 0.4). Needs an
-  art-direction call — defer to Phase 3 unless it bites sooner.
+  selection ring (`r+7`). Fold into the real-art step.
 - Swap the hand-rolled `Markdown.tsx` for `react-markdown` **only if** the transcript becomes
   central and the mini-renderer's gaps (nested lists, task lists) start to bite. Not now.
-- UI refactor / real art is **Phase 3**, not now — acknowledged and deferred on purpose.
 
 Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archive.md`, 2026-09-05):
 - `docs/STANDARDS.md` is the code-conventions doc (architecture boundaries, sanctioned design
@@ -35,23 +42,23 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `npm run lint:fix` / `npm run format` autofix. `eslint.config.js` carries the import-boundary
   table and a few tuned rules (comments explain each).
 - The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
-  WorldMap + `world-map/` render helpers, TownView + BuildingCard + StatusDot, AgentFocus,
-  Markdown, Composer, AgentList, RawLog, EncounterDialog, AgentDot — each `.tsx` with a
+  WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
+  Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
-  use-map-zoom) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
+  use-town) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
-  panel beside the text world view: `use-map-zoom.ts` picks the "town" zoom (`TownView`, plain
-  DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
+  panel beside the text world view: `use-town.ts` holds the town and
+  which building is open, giving the "town" zoom (`TownView`, plain DOM) or the "building" zoom (`WorldMap`, Pixi — `focusedProject` filters to one project).
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
 - `WorldMap.tsx` is only the Pixi lifecycle; the drawing lives in `components/world-map/`:
   `geometry.ts` (pure layout maths + room data), `sprite.ts` (one sprite), `rooms.ts`,
   `render-agents.ts` (the layout loop + tethers).
-- Town projects are grouped by agent `cwd` in `core/town.ts` `townBuildings()` (pure, tested in
-  `core/__tests__/town.test.ts`). No fences/compounds yet — that's a later slice.
+- The town is laid out by `core/town.ts` `layOutTown()` (pure) from the world, the project history
+  and the saved choices. No fences/compounds yet — that's a later slice.
 - `npm run spike -- --cwd <repo> --class <Class> --prompt "…"` exercises the whole pipe
   headlessly (no Electron, no map) and prints world state per event — best for debugging the
-  reducer. It now `stop()`s itself on the first `agent.turn_finished` (agents no longer
-  self-exit after one turn); it does not exercise follow-up.
+  reducer. It `stop()`s itself on the first `agent.stream_closed`, skips any question the
+  agent asks, and does not exercise follow-up.
 - `npm run dev` also serves the renderer at `localhost:5173`; it survives a missing preload
   bridge (empty world, no crash), so the map is eyeballable in a plain browser.
 - `src/core/text/` holds the shared pure text helpers, one concern per file: `bubble-line.ts`
@@ -82,6 +89,17 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Engine update: one streaming-input `query()` per session, with `interrupt` beside
+  `end`; `AskUserQuestion` answered in a question dialog; `Skill` for every class; a failed turn
+  leaves the agent erroring instead of ending it.
+- **2026-12-24** — World step 3, your town: buildings from Claude Code's session history
+  (`agent/project-history.ts`), add / hide, enter a building to fill in its path, idle and
+  untouched states, travel to an agent from the agent list.
+- **2026-12-23** — World step 2, honest agents: HP bar from `getContextUsage` (new
+  `context.measured` event), a class guide under the composer, class limits in a `PreToolUse` hook.
+- **2026-12-23** — World step 1, truthful map: a shell-command-to-room table, the hall in the
+  middle of the map with its own label strip, suggested and enforced unique agent names, exited
+  agents off the map.
 - **2026-12-20** — Background work (Agent SDK 0.3.348, PR #7 merged): after a turn the agent
   is `waiting` until its stream closes (new `agent.stream_closed` event), so a parent with a
   background subagent or Bash keeps its resumed answer; subagents still live when the stream
@@ -105,6 +123,53 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-08-29** — Vision and architecture specified; Phase 0 scaffold built.
 
 ## Decisions
+
+- **2026-12-24** — **One streaming-input `query()` per session** replaces one resumed `query()` per
+  turn, so a turn can be interrupted and a message can land mid-turn (the agent reads it at its
+  next tool step). The cost: an idle agent keeps its `claude` process until you end it.
+- **2026-12-24** — **"Nothing is running" = session state `idle` and no background tasks**
+  (`agent/quiet-watch.ts`); that is when `agent.stream_closed` is logged. The kind kept its name so
+  older logs still replay. When a background task ends, an agent reads as idle for a few
+  milliseconds before it resumes.
+- **2026-12-24** — **A failed or interrupted turn is not an exit.** `agent.turn_finished` carries
+  `outcome`; a failed one settles as `erroring` with `turnError` until the next message.
+- **2026-12-24** — **Questions are permission asks with answers.** `AskUserQuestion` reaches
+  `canUseTool`, and the answers go back in `updatedInput`. Allowing one without answers counts as
+  skipping it, so a headless run never invents an answer.
+- **2026-12-24** — **Every class has `Skill`; only an open shell runs a skill's embedded commands.**
+  Runner and Keeper get `disableSkillShellExecution`. A skill's own frontmatter hooks still run for
+  any class: Claude asks first, and they are the user's files, like hooks in project settings.
+- **2026-12-24** — **A project is a repository's main checkout.** Subfolders and worktrees share its
+  building (`agent/project-root.ts`), and `agent.spawned` records it as `project`. It is resolved
+  from `.git` when the agent starts, not guessed from path prefixes, because a session run in the
+  home folder would otherwise swallow every project below it.
+- **2026-12-24** — **The town saves only hidden and added projects**, in `town.json` under Electron's
+  `userData`. Deleting it just resets the town. The rest comes from the history, read once per launch.
+- **2026-12-24** — **Buildings keep the history's order** and don't move when an agent starts, so a
+  project stays where you last saw it. Hiding one doesn't pull in the next, and a hidden project
+  shows again while an agent is in it. This replaces the 2026-09-08 "one-project world has no town".
+- **2026-12-23** — **The class guard reads shell syntax and refuses what it can't read**
+  (`shell-segments.ts`), instead of splitting on separators. Commands inside `$(...)`, backticks
+  and `<(...)` are checked like any other, a gated class can never redirect into a file, and quoted
+  text is data, so a Keeper can commit with a multi-line message. Still open: git and the Runner's
+  tools can run other programs by themselves (`git rebase --exec`, `npx <anything>`).
+- **2026-12-23** — **HP is the room left before compaction, not of the full window.** The limit is
+  `maxTokens` minus the auto-compact buffer, so an empty bar means "compacts now". `modelUsage`'s
+  `contextWindow` is not a substitute: it said 1M where the session's real maximum was 400k.
+- **2026-12-23** — **Class limits are a `PreToolUse` hook with `onFailure: "block"`**, no longer part
+  of `canUseTool`. Reproduced first: with `Bash(*)` in the user's settings, `canUseTool` was never
+  called and a write ran. The hook also makes every class but Builder ask before an MCP tool, which
+  the `tools` cap doesn't cover. `cd` joined the Runner and Keeper lists, since the hook now also
+  sees the read-only commands Claude Code used to approve by itself.
+- **2026-12-23** — **`Location` is a room or `"hall"`; `route` is gone.** Work no room covers
+  (`npm install`, web, MCP, dispatching a subagent) moves the agent to the hall instead of leaving
+  it wherever it last was, which claimed the wrong kind of work. Locations are derived, never
+  logged, so old logs replay unchanged.
+- **2026-12-23** — **Shell commands get a room from the programs they run** (`core/bash-rooms.ts`),
+  not from words anywhere in the text. Its parser is separate from the class guard's
+  `shellSegments` on purpose: that one refuses what it can't read, this one makes its best guess.
+- **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards
+  don't show them either (since step 3).
 
 - **2026-12-20** — **`idle` means the stream closed, not the turn finished.** Between
   `agent.turn_finished` and `agent.stream_closed` the agent is `waiting`: background work (a
@@ -171,7 +236,7 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `Application`s mounting/unmounting on every zoom toggle is exactly the init/destroy fragility
   the gotchas warn about. `WorldMap` stays the single Pixi surface and never unmounts —
   `App.tsx` toggles the two views with `hidden`.
-- **2026-09-08** — **A one-project (or empty) world has no town.** `useMapZoom` forces
+- **2026-09-08** — **A one-project (or empty) world has no town.** (Replaced 2026-12-24.) `useMapZoom` forces
   `view: "building"` and `focused: null` (WorldMap shows the whole world) when
   `townBuildings(world).length <= 1` — the common single-repo case is byte-for-byte unchanged,
   the town only appears when there's actually something to overview.
@@ -326,11 +391,12 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `agent.exited`. A session is many turns; `agent.exited` is reserved for stop / error
   subtypes / abnormal end. `idle` sprites can be re-prompted; the "finished agent stays
   finished" reducer guard still makes a real exit permanent.
-- **2026-08-30** — Resume is **per-turn `query({ resume: sessionId })`**, not SDK streaming-
+- _(superseded 2026-12-24)_ **2026-08-30** — Resume is **per-turn `query({ resume: sessionId })`**, not SDK streaming-
   input mode — matches "attach mode = tail a file", keeps `session.ts` close to the old
   one-`query()` shape, and the log just keeps appending. Between turns the `claude` process
   is gone; only the session id and the open log file persist.
-- **2026-08-30** — `handle.followUp()` resolves when the turn is **accepted/queued**, not when
+- _(superseded 2026-12-24: it is synchronous and only a finished agent rejects it)_ **2026-08-30** —
+  `handle.followUp()` resolves when the turn is **accepted/queued**, not when
   it completes (a turn runs for minutes). The event stream already reports progress + outcome.
   `{ ok: false }` means only "couldn't accept" (finished / no session yet). This is why the
   IPC handler doesn't freeze the composer.
@@ -362,6 +428,21 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 ## Gotchas
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
+
+- **Commands embedded in a skill (`` !`cmd` ``) skip the `PreToolUse` hook.** Reproduced with a Runner
+  before `disableSkillShellExecution`. Commands the model runs itself do pass it, also under a
+  skill's `allowed-tools` and inside a `context: fork` skill.
+- **`session_state_changed` needs `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`** in the environment, and
+  says `idle` while a background Bash still runs (it waits for a background subagent).
+- **`interrupt()` also ends background subagents**, and aborts a pending `canUseTool` through its
+  `signal`. The interrupted turn arrives as an error result with `terminal_reason: "aborted_…"`.
+- **An API error result has `subtype: "success"`** with `is_error: true` and its text in `result`.
+- **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
+  the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
+  that the hand-written tests had missed.
+- **The real CLI can be tested without a login:** point `ANTHROPIC_BASE_URL` at a small local server
+  that streams a scripted Messages API reply, with a dummy `ANTHROPIC_API_KEY` and a throwaway
+  `HOME`. Hooks, permissions and `getContextUsage` all behave for real; only the model is fake.
 
 - **`javascript_tool` reads the DOM synchronously, before React has flushed.** Pushing an event
   and reading `document.body.innerText` in the SAME call returns the PREVIOUS render — it looks
@@ -563,8 +644,10 @@ _Things learned the hard way. One line each — what broke, and what fixed it._
 - **Node native TS stripping rejects TS-only syntax** — constructor parameter properties
   (`constructor(private x)`) throw `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`. Use explicit field
   declarations. Also needs `.ts` on every relative import.
-- **electron-vite emits the preload as `index.mjs`** (package is `"type": "module"`), not
-  `index.js` — `BrowserWindow` `preload:` path must say `.mjs`.
+- **The preload must be CommonJS (`index.cjs`)** — the window is sandboxed, and a sandboxed
+  preload can't be an ES module. electron-vite defaults to `.mjs` here (package is
+  `"type": "module"`), so `electron.vite.config.ts` pins `formats: ["cjs"]`. A preload that fails
+  to load looks like an empty world: check that `window.promptopolis` exists.
 - **`tsconfig` needed `allowImportingTsExtensions` + `noEmit` + `jsx: react-jsx`** once explicit
   extensions and TSX landed; `@types/node` + `types: ["node"]` for the Node built-ins.
 - **The Agent SDK's `allowedTools` means auto-approve, not restrict** — the option that caps the
@@ -659,3 +742,5 @@ _Decisions made in a session that contradict the spec. Recorded here, not edited
   unverified. If that propagation holds, Scout + Reviewer are the natural next classes to allow
   (read-only fan-out). A hard guarantee for a delegating restricted class still ultimately
   needs the read-only-filesystem-per-class item already noted above.
+- VISION's **Route** ("thinking, idle") is now the hall: a central space every room opens onto,
+  which also holds work that has no room yet.

@@ -6,14 +6,32 @@
  */
 
 import { useRef, useState } from "react";
+import { isNameTaken, suggestedName } from "../../../core/agent-names.ts";
+import { classGuide } from "../../../core/agent-class/class-guide.ts";
 import { knownClasses } from "../../../core/agent-class/registry.ts";
 import type { WorldState } from "../../../core/world.ts";
 
-const CLASSES = knownClasses();
+export interface ClassOption {
+  name: string;
+  label: string;
+}
+
+const CLASSES: readonly ClassOption[] = knownClasses().map((name) => {
+  const purpose = classGuide(name)?.purpose;
+  return { name, label: purpose ? `${name}: ${purpose}` : name };
+});
+
+/** The follow-up target's class may be a subagent type, which can't be picked. */
+function classOptions(shown: string): readonly ClassOption[] {
+  if (CLASSES.some((c) => c.name === shown)) return CLASSES;
+  return [...CLASSES, { name: shown, label: shown }];
+}
 
 export interface Composer {
-  classes: readonly string[];
+  classes: readonly ClassOption[];
   name: string;
+  /** Used when the name field is left blank. */
+  namePlaceholder: string;
   agentClass: string;
   cwd: string;
   prompt: string;
@@ -39,16 +57,19 @@ export interface Composer {
 /**
  * @param world       - current world state (for the follow-up target's name)
  * @param selectedId  - the selected agent id, or null
- * @param setSelectedId - selection setter (a spawn targets the new agent)
+ * @param clearSelection - leaves follow-up mode
+ * @param onSpawned   - a new agent started; the caller selects it so the next turn is a follow-up
  * @returns the composer view model
  */
 export function useComposer(
   world: WorldState,
   selectedId: string | null,
-  setSelectedId: (id: string | null) => void,
+  clearSelection: () => void,
+  onSpawned: (agentId: string, project: string) => void,
 ): Composer {
-  const [name, setName] = useState("Rowan");
-  const [agentClass, setAgentClass] = useState(CLASSES[0] ?? "Builder");
+  // `null` until typed, so the field follows the next free name.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [agentClass, setAgentClass] = useState(CLASSES[0]?.name ?? "Builder");
   const [cwd, setCwd] = useState("");
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,6 +85,8 @@ export function useComposer(
   // A known-exited agent can't take another turn, so fall back to spawning.
   const followMode = selectedId !== null && selected?.status !== "exited";
   const targetName = selected?.name ?? "agent";
+  const shownClass = followMode ? (selected?.agentClass ?? agentClass) : agentClass;
+  const suggestion = suggestedName(world);
 
   const send = async (): Promise<void> => {
     if (!prompt.trim() || sending.current) return;
@@ -81,18 +104,24 @@ export function useComposer(
         return;
       }
       if (!cwd) {
-        setNotice("a repo path is required to spawn an agent");
+        setNotice("pick a building in the town, or type a repo path, to spawn an agent");
         return;
       }
-      const { agentId } = await window.promptopolis.spawnAgent({
+      const typed = (typedName ?? "").trim();
+      const name = typed === "" ? suggestion : typed;
+      if (isNameTaken(world, name)) {
+        setNotice(`${name} is already working here. Pick another name, like ${suggestion}`);
+        return;
+      }
+      const { agentId, project } = await window.promptopolis.spawnAgent({
         name,
         agentClass,
         cwd,
         prompt,
       });
       setPrompt("");
-      // Target the new agent so the next turn continues its session.
-      setSelectedId(agentId);
+      setTypedName(null);
+      onSpawned(agentId, project);
     } finally {
       sending.current = false;
       setBusy(false);
@@ -113,12 +142,13 @@ export function useComposer(
       : null;
 
   return {
-    classes: CLASSES,
-    name,
-    agentClass,
-    cwd,
+    classes: classOptions(shownClass),
+    name: followMode ? targetName : (typedName ?? suggestion),
+    namePlaceholder: suggestion,
+    agentClass: shownClass,
+    cwd: followMode ? (selected?.cwd ?? cwd) : cwd,
     prompt,
-    setName,
+    setName: setTypedName,
     setAgentClass,
     setCwd,
     setPrompt,
@@ -128,8 +158,6 @@ export function useComposer(
     notice: notice ?? exitedNotice,
     sendLabel,
     send,
-    clearSelection: () => {
-      setSelectedId(null);
-    },
+    clearSelection,
   };
 }

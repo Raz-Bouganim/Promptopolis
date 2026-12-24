@@ -237,19 +237,25 @@ describe("translate — SDK message -> event drafts", () => {
     });
   });
 
-  it("carries the SDK subtype as `reason` on an error result frame", () => {
-    const msg = {
-      type: "result",
-      subtype: "error_max_turns",
-      session_id: "s",
-      is_error: true,
-    };
-    const [draft] = translate(msg, "a1", "s");
-    expect(draft).toMatchObject({
-      kind: "agent.exited",
-      code: 1,
-      reason: "error_max_turns",
-    });
+  it.each([
+    ["an SDK limit", { subtype: "error_max_turns" }, "failed", "error_max_turns"],
+    [
+      "an API error, which keeps the success subtype",
+      { subtype: "success", result: "API Error: 400 bad request" },
+      "failed",
+      "API Error: 400 bad request",
+    ],
+    [
+      "an interrupted turn",
+      { subtype: "error_during_execution", terminal_reason: "aborted_tools" },
+      "interrupted",
+      undefined,
+    ],
+  ])("ends the turn, not the agent, on %s", (_name, fields, outcome, reason) => {
+    const [draft] = translate({ type: "result", is_error: true, ...fields }, "a1", "s");
+    expect(draft).toMatchObject({ kind: "agent.turn_finished", outcome });
+    expect(draft).toHaveProperty("sessionId", "s");
+    expect((draft as { reason?: string }).reason).toBe(reason);
   });
 
   it("emits session.compacted from a compact_boundary frame", () => {

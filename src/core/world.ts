@@ -6,7 +6,13 @@
  * arrays for each change; the compiler enforces that it never mutates in place.
  */
 
-import { SCHEMA_VERSION, type Location, type RateLimitReading, type ToolInput } from "./events.ts";
+import {
+  SCHEMA_VERSION,
+  type ContextReading,
+  type Location,
+  type RateLimitReading,
+  type ToolInput,
+} from "./events.ts";
 
 /** Glance-level status. Phase 0 covers the states that fall straight out of the
  *  event stream with zero inference (VISION "Stuck agents" table). `stalled` and
@@ -16,7 +22,7 @@ export type AgentStatus =
   | "thinking" // model producing text/reasoning, no tool in flight
   | "working" // one or more tool calls are in flight
   | "blocked" // a canUseTool request is pending on the user
-  | "erroring" // last tool result was an error
+  | "erroring" // last tool result was an error, or the last turn failed
   | "waiting" // turn finished, stream still open: background work runs and it may resume
   | "idle" // the session's stream closed cleanly; resumable, awaiting a follow-up
   | "exited";
@@ -85,6 +91,8 @@ export interface AgentState {
   readonly name: string;
   readonly agentClass: string;
   readonly cwd: string;
+  /** The building this agent is in. `""` only before `agent.spawned`. */
+  readonly project: string;
   readonly sessionId: string | null;
   readonly parentAgentId: string | null;
   readonly location: Location;
@@ -107,9 +115,13 @@ export interface AgentState {
    *  the reducer consults this to settle the status calmly. Cleared per id when
    *  that result lands. */
   readonly refusedToolCallIds: readonly string[];
+  /** `null` until measured, and again after a compaction. Always `null` for a subagent. */
+  readonly context: ContextReading | null;
   readonly exitCode: number | null;
   /** Why the session ended abnormally (SDK result subtype), if it did. */
   readonly exitReason: string | null;
+  /** Why the last turn failed. `null` when it didn't, and once the user replies. */
+  readonly turnError: string | null;
   /** User turns handed to this agent so far (initial task + every follow-up).
    *  Honest flavour for the focus view; derived from the log, never a second
    *  source of truth. */

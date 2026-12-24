@@ -15,7 +15,8 @@
  */
 
 import type { PromptopolisEvent, RateLimitUpdatedEvent } from "./events.ts";
-import { roomForTool } from "./rooms.ts";
+import type { Answers } from "./questions.ts";
+import { locationForTool } from "./rooms.ts";
 import { settleTethered } from "./tethered.ts";
 import { bubbleLine } from "./text/bubble-line.ts";
 import { toolKind, toolTarget } from "./text/tool-labels.ts";
@@ -58,15 +59,22 @@ function recordTurn(base: AgentState, entry: TranscriptEntry): Partial<AgentStat
   return { transcript, transcriptDropped: base.transcriptDropped + dropped };
 }
 
+function answersText(answers: Answers): string {
+  return Object.entries(answers)
+    .map(([question, answer]) => `${question}\n${answer}`)
+    .join("\n\n");
+}
+
 function blankAgent(id: string): AgentState {
   return {
     id,
     name: id,
     agentClass: "unknown",
     cwd: "",
+    project: "",
     sessionId: null,
     parentAgentId: null,
-    location: "route",
+    location: "hall",
     status: "spawning",
     thought: null,
     activeTools: [],
@@ -74,8 +82,10 @@ function blankAgent(id: string): AgentState {
     journal: [],
     pendingPermissions: [],
     refusedToolCallIds: [],
+    context: null,
     exitCode: null,
     exitReason: null,
+    turnError: null,
     promptCount: 0,
     transcript: [],
     transcriptDropped: 0,
@@ -153,7 +163,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       // A subagent's `agent.spawned` (from `task_started`) normally arrives
       // before any of its own events — but a partial-log replay or a
       // snapshot+live overlap can deliver a child tool call first, creating a
-      // blank agent that has already progressed. Only reset to spawning/route
+      // blank agent that has already progressed. Only reset to spawning/hall
       // when this really is the agent's first event; otherwise keep the
       // identity fields and leave the live status alone.
       const fresh = prev.lastSeq === 0;
@@ -162,9 +172,10 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         name: event.name,
         agentClass: event.agentClass,
         cwd: event.cwd,
+        project: event.project ?? event.cwd,
         parentAgentId: event.parentAgentId ?? prev.parentAgentId,
         status: fresh ? "spawning" : prev.status,
-        location: fresh ? "route" : prev.location,
+        location: fresh ? "hall" : prev.location,
       };
     }
 
@@ -184,6 +195,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         status: midTurn || prev.status === "spawning" ? prev.status : "thinking",
         thought: null,
         exitReason: null,
+        turnError: null,
       };
     }
 
@@ -209,13 +221,13 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     }
 
     case "agent.turn_finished":
-      // The turn is done, but its stream stays open while background work
-      // (a subagent, a backgrounded Bash) runs, and the agent may resume on it.
-      // `agent.stream_closed` makes it idle. Keep `thought` in the bubble.
+      // Background work (a subagent, a backgrounded Bash) may still run, and the
+      // agent may resume on it. `agent.stream_closed` settles it. Keep `thought`.
       return {
         ...base,
         status: "waiting",
-        location: "route",
+        turnError: event.outcome === "failed" ? (event.reason ?? "unknown error") : null,
+        location: "hall",
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
@@ -224,15 +236,15 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     case "agent.stream_closed":
       return {
         ...base,
-        status: "idle",
-        location: "route",
+        // A failed turn needs the user, so it doesn't pass for a finished one.
+        status: base.turnError === null ? "idle" : "erroring",
+        location: "hall",
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
       };
 
     case "tool.started": {
-      const room = roomForTool(event.tool, event.input);
       const alreadyActive = base.activeTools.some((t) => t.toolCallId === event.toolCallId);
       // A re-delivered start (snapshot + live overlap) for a call already in the
       // trail — even one that has since finished — must not add a second row.
@@ -264,7 +276,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
             }),
         journal: alreadyJournaled ? base.journal : [...base.journal, journalEntry],
         // Location follows the most recently started tool.
-        location: room ?? base.location,
+        location: locationForTool(event.tool, event.input),
         thought: null,
       };
     }
@@ -321,9 +333,13 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       };
 
     case "session.compacted":
-      // Recorded for later (the HP bar wants a real compaction event). No
-      // world-state change beyond the seq/ts bump in `base`.
-      return base;
+      return { ...base, context: null };
+
+    case "context.measured":
+      return {
+        ...base,
+        context: { usedTokens: event.usedTokens, limitTokens: event.limitTokens },
+      };
 
     case "permission.requested": {
       const alreadyPending = base.pendingPermissions.some((p) => p.toolCallId === event.toolCallId);
@@ -348,8 +364,10 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         (p) => p.toolCallId !== event.toolCallId,
       );
       const unblocked = base.status === "blocked" && pendingPermissions.length === 0;
+      const turn = event.answers && answersText(event.answers);
       return {
         ...base,
+        ...(turn ? recordTurn(base, { seq: event.seq, role: "user", text: turn }) : {}),
         pendingPermissions,
         // Remember a refusal so the error tool_result the SDK sends next does
         // not read as an erroring agent (see `tool.finished`).
@@ -370,7 +388,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         activeTools: [],
         pendingPermissions: [],
         refusedToolCallIds: [],
-        location: "route",
+        location: "hall",
       };
 
     default: {
