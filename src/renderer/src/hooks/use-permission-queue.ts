@@ -6,7 +6,8 @@
 
 import { useEffect, useState } from "react";
 import type { PermissionAskEnvelope } from "../../../shared/ipc.ts";
-import type { PermissionDecision } from "../../../shared/permissions.ts";
+import type { WorldState } from "../../../core/world.ts";
+import type { AskReply } from "../../../shared/permissions.ts";
 
 export interface PermissionQueue {
   /** The ask to show now, if any. */
@@ -14,13 +15,14 @@ export interface PermissionQueue {
   /** How many more are waiting behind `current`. */
   waiting: number;
   /** Answer `current` and advance to the next. No-op when the queue is empty. */
-  answer: (decision: PermissionDecision) => void;
+  answer: (reply: AskReply) => void;
 }
 
 /**
+ * @param world - an ask shows only while its agent is still stopped on it
  * @returns the current ask, the backlog count, and an `answer` callback
  */
-export function usePermissionQueue(): PermissionQueue {
+export function usePermissionQueue(world: WorldState): PermissionQueue {
   const [queue, setQueue] = useState<PermissionAskEnvelope[]>([]);
 
   useEffect(() => {
@@ -30,13 +32,16 @@ export function usePermissionQueue(): PermissionQueue {
     });
   }, []);
 
-  const current = queue[0];
+  const live = queue.filter(({ ask }) =>
+    world.agents[ask.agentId]?.pendingPermissions.some((p) => p.toolCallId === ask.toolCallId),
+  );
+  const current = live[0];
 
-  const answer = (decision: PermissionDecision): void => {
+  const answer = (reply: AskReply): void => {
     if (!current) return;
-    window.promptopolis.answerPermission({ id: current.id, decision });
-    setQueue((q) => q.slice(1));
+    window.promptopolis.answerPermission({ id: current.id, ...reply });
+    setQueue((q) => q.filter((e) => e.id !== current.id));
   };
 
-  return { current, waiting: Math.max(0, queue.length - 1), answer };
+  return { current, waiting: Math.max(0, live.length - 1), answer };
 }

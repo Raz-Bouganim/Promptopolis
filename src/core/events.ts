@@ -20,6 +20,8 @@
  *    two logs that both start at seq 1.
  */
 
+import type { Answers } from "./questions.ts";
+
 export const SCHEMA_VERSION = 1 as const;
 
 /** Where an event originated. Only `agent` exists in Phase 0; the rest are
@@ -106,16 +108,17 @@ export interface AgentPromptEvent extends EventBase {
   readonly text: string;
 }
 
-/** One turn ended cleanly. The agent is resumable, NOT gone, but its stream may
- *  still carry background work and a resumed turn until `agent.stream_closed`.
- *  `agent.exited` is reserved for a session that ended abnormally or was stopped. */
+/** One turn ended. The agent is still there, and may resume by itself while background
+ *  work runs, until `agent.stream_closed`. */
 export interface AgentTurnFinishedEvent extends EventBase {
   readonly kind: "agent.turn_finished";
+  /** Absent when the turn ran to its end. */
+  readonly outcome?: "interrupted" | "failed";
+  /** Why it failed, in one line. */
+  readonly reason?: string;
 }
 
-/** The session's `query()` stream is over: nothing more arrives until a
- *  follow-up. Unlike `agent.turn_finished`, this also means no
- *  background subagent is still running — they live inside that stream. */
+/** Nothing in the session is running any more, background work included. */
 export interface AgentStreamClosedEvent extends EventBase {
   readonly kind: "agent.stream_closed";
 }
@@ -195,6 +198,8 @@ export interface PermissionResolvedEvent extends EventBase {
   readonly kind: "permission.resolved";
   readonly toolCallId: string;
   readonly decision: "allow_once" | "allow_always" | "refuse";
+  /** What the user answered, when the call was a question. */
+  readonly answers?: Answers;
 }
 
 /** Account-wide, not per-agent: `agentId` only records which stream carried it. */
@@ -206,8 +211,7 @@ export interface RateLimitUpdatedEvent extends EventBase, RateLimitReading {
 export interface AgentExitedEvent extends EventBase {
   readonly kind: "agent.exited";
   readonly code: number | null;
-  /** The SDK result subtype when it ended abnormally, e.g. `error_max_turns`,
-   *  `error_max_budget_usd`. Absent on a clean finish. */
+  /** Why it ended: "stopped" by the user, a subagent's final status, or an error. */
   readonly reason?: string;
 }
 

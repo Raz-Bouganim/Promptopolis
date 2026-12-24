@@ -15,7 +15,12 @@
  * exits it.
  */
 
-import type { PromptopolisEvent, RateLimitStatus, RateLimitWindow } from "../core/events.ts";
+import type {
+  AgentTurnFinishedEvent,
+  PromptopolisEvent,
+  RateLimitStatus,
+  RateLimitWindow,
+} from "../core/events.ts";
 import { bubbleLine } from "../core/text/bubble-line.ts";
 import { summarizeToolOutput } from "../core/text/summarize-tool-output.ts";
 
@@ -42,6 +47,10 @@ interface SdkMessageLike {
   cwd?: string;
   message?: { content?: ContentBlock[] | string };
   is_error?: boolean;
+  terminal_reason?: string;
+  /** On a `result` message. */
+  result?: string;
+  errors?: string[];
   compact_metadata?: { trigger?: string };
   parent_tool_use_id?: string | null;
   tool_use_id?: string;
@@ -260,30 +269,28 @@ export function translate(
       break;
     }
 
-    case "result": {
-      const errored = msg.subtype !== undefined && msg.subtype !== "success";
-      if (errored || msg.is_error) {
-        drafts.push({
-          kind: "agent.exited",
-          source: "agent",
-          agentId,
-          sessionId: sid,
-          code: 1,
-          ...(errored ? { reason: msg.subtype } : {}),
-        });
-      } else {
-        // A clean turn end is NOT an exit: the session can be resumed with a
-        // follow-up. `spawnAgent` keeps the log open and the agent idle.
-        drafts.push({
-          kind: "agent.turn_finished",
-          source: "agent",
-          agentId,
-          sessionId: sid,
-        });
-      }
+    case "result":
+      drafts.push({
+        kind: "agent.turn_finished",
+        source: "agent",
+        agentId,
+        sessionId: sid,
+        ...turnOutcome(msg),
+      });
       break;
-    }
   }
 
   return drafts;
+}
+
+/** An interrupted turn arrives as an error too, so that is ruled out first. */
+function turnOutcome(
+  msg: SdkMessageLike,
+): Pick<AgentTurnFinishedEvent, "outcome" | "reason"> | undefined {
+  if (msg.terminal_reason?.startsWith("aborted")) return { outcome: "interrupted" };
+  const isErrorSubtype = msg.subtype !== undefined && msg.subtype !== "success";
+  if (!isErrorSubtype && !msg.is_error) return undefined;
+  // An API error keeps the "success" subtype and puts its text in `result`.
+  const reason = bubbleLine(msg.errors?.[0] ?? msg.result ?? "") || msg.subtype;
+  return { outcome: "failed", ...(reason ? { reason } : {}) };
 }

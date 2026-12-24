@@ -1,4 +1,4 @@
-import { policyForClass } from "./registry.ts";
+import { hasOpenShell, policyForClass } from "./registry.ts";
 
 export interface ClassAbility {
   readonly label: string;
@@ -41,5 +41,9 @@ export function classGuide(agentClass: string): ClassGuide | null {
       ? { label: "Use MCP tools", level: "limited", limit: "asks you every time" }
       : { label: "Use MCP tools", level: "yes" };
 
-  return { purpose: policy.purpose, abilities: [...abilities, mcp] };
+  const skills: ClassAbility = hasOpenShell(agentClass)
+    ? { label: "Use your skills", level: "yes" }
+    : { label: "Use your skills", level: "limited", limit: "without their built-in commands" };
+
+  return { purpose: policy.purpose, abilities: [...abilities, mcp, skills] };
 }

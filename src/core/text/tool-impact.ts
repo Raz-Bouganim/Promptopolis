@@ -77,6 +77,8 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
         ...(hiddenWrite ? { hiddenWrite } : {}),
       };
     }
+    case "Skill":
+      return { verb: "use the skill", target: toolTarget(toolName, rawInput) };
     default:
       return { verb: toolName.toLowerCase(), target: toolTarget(toolName, rawInput) };
   }

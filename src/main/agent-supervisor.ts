@@ -16,8 +16,8 @@ import { projectRoot } from "../agent/project-root.ts";
 import { spawnAgent, type AgentHandle } from "../agent/session.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { parseLog } from "../core/log.ts";
-import type { PermissionDecision } from "../shared/permissions.ts";
-import type { FollowUpResult, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
+import type { AskReply } from "../shared/permissions.ts";
+import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
 import { normalizeCwd, slug } from "./spawn-id.ts";
 
 /** How long a permission ask waits for the renderer to confirm receipt before
@@ -26,6 +26,8 @@ import { normalizeCwd, slug } from "./spawn-id.ts";
  *  never registered a handler. It is NOT a decision deadline — once acked, the
  *  ask waits indefinitely for the user. */
 const ACK_DEADLINE_MS = 15_000;
+
+const REFUSED: AskReply = { decision: "refuse" };
 
 /** The channel names the supervisor sends on. Kept as a parameter of `send`
  *  rather than importing `IPC` so the supervisor stays transport-agnostic. */
@@ -49,7 +51,7 @@ interface PendingAsk {
   /** The session's root agent. A subagent has no handle, so its asks are
    *  cleaned up when the session handle finishes, keyed off this. */
   sessionAgentId: string;
-  resolve: (decision: PermissionDecision) => void;
+  resolve: (reply: AskReply) => void;
   /** Fires if the renderer never acks; cleared on ack and on resolution. */
   ackTimer: ReturnType<typeof setTimeout>;
 }
@@ -86,19 +88,19 @@ export class AgentSupervisor {
       onEvent: (event: PromptopolisEvent) => {
         this.hooks.send(this.hooks.agentEventChannel, event);
         if (event.kind === "agent.exited") {
-          this.resolveAsksForAgent(event.agentId, "refuse");
+          this.resolveAsksForAgent(event.agentId);
         }
       },
       requestPermission: (ask) =>
-        new Promise<PermissionDecision>((resolve) => {
+        new Promise<AskReply>((resolve) => {
           if (!this.hooks.rendererReady()) {
-            resolve("refuse");
+            resolve(REFUSED);
             return;
           }
           const id = randomUUID();
           const ackTimer = setTimeout(() => {
             // Renderer never confirmed receipt — undeliverable, fail closed.
-            this.discardAsk(id)?.resolve("refuse");
+            this.discardAsk(id)?.resolve(REFUSED);
           }, ACK_DEADLINE_MS);
           this.pendingAsks.set(id, {
             agentId: ask.agentId,
@@ -113,25 +115,30 @@ export class AgentSupervisor {
     this.agents.set(agentId, handle);
     void handle.done.finally(() => {
       // Session gone — fail every ask under it, root's and subagents'.
-      this.resolveAsksForSession(agentId, "refuse");
+      this.resolveAsksForSession(agentId);
     });
 
     return { agentId, logPath, project };
   }
 
   /**
-   * Hand a live or idle agent another user turn.
+   * Hand an agent another message, mid-turn or idle.
    *
    * @param agentId - the target agent
    * @param text    - the follow-up message (trimmed here)
-   * @returns whether the turn was accepted, with a reason when not
+   * @returns whether it was accepted, with a reason when not
    */
-  async followUp(agentId: string, text: string): Promise<FollowUpResult> {
+  followUp(agentId: string, text: string): FollowUpResult {
     const handle = this.agents.get(agentId);
     if (!handle) return { ok: false, reason: "unknown agent" };
     const trimmed = text.trim();
     if (!trimmed) return { ok: false, reason: "empty message" };
     return handle.followUp(trimmed);
+  }
+
+  /** End one agent's current turn, keeping its session. */
+  interrupt(agentId: string): void {
+    void this.agents.get(agentId)?.interrupt();
   }
 
   /** Stop one agent (flushes and closes its log). */
@@ -152,15 +159,15 @@ export class AgentSupervisor {
   }
 
   /** The user answered an ask in the encounter screen. */
-  answer(id: string, decision: PermissionDecision): void {
-    this.discardAsk(id)?.resolve(decision);
+  answer({ id, ...reply }: PermissionAnswer): void {
+    this.discardAsk(id)?.resolve(reply);
   }
 
   /** Fail every outstanding ask closed — the renderer is gone (window closed or
    *  crashed) so nothing can answer them. */
   failAllAsks(): void {
     for (const id of [...this.pendingAsks.keys()]) {
-      this.discardAsk(id)?.resolve("refuse");
+      this.discardAsk(id)?.resolve(REFUSED);
     }
   }
 
@@ -191,15 +198,15 @@ export class AgentSupervisor {
     return entry;
   }
 
-  private resolveAsksForAgent(agentId: string, decision: PermissionDecision): void {
+  private resolveAsksForAgent(agentId: string): void {
     for (const [id, entry] of this.pendingAsks) {
-      if (entry.agentId === agentId) this.discardAsk(id)?.resolve(decision);
+      if (entry.agentId === agentId) this.discardAsk(id)?.resolve(REFUSED);
     }
   }
 
-  private resolveAsksForSession(sessionAgentId: string, decision: PermissionDecision): void {
+  private resolveAsksForSession(sessionAgentId: string): void {
     for (const [id, entry] of this.pendingAsks) {
-      if (entry.sessionAgentId === sessionAgentId) this.discardAsk(id)?.resolve(decision);
+      if (entry.sessionAgentId === sessionAgentId) this.discardAsk(id)?.resolve(REFUSED);
     }
   }
 }

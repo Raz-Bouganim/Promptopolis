@@ -137,14 +137,18 @@ void app.whenReady().then(() => {
   });
 
   ipcMain.on(IPC.permissionAnswer, (_evt, answer: PermissionAnswer) => {
-    supervisor.answer(answer.id, answer.decision);
+    supervisor.answer(answer);
   });
 
   ipcMain.on(IPC.stopAgent, (_evt, req: StopAgentRequest) => {
     supervisor.stop(req.agentId);
   });
 
-  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): Promise<FollowUpResult> =>
+  ipcMain.on(IPC.interruptAgent, (_evt, agentId: string) => {
+    supervisor.interrupt(agentId);
+  });
+
+  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): FollowUpResult =>
     supervisor.followUp(req.agentId, req.text),
   );
 

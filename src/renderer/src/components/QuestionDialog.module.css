@@ -1,0 +1,49 @@
+.question {
+  border: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.question legend {
+  font-weight: bold;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.header {
+  color: var(--accent);
+  font-size: 0.85em;
+  margin-right: 8px;
+}
+
+.option {
+  align-items: baseline;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+}
+
+.option:has(input:checked) {
+  background: var(--surface-sunken);
+  border-color: var(--accent);
+}
+
+.description {
+  color: var(--fg-muted);
+  display: block;
+  font-size: 0.9em;
+}
+
+.other {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}

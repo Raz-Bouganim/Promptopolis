@@ -80,9 +80,9 @@ function summarize(e: PromptopolisEvent): string {
     case "agent.prompt":
       return `“${firstLine(e.text)}”`;
     case "agent.turn_finished":
-      return "turn finished";
+      return [`turn ${e.outcome ?? "finished"}`, e.reason].filter(Boolean).join(": ");
     case "agent.stream_closed":
-      return "idle — awaiting follow-up";
+      return "nothing running — awaiting follow-up";
     case "context.measured":
       return `${e.usedTokens} of ${e.limitTokens} tokens`;
     case "session.compacted":
@@ -90,7 +90,7 @@ function summarize(e: PromptopolisEvent): string {
     case "permission.requested":
       return e.tool;
     case "permission.resolved":
-      return e.decision;
+      return e.answers ? `answered ${JSON.stringify(e.answers)}` : e.decision;
     case "agent.exited":
       return e.reason ? `${e.reason} (code ${e.code})` : `code ${e.code}`;
     case "agent.spawned":

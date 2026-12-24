@@ -1,13 +1,27 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptopolisEvent } from "../../core/events.ts";
+import type { AskReply } from "../../shared/permissions.ts";
+
+const state = (s: "running" | "idle"): object => ({
+  type: "system",
+  subtype: "session_state_changed",
+  state: s,
+});
+const tasks = (...ids: string[]): object => ({
+  type: "system",
+  subtype: "background_tasks_changed",
+  tasks: ids.map((task_id) => ({ task_id })),
+});
 
 // A background-subagent run as the SDK streams it: the root's turn ends, the
-// child reports after, and the stream closes.
+// child reports after, and only then is nothing left running.
 const backgroundRun: readonly object[] = [
   { type: "system", subtype: "init", session_id: "sess-1" },
+  state("running"),
+  tasks("t1"),
   {
     type: "system",
     subtype: "task_started",
@@ -24,26 +38,56 @@ const backgroundRun: readonly object[] = [
     status: "completed",
     session_id: "sess-1",
   },
+  tasks(),
+  state("idle"),
 ];
 
 let streamed: readonly object[] = backgroundRun;
+/** Whether the process is still there once `streamed` is through. */
+let staysOpen = true;
+const sent: string[] = [];
+const interrupt = vi.fn(() => Promise.resolve());
 
+type CanUseTool = (
+  tool: string,
+  input: object,
+  o: { toolUseID: string; signal: AbortSignal },
+) => Promise<object>;
 type Hook = (input: object) => Promise<object>;
 interface SeenOptions {
+  abortController: AbortController;
+  canUseTool: CanUseTool;
+  settings?: object;
   hooks: { PreToolUse: [{ hooks: [Hook]; onFailure: string }] };
 }
 let seenOptions: SeenOptions | undefined;
 
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
-  query: ({ options }: { options: SeenOptions }) => {
+  query: ({
+    prompt,
+    options,
+  }: {
+    prompt: AsyncIterable<{ message: { content: string } }>;
+    options: SeenOptions;
+  }) => {
     seenOptions = options;
+    void (async () => {
+      for await (const m of prompt) sent.push(m.message.content);
+    })();
     const stream = (async function* () {
       for (const msg of streamed) {
         yield msg;
         await new Promise((r) => setImmediate(r));
       }
+      if (!staysOpen) return;
+      await new Promise((_, reject) => {
+        options.abortController.signal.addEventListener("abort", () =>
+          reject(new Error("aborted")),
+        );
+      });
     })();
     return Object.assign(stream, {
+      interrupt,
       getContextUsage: () =>
         Promise.resolve({
           totalTokens: 50_000,
@@ -59,6 +103,7 @@ const { spawnAgent } = await import("../session.ts");
 function start(
   agentClass = "Builder",
   project?: string,
+  reply?: AskReply,
 ): {
   events: PromptopolisEvent[];
   handle: ReturnType<typeof spawnAgent>;
@@ -70,12 +115,19 @@ function start(
     agentClass,
     cwd: "/repo",
     ...(project !== undefined && { project }),
+    ...(reply && { requestPermission: () => Promise.resolve(reply) }),
     prompt: "go",
     logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
     onEvent: (e) => events.push(e),
   });
   return { events, handle };
 }
+
+beforeEach(() => {
+  streamed = backgroundRun;
+  staysOpen = true;
+  interrupt.mockClear();
+});
 
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
 
@@ -105,9 +157,12 @@ describe("spawnAgent — background subagents", () => {
   it("stays open for a follow-up after a subagent's own exit", async () => {
     const { handle } = start();
     await settle();
-    expect(await handle.followUp("again")).toEqual({ ok: true });
+    expect(handle.followUp("again")).toEqual({ ok: true });
+    await settle();
+    expect(sent.slice(-2)).toEqual(["go", "again"]);
     handle.stop();
     await handle.done;
+    expect(handle.followUp("late")).toMatchObject({ ok: false });
   });
 
   it("writes a clean exit when stopped once the stream has closed", async () => {
@@ -117,13 +172,85 @@ describe("spawnAgent — background subagents", () => {
     await handle.done;
     expect(events.at(-1)).toMatchObject({ kind: "agent.exited", agentId: "root", code: 0 });
   });
+
   it("exits, not idles, when the stream ends before the session starts", async () => {
     streamed = [];
+    staysOpen = false;
     const { events, handle } = start();
     await handle.done;
+    expect(events.at(-1)).toMatchObject({ kind: "agent.exited", code: null });
+  });
+});
+
+describe("spawnAgent — a turn in progress", () => {
+  it("stays busy while a background shell outlives an idle session", async () => {
+    streamed = [state("running"), tasks("shell"), state("idle")];
+    const { events, handle } = start();
+    await settle();
+    expect(events.some((e) => e.kind === "agent.stream_closed")).toBe(false);
+    handle.stop();
+    await handle.done;
+    expect(events.at(-1)).toMatchObject({ kind: "agent.exited", code: null });
+  });
+
+  it("interrupts a running turn, and leaves a quiet session alone", async () => {
+    streamed = [state("running")];
+    const busy = start().handle;
+    await settle();
+    await busy.interrupt();
+    expect(interrupt).toHaveBeenCalledTimes(1);
+    busy.stop();
+
     streamed = backgroundRun;
-    expect(events.at(-2)).toMatchObject({ kind: "agent.exited", code: null });
-    expect(events.at(-1)?.kind).toBe("agent.stream_closed");
+    const quiet = start().handle;
+    await settle();
+    await quiet.interrupt();
+    expect(interrupt).toHaveBeenCalledTimes(1);
+    quiet.stop();
+    await Promise.all([busy.done, quiet.done]);
+  });
+
+  it("announces the same session once", async () => {
+    const init = { type: "system", subtype: "init", session_id: "sess-1" };
+    streamed = [init, init];
+    const { events, handle } = start();
+    await settle();
+    expect(events.filter((e) => e.kind === "agent.session_started")).toHaveLength(1);
+    handle.stop();
+    await handle.done;
+  });
+});
+
+describe("spawnAgent — questions", () => {
+  const input = { questions: [{ question: "Which color?", options: [{ label: "Blue" }] }] };
+  const ask = (signal = new AbortController().signal): Promise<object> =>
+    seenOptions!.canUseTool("AskUserQuestion", input, { toolUseID: "q1", signal });
+
+  it("hands the user's answers to the agent and logs them", async () => {
+    const answers = { "Which color?": "Blue" };
+    const { events, handle } = start("Scout", undefined, { decision: "allow_once", answers });
+    await settle();
+    expect(await ask()).toEqual({ behavior: "allow", updatedInput: { ...input, answers } });
+    expect(events.at(-1)).toMatchObject({ kind: "permission.resolved", answers });
+    handle.stop();
+    await handle.done;
+  });
+
+  it("withdraws a question whose turn was interrupted", async () => {
+    const { events, handle } = start("Scout", undefined, { decision: "allow_once" });
+    await settle();
+    expect(await ask(AbortSignal.abort())).toMatchObject({ behavior: "deny" });
+    expect(events.at(-1)).toMatchObject({ source: "system", decision: "refuse" });
+    handle.stop();
+    await handle.done;
+  });
+
+  it("skips a question allowed without an answer", async () => {
+    const { handle } = start("Scout", undefined, { decision: "allow_once" });
+    await settle();
+    expect(await ask()).toMatchObject({ behavior: "deny" });
+    handle.stop();
+    await handle.done;
   });
 });
 
@@ -156,11 +283,24 @@ describe("spawnAgent — class limits", () => {
     expect(await hooks[0](bash("rm -rf src"))).toMatchObject({
       hookSpecificOutput: { permissionDecision: "deny" },
     });
-    expect(events.slice(-2)).toMatchObject([
+    expect(events.filter((e) => e.kind.startsWith("permission."))).toMatchObject([
       { kind: "permission.requested", toolCallId: "toolu_9" },
       { kind: "permission.resolved", source: "system", decision: "refuse" },
     ]);
     handle.stop();
     await handle.done;
+  });
+
+  it("turns off commands embedded in skills unless the class has an open shell", async () => {
+    for (const [agentClass, settings] of [
+      ["Runner", { disableSkillShellExecution: true }],
+      ["Builder", undefined],
+    ] as const) {
+      const { handle } = start(agentClass);
+      await settle();
+      expect(seenOptions!.settings).toEqual(settings);
+      handle.stop();
+      await handle.done;
+    }
   });
 });

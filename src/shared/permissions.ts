@@ -4,7 +4,16 @@
  * and neither should have to import the other. SDK-free on purpose.
  */
 
+import type { Answers } from "../core/questions.ts";
+
 export type PermissionDecision = "allow_once" | "allow_always" | "refuse";
+
+/** What the user said. */
+export interface AskReply {
+  decision: PermissionDecision;
+  /** Only for an agent's question. */
+  answers?: Answers;
+}
 
 export interface PermissionAsk {
   agentId: string;

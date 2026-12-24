@@ -15,6 +15,7 @@
  */
 
 import type { PromptopolisEvent, RateLimitUpdatedEvent } from "./events.ts";
+import type { Answers } from "./questions.ts";
 import { locationForTool } from "./rooms.ts";
 import { settleTethered } from "./tethered.ts";
 import { bubbleLine } from "./text/bubble-line.ts";
@@ -58,6 +59,12 @@ function recordTurn(base: AgentState, entry: TranscriptEntry): Partial<AgentStat
   return { transcript, transcriptDropped: base.transcriptDropped + dropped };
 }
 
+function answersText(answers: Answers): string {
+  return Object.entries(answers)
+    .map(([question, answer]) => `${question}\n${answer}`)
+    .join("\n\n");
+}
+
 function blankAgent(id: string): AgentState {
   return {
     id,
@@ -78,6 +85,7 @@ function blankAgent(id: string): AgentState {
     context: null,
     exitCode: null,
     exitReason: null,
+    turnError: null,
     promptCount: 0,
     transcript: [],
     transcriptDropped: 0,
@@ -187,6 +195,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         status: midTurn || prev.status === "spawning" ? prev.status : "thinking",
         thought: null,
         exitReason: null,
+        turnError: null,
       };
     }
 
@@ -212,12 +221,12 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     }
 
     case "agent.turn_finished":
-      // The turn is done, but its stream stays open while background work
-      // (a subagent, a backgrounded Bash) runs, and the agent may resume on it.
-      // `agent.stream_closed` makes it idle. Keep `thought` in the bubble.
+      // Background work (a subagent, a backgrounded Bash) may still run, and the
+      // agent may resume on it. `agent.stream_closed` settles it. Keep `thought`.
       return {
         ...base,
         status: "waiting",
+        turnError: event.outcome === "failed" ? (event.reason ?? "unknown error") : null,
         location: "hall",
         activeTools: [],
         pendingPermissions: [],
@@ -227,7 +236,8 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     case "agent.stream_closed":
       return {
         ...base,
-        status: "idle",
+        // A failed turn needs the user, so it doesn't pass for a finished one.
+        status: base.turnError === null ? "idle" : "erroring",
         location: "hall",
         activeTools: [],
         pendingPermissions: [],
@@ -354,8 +364,10 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         (p) => p.toolCallId !== event.toolCallId,
       );
       const unblocked = base.status === "blocked" && pendingPermissions.length === 0;
+      const turn = event.answers && answersText(event.answers);
       return {
         ...base,
+        ...(turn ? recordTurn(base, { seq: event.seq, role: "user", text: turn }) : {}),
         pendingPermissions,
         // Remember a refusal so the error tool_result the SDK sends next does
         // not read as an erroring agent (see `tool.finished`).

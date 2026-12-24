@@ -51,6 +51,13 @@ export function isStalled(agent: AgentState, now: number): boolean {
   return now - last > STALL_TIMEOUT_MS;
 }
 
+/** Whether a session has something to interrupt. A subagent runs in its parent's session. */
+export function canInterrupt(agent: AgentState): boolean {
+  if (agent.parentAgentId !== null) return false;
+  if (agent.status === "erroring") return agent.turnError === null;
+  return agent.status !== "idle" && agent.status !== "exited";
+}
+
 /**
  * Agents that need the user right now: blocked or erroring. The most valuable
  * glance-level fact (VISION).

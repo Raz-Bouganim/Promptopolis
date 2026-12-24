@@ -8,7 +8,12 @@ import { evaluateBashPolicy } from "./bash-guard.ts";
 import { builder } from "./builder.ts";
 import { keeper } from "./keeper.ts";
 import type { ToolInput } from "../events.ts";
-import type { AgentClassPolicy, BashVerdict, ToolVerdict } from "./policy.ts";
+import {
+  COMMON_TOOLS,
+  type AgentClassPolicy,
+  type BashVerdict,
+  type ToolVerdict,
+} from "./policy.ts";
 import { reviewer } from "./reviewer.ts";
 import { runner } from "./runner.ts";
 import { scout } from "./scout.ts";
@@ -42,7 +47,13 @@ export function knownClasses(): string[] {
  */
 export function toolsForClass(agentClass: string): string[] | undefined {
   const policy = BY_NAME.get(agentClass);
-  return policy ? [...policy.tools] : undefined;
+  return policy ? [...policy.tools, ...COMMON_TOOLS] : undefined;
+}
+
+/** Whether a class may run any shell command. True for an unknown class, which has no limits. */
+export function hasOpenShell(agentClass: string): boolean {
+  const policy = BY_NAME.get(agentClass);
+  return !policy || (policy.tools.includes("Bash") && !policy.bash);
 }
 
 /**
