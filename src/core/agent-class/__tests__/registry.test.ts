@@ -35,6 +35,12 @@ describe("toolsForClass — classes are hard tool restrictions", () => {
     }
   });
 
+  it("lets every class look MCP tools up instead of loading them all at the start", () => {
+    for (const name of knownClasses()) {
+      expect(toolsForClass(name), name).toContain("ToolSearch");
+    }
+  });
+
   it("returns a fresh array so callers cannot corrupt the table", () => {
     toolsForClass("Builder")!.push("EVIL");
     expect(toolsForClass("Builder")).not.toContain("EVIL");
