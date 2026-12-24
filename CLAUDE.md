@@ -21,7 +21,8 @@ as a Pokemon-style map. The product name is **Promptopolis**; use it in anything
   selectors and takes `now` as an argument. Breaking this breaks replay, undo and scrubbing.
 - Every event carries a `source` field (`'agent' | 'repo' | 'system' | 'user'`) from day one.
 - Room assignment is a lookup table, never a switch statement.
-- Permissions flow through the Agent SDK's `canUseTool` callback.
+- User approvals flow through the Agent SDK's `canUseTool` callback; class limits through a
+  `PreToolUse` hook, because calls the user's settings allow never reach `canUseTool`.
 
 ## Stack
 Electron + React + TypeScript + PixiJS + `@anthropic-ai/claude-agent-sdk`. Package manager: npm.
@@ -36,9 +37,8 @@ after the spike.
 - All art original or CC0. No Nintendo assets, names or fonts.
 
 ## Current phase
-**Between phases.** Phases 0-2 (spike, Legibility, Parallel) are done. Next: **Phase 3 —
-World** (character creation, real art, progression, building states, replay scrub). Pick the
-task with the user via `/kickoff`.
+**Phase 3 — World**, built one step per PR from an approved plan; the steps and the next one
+are in `docs/PROGRESS.md`. Phases 0-2 are done.
 
 ## Session hygiene
 - `/kickoff` at the start of a session, `/wrap-up` at the end.

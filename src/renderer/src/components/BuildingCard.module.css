@@ -1,6 +1,4 @@
 .card {
-  flex: 1 1 160px;
-  max-width: 240px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -13,6 +11,11 @@
 
 .card:hover {
   border-color: var(--border-strong);
+}
+
+/* No session in 30 days. */
+.untouched {
+  opacity: 0.55;
 }
 
 /* An agent here is blocked or erroring — the one thing worth seeing zoomed out. */
@@ -35,9 +38,19 @@
   white-space: nowrap;
 }
 
-.count {
+.hide {
   flex: none;
+  padding: 0 4px;
+  font-size: 11px;
   color: var(--fg-muted);
+  background: none;
+  border: none;
+  opacity: 0;
+}
+
+.card:hover .hide,
+.hide:focus-visible {
+  opacity: 1;
 }
 
 .dots {
@@ -54,6 +67,6 @@
   font-size: 11px;
 }
 
-.done {
+.quiet {
   color: var(--fg-muted);
 }

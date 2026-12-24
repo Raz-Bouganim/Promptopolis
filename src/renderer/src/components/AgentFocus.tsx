@@ -1,7 +1,7 @@
 /**
  * The agent-focus zoom — VISION's "one agent, full detail" level. Reads a single
  * `AgentState` (built by the pure reducer) and shows the conversation so far,
- * a recent-tools trail, and an HP-bar placeholder for context-window remaining.
+ * a recent-tools trail, and the HP bar.
  *
  * It is a projection: everything here comes from `world.agents[id]`, nothing is
  * fetched or stored. The transcript is `agent.prompt` + `agent.message` events
@@ -12,10 +12,12 @@
 
 import { type CSSProperties, useState } from "react";
 import { agentColor } from "../../../core/text/agent-color.ts";
+import { toolLabel } from "../../../core/text/tool-labels.ts";
 import type { AgentState, JournalEntry, RecentTool } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
 import { AgentDot } from "./AgentDot.tsx";
 import styles from "./AgentFocus.module.css";
+import { HpBar } from "./HpBar.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 interface AgentFocusProps {
@@ -43,8 +45,12 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
       </div>
 
       <div className={styles.focusMeta}>
-        <span className="room">📍 {agent.location}</span>
-        <span>·</span>
+        {agent.status !== "exited" && (
+          <>
+            <span className="room">📍 {agent.location}</span>
+            <span>·</span>
+          </>
+        )}
         <span>
           {agent.promptCount} turn{agent.promptCount === 1 ? "" : "s"}
         </span>
@@ -56,21 +62,15 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
         )}
       </div>
 
-      {/* HP bar — context window remaining (VISION "Reading state at a glance").
-          No real number yet: `session.compacted` is captured but not turned into
-          a percentage. Rendered as an explicit placeholder, not a full bar that
-          could be mistaken for "100% left". */}
-      <div className={styles.hp}>
-        <div className={styles.hpLabel}>HP · context remaining</div>
-        <div className={cx(styles.hpTrack, styles.hpTrackEmpty)} />
-        <div className={styles.hpNote}>not yet measured</div>
-      </div>
+      <HpBar agent={agent} />
 
       <div className={styles.focusTools}>
         <div className={styles.focusToolsHead}>
           <strong>recent tools</strong>
           {agent.pendingPermissions[0] && (
-            <span className="status-blocked">⏸ awaiting {agent.pendingPermissions[0].tool}</span>
+            <span className="status-blocked">
+              ⏸ awaiting {toolLabel(agent.pendingPermissions[0].tool)}
+            </span>
           )}
         </div>
         {agent.recentTools.length === 0 ? (
@@ -83,7 +83,7 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
               .map((t) => (
                 <li key={t.toolCallId} className={toolClass(t)}>
                   <span className={styles.toolDot}>{toolMark(t)}</span>
-                  <span className={styles.toolName}>{t.tool}</span>
+                  <span className={styles.toolName}>{toolLabel(t.tool)}</span>
                   {t.target && <span className={styles.toolTarget}>{t.target}</span>}
                 </li>
               ))}
@@ -176,7 +176,7 @@ function Journal({
                   )}
                 >
                   <span className={styles.toolDot}>{stateMark(j.ok, abandoned)}</span>
-                  <span className={styles.toolName}>{j.tool}</span>
+                  <span className={styles.toolName}>{toolLabel(j.tool)}</span>
                   {j.target && <span className={styles.toolTarget}>{j.target}</span>}
                   {j.summary && <span className={styles.journalSummary}>{j.summary}</span>}
                 </li>

@@ -5,12 +5,17 @@
  *
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
- * it — so swapping Electron for Tauri later means rewriting only this file and
- * the preload.
+ * it — so swapping Electron for Tauri later means rewriting only this file,
+ * `window-guards.ts` and the preload.
  */
 
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { BrowserWindow, app, ipcMain } from "electron";
+import { pathToFileURL } from "node:url";
+import { BrowserWindow, app, dialog, ipcMain } from "electron";
+import { readProjectHistory } from "../agent/project-history.ts";
+import { projectRoot } from "../agent/project-root.ts";
+import { addProject, hideProject, type TownChoices } from "../core/town.ts";
 import {
   IPC,
   type FollowUpRequest,
@@ -19,13 +24,19 @@ import {
   type SpawnRequest,
   type SpawnResult,
   type StopAgentRequest,
+  type TownData,
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
+import { readTownChoices, writeTownChoices } from "./town-choices.ts";
+import { lockToAppPage } from "./window-guards.ts";
 
 const isDev = !app.isPackaged;
 
 // The app icon lives at the repo root, two levels up from the built `out/main/`.
 const ICON_PATH = join(__dirname, "../../resources/icon.png");
+
+const devServerUrl = isDev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
+const APP_URL = devServerUrl ?? pathToFileURL(join(__dirname, "../renderer/index.html")).href;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -44,10 +55,12 @@ function createWindow(): void {
     backgroundColor: "#13201f",
     icon: ICON_PATH,
     webPreferences: {
-      preload: join(__dirname, "../preload/index.mjs"),
-      sandbox: false,
+      preload: join(__dirname, "../preload/index.cjs"),
+      sandbox: true,
     },
   });
+
+  lockToAppPage(win.webContents, APP_URL);
 
   win.on("closed", () => {
     // No renderer to answer encounters any more — fail them closed and end the
@@ -64,11 +77,7 @@ function createWindow(): void {
     supervisor.failAllAsks();
   });
 
-  if (isDev && process.env["ELECTRON_RENDERER_URL"]) {
-    void win.loadURL(process.env["ELECTRON_RENDERER_URL"]);
-  } else {
-    void win.loadFile(join(__dirname, "../renderer/index.html"));
-  }
+  void win.loadURL(APP_URL);
 
   mainWindow = win;
 }
@@ -84,6 +93,38 @@ const supervisor = new AgentSupervisor({
   permissionAskChannel: IPC.permissionAsk,
 });
 
+async function loadTown(): Promise<TownData> {
+  const choices = withoutMissingFolders(readTownChoices(townFile()));
+  try {
+    return { history: await readProjectHistory(), isHistoryRead: true, choices };
+  } catch (error) {
+    console.error("[town] could not read the project history", error);
+    return { history: [], isHistoryRead: false, choices };
+  }
+}
+
+function changeTown(change: (choices: TownChoices) => TownChoices): TownChoices {
+  const choices = change(readTownChoices(townFile()));
+  writeTownChoices(townFile(), choices);
+  return withoutMissingFolders(choices);
+}
+
+async function chooseProjectFolder(): Promise<TownChoices> {
+  const { filePaths } = await dialog.showOpenDialog({ properties: ["openDirectory"] });
+  const [folder] = filePaths;
+  if (folder === undefined) return withoutMissingFolders(readTownChoices(townFile()));
+  return changeTown((choices) => addProject(choices, projectRoot(folder)));
+}
+
+/** Only for display: a folder on an unplugged drive comes back with the drive. */
+function withoutMissingFolders({ hidden, added }: TownChoices): TownChoices {
+  return { hidden, added: added.filter((path) => existsSync(path)) };
+}
+
+function townFile(): string {
+  return join(app.getPath("userData"), "town.json");
+}
+
 void app.whenReady().then(() => {
   // macOS takes the dock icon from the app bundle; in dev there is none yet.
   if (isDev) app.dock?.setIcon(ICON_PATH);
@@ -96,18 +137,31 @@ void app.whenReady().then(() => {
   });
 
   ipcMain.on(IPC.permissionAnswer, (_evt, answer: PermissionAnswer) => {
-    supervisor.answer(answer.id, answer.decision);
+    supervisor.answer(answer);
   });
 
   ipcMain.on(IPC.stopAgent, (_evt, req: StopAgentRequest) => {
     supervisor.stop(req.agentId);
   });
 
-  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): Promise<FollowUpResult> =>
+  ipcMain.on(IPC.interruptAgent, (_evt, agentId: string) => {
+    supervisor.interrupt(agentId);
+  });
+
+  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): FollowUpResult =>
     supervisor.followUp(req.agentId, req.text),
   );
 
   ipcMain.handle(IPC.worldSnapshot, () => supervisor.snapshot());
+
+  ipcMain.handle(IPC.loadTown, loadTown);
+  ipcMain.handle(IPC.hideProject, (_evt, path: string) =>
+    changeTown((choices) => hideProject(choices, path)),
+  );
+  ipcMain.handle(IPC.addProject, (_evt, path: string) =>
+    changeTown((choices) => addProject(choices, path)),
+  );
+  ipcMain.handle(IPC.chooseProjectFolder, chooseProjectFolder);
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

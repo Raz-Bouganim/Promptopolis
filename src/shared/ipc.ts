@@ -4,7 +4,8 @@
  */
 
 import type { PromptopolisEvent } from "../core/events.ts";
-import type { PermissionAsk, PermissionDecision } from "./permissions.ts";
+import type { ProjectRecord, TownChoices } from "../core/town.ts";
+import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
 
@@ -18,6 +19,8 @@ export interface SpawnRequest {
 export interface SpawnResult {
   agentId: string;
   logPath: string;
+  /** The project the agent's folder belongs to. */
+  project: string;
 }
 
 /** A permission ask, tagged with a correlation id the renderer echoes back. */
@@ -26,9 +29,8 @@ export interface PermissionAskEnvelope {
   ask: PermissionAsk;
 }
 
-export interface PermissionAnswer {
+export interface PermissionAnswer extends AskReply {
   id: string;
-  decision: PermissionDecision;
 }
 
 export interface StopAgentRequest {
@@ -48,11 +50,20 @@ export interface FollowUpResult {
   reason?: string;
 }
 
+export interface TownData {
+  history: ProjectRecord[];
+  /** False when Claude Code's history couldn't be read, so `history` is empty. */
+  isHistoryRead: boolean;
+  choices: TownChoices;
+}
+
 export const IPC = {
   /** renderer -> main, invoke */
   spawnAgent: "agent:spawn",
   /** renderer -> main, send: StopAgentRequest */
   stopAgent: "agent:stop",
+  /** renderer -> main, send: agent id */
+  interruptAgent: "agent:interrupt",
   /** renderer -> main, invoke: FollowUpRequest -> FollowUpResult */
   followUpAgent: "agent:followup",
   /** renderer -> main, invoke: returns every event from every known session log */
@@ -68,6 +79,14 @@ export const IPC = {
   permissionAck: "permission:ack",
   /** renderer -> main, send: PermissionAnswer */
   permissionAnswer: "permission:answer",
+  /** renderer -> main, invoke: TownData */
+  loadTown: "town:load",
+  /** renderer -> main, invoke: project path -> TownChoices */
+  hideProject: "town:hide",
+  /** renderer -> main, invoke: project path -> TownChoices */
+  addProject: "town:add",
+  /** renderer -> main, invoke: opens the folder picker -> TownChoices */
+  chooseProjectFolder: "town:choose-folder",
 } as const;
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
@@ -82,4 +101,11 @@ export interface PromptopolisBridge {
   onAgentEvent(handler: (event: PromptopolisEvent) => void): () => void;
   onPermissionAsk(handler: (envelope: PermissionAskEnvelope) => void): () => void;
   answerPermission(answer: PermissionAnswer): void;
+  /** End the agent's current turn, keeping its session. */
+  interruptAgent(agentId: string): void;
+  loadTown(): Promise<TownData>;
+  hideProject(path: string): Promise<TownChoices>;
+  addProject(path: string): Promise<TownChoices>;
+  /** Adds the folder the user picks; cancelling changes nothing. */
+  chooseProjectFolder(): Promise<TownChoices>;
 }

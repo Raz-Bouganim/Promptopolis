@@ -23,6 +23,17 @@ export function agentList(world: WorldState): AgentState[] {
 }
 
 /**
+ * The agents drawn on the map: finished ones have left it.
+ *
+ * @param project - the project to show, or `null` for the whole world
+ */
+export function agentsOnMap(world: WorldState, project: string | null): AgentState[] {
+  return agentList(world).filter(
+    (a) => a.status !== "exited" && (project === null || a.project === project),
+  );
+}
+
+/**
  * Whether an agent is "stalled": mid-work but no event has advanced it inside
  * the stall window. Distinct from a long think (which still emits progress) —
  * but in Phase 0 every event is progress, so this is a coarse first cut.
@@ -38,6 +49,13 @@ export function isStalled(agent: AgentState, now: number): boolean {
   const last = Date.parse(agent.lastEventTs);
   if (Number.isNaN(last)) return false;
   return now - last > STALL_TIMEOUT_MS;
+}
+
+/** Whether a session has something to interrupt. A subagent runs in its parent's session. */
+export function canInterrupt(agent: AgentState): boolean {
+  if (agent.parentAgentId !== null) return false;
+  if (agent.status === "erroring") return agent.turnError === null;
+  return agent.status !== "idle" && agent.status !== "exited";
 }
 
 /**
@@ -109,4 +127,23 @@ export function rateLimitBudget(world: WorldState, now: number): RateLimitBudget
     fiveHour: windowBudget(reading.fiveHour, now),
     sevenDay: windowBudget(reading.sevenDay, now),
   };
+}
+
+/** At or below this share of context left, the HP bar reads as low. */
+export const CONTEXT_LOW_FRACTION = 0.15;
+
+export interface ContextLeft {
+  /** 0-1, of the room before compaction. */
+  readonly fraction: number;
+  readonly tokens: number;
+  readonly isLow: boolean;
+}
+
+/** Context an agent has left before it compacts, or `null` when it isn't measured. */
+export function contextLeft(agent: AgentState): ContextLeft | null {
+  if (!agent.context) return null;
+  const { usedTokens, limitTokens } = agent.context;
+  const tokens = Math.max(0, limitTokens - usedTokens);
+  const fraction = tokens / limitTokens;
+  return { fraction, tokens, isLow: fraction <= CONTEXT_LOW_FRACTION };
 }

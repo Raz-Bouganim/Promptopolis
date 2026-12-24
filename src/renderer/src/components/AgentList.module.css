@@ -22,7 +22,7 @@
   color: var(--agent-color, inherit);
 }
 
-.stopBtn {
+.turnBtn {
   margin-left: 8px;
   padding: 1px 8px;
 }

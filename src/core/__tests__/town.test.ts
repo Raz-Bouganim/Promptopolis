@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { PromptopolisEvent } from "../events.ts";
 import { reduce } from "../reducer.ts";
-import { townBuildings } from "../town.ts";
+import {
+  NO_CHOICES,
+  RECENT_PROJECT_LIMIT,
+  UNTOUCHED_AFTER_MS,
+  addProject,
+  hideProject,
+  isUntouched,
+  layOutTown,
+  type ProjectRecord,
+  type Town,
+  type TownBuilding,
+} from "../town.ts";
 import { initialWorld, type WorldState } from "../world.ts";
 
 function ev(
@@ -42,34 +53,60 @@ function world(...events: PromptopolisEvent[]): WorldState {
   return w;
 }
 
-describe("townBuildings", () => {
-  it("is empty for an empty world", () => {
-    expect(townBuildings(initialWorld())).toEqual([]);
+/** `/p1` is the latest used. */
+function history(count: number): ProjectRecord[] {
+  return Array.from({ length: count }, (_, i) => ({ path: `/p${i + 1}`, lastUsed: 1000 - i }));
+}
+
+function shown(town: Town): string[] {
+  return town.buildings.map((b) => b.project);
+}
+
+const buildingsOf = (w: WorldState): readonly TownBuilding[] =>
+  layOutTown(w, [], NO_CHOICES).buildings;
+
+describe("layOutTown", () => {
+  it("is empty without history or agents", () => {
+    expect(layOutTown(initialWorld(), [], NO_CHOICES)).toEqual({ buildings: [], elsewhere: [] });
   });
 
-  it("groups by cwd, one building each, first-seen order", () => {
-    const buildings = townBuildings(
+  it("opens with the most recent projects and lists the rest as elsewhere", () => {
+    const town = layOutTown(initialWorld(), history(RECENT_PROJECT_LIMIT + 2), NO_CHOICES);
+    expect(town.buildings).toHaveLength(RECENT_PROJECT_LIMIT);
+    expect(town.buildings[0]).toMatchObject({ project: "/p1", lastUsed: 1000, agents: [] });
+    expect(town.elsewhere.map((p) => p.project)).toEqual(["/p13", "/p14"]);
+  });
+
+  it("keeps the history's order when an agent starts working", () => {
+    const town = layOutTown(world(spawn(1, "a", "/p2")), history(3), NO_CHOICES);
+    expect(shown(town)).toEqual(["/p1", "/p2", "/p3"]);
+    expect(town.buildings[1]!.agents.map((a) => a.id)).toEqual(["a"]);
+  });
+
+  it("gives an agent's project a building even when the history doesn't know it", () => {
+    const town = layOutTown(world(spawn(1, "a", "/new")), history(1), NO_CHOICES);
+    expect(shown(town)).toEqual(["/p1", "/new"]);
+  });
+
+  it("groups by project, not by the folder an agent runs in", () => {
+    const [building, ...others] = buildingsOf(
       world(
-        spawn(1, "a", "/code/cal-api"),
-        spawn(1, "b", "/code/cal-web"),
-        spawn(1, "c", "/code/cal-api"),
+        spawn(1, "a", "/code/api/packages/x", { project: "/code/api" }),
+        spawn(1, "b", "/code/api"),
       ),
     );
-    expect(buildings.map((b) => b.project)).toEqual(["/code/cal-api", "/code/cal-web"]);
-    expect(buildings[0]!.agents.map((a) => a.id)).toEqual(["a", "c"]);
-    expect(buildings[1]!.agents.map((a) => a.id)).toEqual(["b"]);
+    expect(others).toEqual([]);
+    expect(building!.agents.map((a) => a.id)).toEqual(["a", "b"]);
   });
 
-  it("labels a building with the last path segment", () => {
-    expect(townBuildings(world(spawn(1, "a", "/Users/x/code/cal-api")))[0]!.label).toBe("cal-api");
+  it("adds the parent folder to the names of projects that share one", () => {
+    const records = ["/work/api", "/home/api", "/home/web"].map((path) => ({ path, lastUsed: 1 }));
+    const { buildings } = layOutTown(initialWorld(), records, NO_CHOICES);
+    expect(buildings.map((b) => b.label)).toEqual(["work/api", "home/api", "web"]);
   });
 
-  it("labels a blank cwd 'unknown'", () => {
-    expect(townBuildings(world(spawn(1, "a", "")))[0]!.label).toBe("unknown");
-  });
-
-  it("tallies needsAttention / busy / done", () => {
-    const [win] = townBuildings(
+  it("tallies the agents that are still here", () => {
+    const [building] = buildingsOf(
       world(
         spawn(1, "blk", "/repo"),
         ev({
@@ -81,14 +118,6 @@ describe("townBuildings", () => {
           input: {},
         }),
         spawn(1, "wrk", "/repo"),
-        ev({
-          seq: 2,
-          agentId: "wrk",
-          kind: "tool.started",
-          toolCallId: "t2",
-          tool: "Read",
-          input: { file_path: "x.ts" },
-        }),
         spawn(1, "ext", "/repo"),
         ev({ seq: 2, agentId: "ext", kind: "agent.exited", code: 0 }),
         spawn(1, "idl", "/repo"),
@@ -96,15 +125,58 @@ describe("townBuildings", () => {
         ev({ seq: 3, agentId: "idl", kind: "agent.stream_closed" }),
       ),
     );
-    expect(win).toMatchObject({ needsAttention: 1, busy: 1, done: 2 });
-    expect(win!.agents).toHaveLength(4);
+    expect(building).toMatchObject({ needsAttention: 1, busy: 1, idle: 1 });
+    expect(building!.agents.map((a) => a.id)).toEqual(["blk", "wrk", "idl"]);
   });
 
-  it("keeps a subagent in its parent's building", () => {
-    const buildings = townBuildings(
-      world(spawn(1, "P", "/repo"), spawn(2, "sub-t1", "/repo", { parentAgentId: "P" })),
-    );
-    expect(buildings).toHaveLength(1);
-    expect(buildings[0]!.agents.map((a) => a.id)).toEqual(["P", "sub-t1"]);
+  it("counts an agent's activity as using the project", () => {
+    const [building] = layOutTown(world(spawn(1, "a", "/p1")), history(1), NO_CHOICES).buildings;
+    expect(building!.lastUsed).toBe(Date.parse("2026-09-08T10:00:01.000Z"));
+  });
+});
+
+describe("hiding and adding projects", () => {
+  it("moves a hidden project out of town without pulling in another", () => {
+    const records = history(RECENT_PROJECT_LIMIT + 1);
+    const town = layOutTown(initialWorld(), records, hideProject(NO_CHOICES, "/p1"));
+    expect(shown(town)).not.toContain("/p1");
+    expect(shown(town)).not.toContain("/p13");
+    expect(town.elsewhere.map((p) => p.project)).toEqual(["/p1", "/p13"]);
+  });
+
+  it("shows a hidden project while an agent is in it", () => {
+    const hidden = hideProject(NO_CHOICES, "/p1");
+    const working = world(spawn(1, "a", "/p1"));
+    expect(shown(layOutTown(working, history(1), hidden))).toEqual(["/p1"]);
+
+    const finished = reduce(working, ev({ seq: 2, agentId: "a", kind: "agent.exited", code: 0 }));
+    expect(shown(layOutTown(finished, history(1), hidden))).toEqual([]);
+  });
+
+  it("adds an older project, a folder with no history, and a hidden project again", () => {
+    let choices = hideProject(NO_CHOICES, "/p1");
+    for (const path of ["/p13", "/fresh", "/p1"]) choices = addProject(choices, path);
+    const town = layOutTown(initialWorld(), history(13), choices);
+    expect(shown(town)).toEqual([...history(13).map((p) => p.path), "/fresh"]);
+    expect(town.buildings.at(-1)!.lastUsed).toBeNull();
+    expect(town.elsewhere).toEqual([]);
+  });
+
+  it("records each project once, on one side", () => {
+    const twice = addProject(addProject(NO_CHOICES, "/a"), "/a");
+    expect(twice).toEqual({ hidden: [], added: ["/a"] });
+    expect(hideProject(twice, "/a")).toEqual({ hidden: ["/a"], added: [] });
+  });
+});
+
+describe("isUntouched", () => {
+  it("needs a long quiet spell and no agents", () => {
+    const quiet = layOutTown(initialWorld(), history(1), NO_CHOICES).buildings[0]!;
+    expect(isUntouched(quiet, 1000 + UNTOUCHED_AFTER_MS)).toBe(false);
+    expect(isUntouched(quiet, 1001 + UNTOUCHED_AFTER_MS)).toBe(true);
+    expect(isUntouched({ ...quiet, lastUsed: null }, Number.MAX_SAFE_INTEGER)).toBe(false);
+
+    const [active] = buildingsOf(world(spawn(1, "a", "/repo")));
+    expect(isUntouched(active!, Number.MAX_SAFE_INTEGER)).toBe(false);
   });
 });

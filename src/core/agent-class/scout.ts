@@ -4,5 +4,7 @@ import type { AgentClassPolicy } from "./policy.ts";
  *  thinking about it. */
 export const scout: AgentClassPolicy = {
   name: "Scout",
+  purpose: "explores a codebase",
+  mcp: "ask",
   tools: ["Read", "Grep", "Glob", "WebSearch", "WebFetch"],
 };

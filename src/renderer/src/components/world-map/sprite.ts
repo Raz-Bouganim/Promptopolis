@@ -3,7 +3,8 @@
 
 import { Container, Graphics, Text } from "pixi.js";
 import { agentColor } from "../../../../core/text/agent-color.ts";
-import type { AgentState, AgentStatus } from "../../../../core/world.ts";
+import { toolLabel } from "../../../../core/text/tool-labels.ts";
+import type { ActiveTool, AgentState, AgentStatus } from "../../../../core/world.ts";
 import { BODY_R, clampCenteredX, fitMono, SUB_BODY_R } from "./geometry.ts";
 
 /** Fill by glance-level status (VISION "Reading state at a glance"). Matched to
@@ -48,13 +49,19 @@ export function makeSprite(onSelect: () => void): Sprite {
   return { container, body, name, thought };
 }
 
+/** In the hall no room says what the work is, so name its target over the bare tool. */
+function activityLabel(a: AgentState, { toolCallId, tool }: ActiveTool): string {
+  if (a.location !== "hall") return tool;
+  return a.recentTools.find((t) => t.toolCallId === toolCallId)?.target ?? tool;
+}
+
 /** One line of ambient status when the agent has no explicit thought. Plain
  *  ASCII only — Pixi's canvas monospace has no glyph for pause/emoji marks. */
 function bubbleText(a: AgentState): string {
   if (a.thought) return a.thought;
-  if (a.pendingPermissions[0]) return `wait: ${a.pendingPermissions[0].tool}`;
-  if (a.activeTools[0]) return a.activeTools[0].tool;
-  if (a.exitReason) return a.exitReason;
+  if (a.pendingPermissions[0]) return `wait: ${toolLabel(a.pendingPermissions[0].tool)}`;
+  const latest = a.activeTools.at(-1);
+  if (latest) return activityLabel(a, latest);
   if (a.status === "waiting") return "· background work ·";
   if (a.status === "idle") return "· idle ·";
   return "";
@@ -72,7 +79,7 @@ export function drawSprite(
 ): void {
   s.container.x = x;
   s.container.y = y;
-  s.container.alpha = a.status === "exited" ? 0.4 : a.status === "idle" ? 0.7 : 1;
+  s.container.alpha = a.status === "idle" ? 0.7 : 1;
 
   const tint = STATUS_TINT[a.status];
   const r = a.parentAgentId !== null ? SUB_BODY_R : BODY_R;

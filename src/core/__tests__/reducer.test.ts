@@ -4,7 +4,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PromptopolisEvent } from "../events.ts";
 import { parseLog } from "../log.ts";
 import { reduce, replay } from "../reducer.ts";
-import { isStalled, needsAttention, rateLimitBudget, subagentsOf } from "../selectors.ts";
+import {
+  contextLeft,
+  isStalled,
+  needsAttention,
+  rateLimitBudget,
+  subagentsOf,
+} from "../selectors.ts";
 import { initialWorld, TRANSCRIPT_LIMIT } from "../world.ts";
 
 const fixture = fileURLToPath(
@@ -42,7 +48,7 @@ describe("reducer — replay from a real log file", () => {
       const loc = world.agents["scout-1"]?.location;
       if (loc && seen.at(-1) !== loc) seen.push(loc);
     }
-    expect(seen).toEqual(["route", "library", "forge", "gym", "route"]);
+    expect(seen).toEqual(["hall", "library", "forge", "gym", "hall"]);
   });
 
   it("marks the agent blocked while a permission request is pending", () => {
@@ -469,13 +475,13 @@ describe("reducer — subagent tethering", () => {
     );
     expect(world.agents["sub-toolu_1"]!.location).toBe("library");
     expect(world.agents["sub-toolu_1"]!.status).toBe("working");
-    expect(world.agents["P"]!.location).toBe("route");
+    expect(world.agents["P"]!.location).toBe("hall");
   });
 
   it("tolerates the child's agent.spawned arriving AFTER its first tool call", () => {
     // Partial-log replay / snapshot+live overlap: a blank child agent is created
     // by the out-of-order tool call and has already progressed. The late spawn
-    // fills in identity without yanking it back to spawning/route.
+    // fills in identity without yanking it back to spawning/hall.
     const world = replay(
       [
         parentSpawn,
@@ -608,7 +614,7 @@ describe("reducer — follow-up interaction (session resume)", () => {
     const world = replay([...stream.slice(0, 8), closed(9)], initialWorld());
     const agent = world.agents["F"]!;
     expect(agent.status).toBe("idle");
-    expect(agent.location).toBe("route");
+    expect(agent.location).toBe("hall");
     expect(agent.activeTools).toEqual([]);
     expect(agent.exitCode).toBeNull();
     // the last thing it said stays in the bubble while it waits
@@ -1440,5 +1446,26 @@ describe("reducer + selectors — the plan rate-limit budget", () => {
     expect(budget.status).toBe("rejected");
     expect(budget.sevenDay).toBeNull();
     expect(budget.fiveHour?.fractionLeft).toBe(0);
+  });
+});
+
+describe("reducer — context", () => {
+  const measured = (seq: number, usedTokens: number): PromptopolisEvent =>
+    ev({ seq, agentId: "a", kind: "context.measured", usedTokens, limitTokens: 100 });
+
+  it("keeps the latest reading and flags the last 15%", () => {
+    const agent = replay([measured(1, 20), measured(2, 85)], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toMatchObject({ tokens: 15, isLow: true });
+  });
+
+  it("never goes below empty", () => {
+    const agent = replay([measured(1, 130)], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toMatchObject({ fraction: 0, tokens: 0 });
+  });
+
+  it("drops the reading when the session compacts", () => {
+    const compacted = ev({ seq: 2, agentId: "a", kind: "session.compacted" });
+    const agent = replay([measured(1, 90), compacted], initialWorld()).agents["a"]!;
+    expect(contextLeft(agent)).toBeNull();
   });
 });

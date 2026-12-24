@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortDuration } from "../duration.ts";
+import { shortDuration, timeAgo } from "../duration.ts";
 
 describe("shortDuration", () => {
   it("reads anything under a minute as now", () => {
@@ -25,5 +25,14 @@ describe("shortDuration", () => {
 
   it("never shows a third unit", () => {
     expect(shortDuration(86_400_000 + 3_600_000 + 60_000)).toBe("1d 1h");
+  });
+});
+
+describe("timeAgo", () => {
+  it("shows only the largest unit", () => {
+    expect(timeAgo(2 * 86_400_000 + 4 * 3_600_000)).toBe("2d ago");
+    expect(timeAgo(72 * 60_000)).toBe("1h ago");
+    expect(timeAgo(59_000)).toBe("just now");
+    expect(timeAgo(-5)).toBe("just now");
   });
 });
