@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { NO_CHOICES, type TownChoices } from "../../core/town.ts";
 import { readTownChoices, writeTownChoices } from "../town-choices.ts";
 
 const newFile = (): string =>
@@ -10,21 +11,31 @@ const newFile = (): string =>
 describe("town choices file", () => {
   it("reads back what it wrote, and nothing before the first write", () => {
     const file = newFile();
-    expect(readTownChoices(file)).toEqual({ hidden: [], added: [] });
-    writeTownChoices(file, { hidden: ["/a"], added: ["/b"] });
-    expect(readTownChoices(file)).toEqual({ hidden: ["/a"], added: ["/b"] });
+    expect(readTownChoices(file)).toEqual(NO_CHOICES);
+    const choices: TownChoices = {
+      hidden: ["/a"],
+      added: ["/b"],
+      joined: [["/b", "/c"]],
+      apart: [["/a", "/b"]],
+    };
+    writeTownChoices(file, choices);
+    expect(readTownChoices(file)).toEqual(choices);
   });
 
   it("survives a damaged file", () => {
     const file = newFile();
-    writeTownChoices(file, { hidden: [], added: [] });
+    writeTownChoices(file, NO_CHOICES);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     writeFileSync(file, "{ nope");
-    expect(readTownChoices(file)).toEqual({ hidden: [], added: [] });
+    expect(readTownChoices(file)).toEqual(NO_CHOICES);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
 
-    writeFileSync(file, '{"hidden":["/a",3],"added":"x"}');
-    expect(readTownChoices(file)).toEqual({ hidden: ["/a"], added: [] });
+    writeFileSync(file, '{"hidden":["/a",3],"added":"x","joined":[["/a"],["/a","/b"],5]}');
+    expect(readTownChoices(file)).toEqual({
+      ...NO_CHOICES,
+      hidden: ["/a"],
+      joined: [["/a", "/b"]],
+    });
   });
 });

@@ -15,8 +15,10 @@ import { pathToFileURL } from "node:url";
 import { BrowserWindow, app, dialog, ipcMain } from "electron";
 import { readOutsideSessions } from "../agent/outside-sessions.ts";
 import { readPastChecks } from "../agent/past-checks.ts";
+import { findProjectLinks } from "../agent/project-links.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
+import { joinProjects, separateProjects } from "../core/links.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
 import {
   IPC,
@@ -123,8 +125,8 @@ async function chooseProjectFolder(): Promise<TownChoices> {
 }
 
 /** Only for display: a folder on an unplugged drive comes back with the drive. */
-function withoutMissingFolders({ hidden, added }: TownChoices): TownChoices {
-  return { hidden, added: added.filter((path) => existsSync(path)) };
+function withoutMissingFolders({ added, ...others }: TownChoices): TownChoices {
+  return { ...others, added: added.filter((path) => existsSync(path)) };
 }
 
 function sessionsDir(): string {
@@ -176,6 +178,13 @@ void app.whenReady().then(() => {
     changeTown((choices) => addProject(choices, path)),
   );
   ipcMain.handle(IPC.chooseProjectFolder, chooseProjectFolder);
+  ipcMain.handle(IPC.findLinks, (_evt, projects: string[]) => findProjectLinks(projects));
+  ipcMain.handle(IPC.joinProjects, (_evt, a: string, b: string) =>
+    changeTown((choices) => joinProjects(choices, a, b)),
+  );
+  ipcMain.handle(IPC.separateProjects, (_evt, a: string, b: string) =>
+    changeTown((choices) => separateProjects(choices, a, b)),
+  );
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

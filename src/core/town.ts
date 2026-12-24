@@ -2,6 +2,7 @@
 // now. A building is derived, never stored; only the user's hide/add choices are kept.
 
 import { mergeChecks, type CheckRun, type Checks } from "./checks.ts";
+import type { LinkChoices } from "./links.ts";
 import { agentList } from "./selectors.ts";
 import type { AgentState, AgentStatus, WorldState } from "./world.ts";
 
@@ -37,12 +38,12 @@ export interface OutsideReading {
 }
 
 /** What the user changed about the town, by project path. */
-export interface TownChoices {
+export interface TownChoices extends LinkChoices {
   readonly hidden: readonly string[];
   readonly added: readonly string[];
 }
 
-export const NO_CHOICES: TownChoices = { hidden: [], added: [] };
+export const NO_CHOICES: TownChoices = { hidden: [], added: [], joined: [], apart: [] };
 
 export interface TownPlace {
   /** The project's folder, which identifies it. */
@@ -156,6 +157,7 @@ export function isUntouched(building: TownBuilding, now: number): boolean {
 
 export function hideProject(choices: TownChoices, path: string): TownChoices {
   return {
+    ...choices,
     hidden: [...without(choices.hidden, path), path],
     added: without(choices.added, path),
   };
@@ -163,6 +165,7 @@ export function hideProject(choices: TownChoices, path: string): TownChoices {
 
 export function addProject(choices: TownChoices, path: string): TownChoices {
   return {
+    ...choices,
     hidden: without(choices.hidden, path),
     added: [...without(choices.added, path), path],
   };

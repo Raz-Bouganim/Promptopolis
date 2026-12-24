@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { Checks } from "../../../core/checks.ts";
+import { townLinks, type FoundLink, type TownLinks } from "../../../core/links.ts";
 import {
   NO_CHOICES,
   layOutTown,
@@ -24,16 +25,20 @@ export interface TownModel extends Town {
   isOutsideKnown: boolean;
   /** The open building, or `null` for the town. */
   open: TownBuilding | null;
+  links: TownLinks;
   enter: (project: string) => void;
   leave: () => void;
   hide: (project: string) => void;
   add: (project: string) => void;
   chooseFolder: () => void;
+  join: (a: string, b: string) => void;
+  separate: (a: string, b: string) => void;
 }
 
 export function useTown(world: WorldState): TownModel {
   const [history, setHistory] = useState<readonly ProjectRecord[]>([]);
   const [checks, setChecks] = useState<Checks>({});
+  const [foundLinks, setFoundLinks] = useState<readonly FoundLink[]>([]);
   const [choices, setChoices] = useState<TownChoices>(NO_CHOICES);
   const [isLoading, setIsLoading] = useState(() => Boolean(window.promptopolis));
   const [problem, setProblem] = useState<string | null>(null);
@@ -70,16 +75,37 @@ export function useTown(world: WorldState): TownModel {
   };
 
   const town = layOutTown(world, { history, outside: outside?.sessions ?? [], checks }, choices);
+  const projects = town.buildings.map((b) => b.project);
+
+  // The array is new on every render; the paths in it rarely change.
+  const projectList = JSON.stringify(projects);
+  useEffect(() => {
+    if (!window.promptopolis) return;
+    let isStale = false;
+    window.promptopolis
+      .findLinks(JSON.parse(projectList) as string[])
+      .then((found) => {
+        if (!isStale) setFoundLinks(found);
+      })
+      .catch((error: unknown) => console.warn("project links couldn't be read", error));
+    return () => {
+      isStale = true;
+    };
+  }, [projectList]);
+
   return {
     ...town,
     isLoading,
     problem,
     isOutsideKnown: outside !== null,
     open: town.buildings.find((b) => b.project === openProject) ?? null,
+    links: townLinks(foundLinks, choices, new Set(projects)),
     enter: setOpenProject,
     leave: () => setOpenProject(null),
     hide: (project) => save(window.promptopolis.hideProject(project)),
     add: (project) => save(window.promptopolis.addProject(project)),
     chooseFolder: () => save(window.promptopolis.chooseProjectFolder()),
+    join: (a, b) => save(window.promptopolis.joinProjects(a, b)),
+    separate: (a, b) => save(window.promptopolis.separateProjects(a, b)),
   };
 }

@@ -1,0 +1,28 @@
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.links strong {
+  color: var(--fg-bright);
+}
+
+.answered {
+  margin-top: 10px;
+}
+
+.answered summary {
+  color: var(--fg-muted);
+  cursor: pointer;
+}

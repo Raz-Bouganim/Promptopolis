@@ -193,8 +193,8 @@ describe("hiding and adding projects", () => {
 
   it("records each project once, on one side", () => {
     const twice = addProject(addProject(NO_CHOICES, "/a"), "/a");
-    expect(twice).toEqual({ hidden: [], added: ["/a"] });
-    expect(hideProject(twice, "/a")).toEqual({ hidden: ["/a"], added: [] });
+    expect(twice).toEqual({ ...NO_CHOICES, added: ["/a"] });
+    expect(hideProject(twice, "/a")).toEqual({ ...NO_CHOICES, hidden: ["/a"] });
   });
 });
 
