@@ -45,6 +45,8 @@ const backgroundRun: readonly object[] = [
 let streamed: readonly object[] = backgroundRun;
 /** Whether the process is still there once `streamed` is through. */
 let staysOpen = true;
+/** Whether everything in `streamed` has been read. */
+let isStreamRead = false;
 const sent: string[] = [];
 const interrupt = vi.fn(() => Promise.resolve());
 
@@ -79,6 +81,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
         yield msg;
         await new Promise((r) => setImmediate(r));
       }
+      isStreamRead = true;
       if (!staysOpen) return;
       await new Promise((_, reject) => {
         options.abortController.signal.addEventListener("abort", () =>
@@ -108,6 +111,7 @@ function start(
   events: PromptopolisEvent[];
   handle: ReturnType<typeof spawnAgent>;
 } {
+  isStreamRead = false;
   const events: PromptopolisEvent[] = [];
   const handle = spawnAgent({
     agentId: "root",
@@ -129,7 +133,11 @@ beforeEach(() => {
   interrupt.mockClear();
 });
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
+/** Waits until the session has read the whole stream and handled what follows from it. */
+async function settle(): Promise<void> {
+  await vi.waitFor(() => expect(isStreamRead).toBe(true), { timeout: 4000, interval: 1 });
+  await new Promise((r) => setImmediate(r));
+}
 
 describe("spawnAgent — background subagents", () => {
   it("logs the stream closing after the subagent reports", async () => {
