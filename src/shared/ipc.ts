@@ -5,6 +5,7 @@
 
 import type { PromptopolisEvent } from "../core/events.ts";
 import type { Checks } from "../core/checks.ts";
+import type { FoundLink } from "../core/links.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
@@ -92,6 +93,12 @@ export const IPC = {
   addProject: "town:add",
   /** renderer -> main, invoke: opens the folder picker -> TownChoices */
   chooseProjectFolder: "town:choose-folder",
+  /** renderer -> main, invoke: project paths -> FoundLink[] */
+  findLinks: "town:find-links",
+  /** renderer -> main, invoke: two project paths -> TownChoices */
+  joinProjects: "town:join",
+  /** renderer -> main, invoke: two project paths -> TownChoices */
+  separateProjects: "town:separate",
 } as const;
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
@@ -115,4 +122,9 @@ export interface PromptopolisBridge {
   addProject(path: string): Promise<TownChoices>;
   /** Adds the folder the user picks; cancelling changes nothing. */
   chooseProjectFolder(): Promise<TownChoices>;
+  /** Signs that some of these projects belong together. */
+  findLinks(projects: readonly string[]): Promise<FoundLink[]>;
+  joinProjects(a: string, b: string): Promise<TownChoices>;
+  /** Also how the user turns a suggestion down. */
+  separateProjects(a: string, b: string): Promise<TownChoices>;
 }

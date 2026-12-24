@@ -90,6 +90,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Links between projects (`agent/project-links.ts`, `core/links.ts`): the town suggests a pair
+  when one uses the other's npm package or sits inside its folder, and the user joins them or says
+  they're not related. Answers are kept in `town.json`. It is the data for the island map's joined land.
 - **2026-12-24** — A building shows when the last test or build an agent ran there failed (`core/checks.ts`,
   `exitCode` on `tool.finished`), kept across launches by rereading the latest 40 logs. It is the
   data for the island map's storms.

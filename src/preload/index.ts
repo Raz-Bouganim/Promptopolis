@@ -53,6 +53,10 @@ const bridge: PromptopolisBridge = {
   addProject: (path: string) => ipcRenderer.invoke(IPC.addProject, path),
 
   chooseProjectFolder: () => ipcRenderer.invoke(IPC.chooseProjectFolder),
+
+  findLinks: (projects) => ipcRenderer.invoke(IPC.findLinks, projects),
+  joinProjects: (a, b) => ipcRenderer.invoke(IPC.joinProjects, a, b),
+  separateProjects: (a, b) => ipcRenderer.invoke(IPC.separateProjects, a, b),
 };
 
 contextBridge.exposeInMainWorld("promptopolis", bridge);

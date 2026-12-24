@@ -5,6 +5,7 @@ import type { TownModel } from "../hooks/use-town.ts";
 import { useNow } from "../hooks/use-now.ts";
 import { AddProject } from "./AddProject.tsx";
 import { BuildingCard } from "./BuildingCard.tsx";
+import { ProjectLinks } from "./ProjectLinks.tsx";
 import styles from "./TownView.module.css";
 
 /** "Last used" labels have minute resolution at best. */
@@ -45,6 +46,12 @@ export function TownView({ town, selectedId, onSelect, onEnter }: TownViewProps)
           />
         ))}
       </div>
+      <ProjectLinks
+        links={town.links}
+        labelOf={(project) => town.buildings.find((b) => b.project === project)?.label ?? project}
+        onJoin={town.join}
+        onSeparate={town.separate}
+      />
       <AddProject
         projects={town.elsewhere}
         now={now}
