@@ -114,6 +114,11 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-23** — **The class guard reads shell syntax and refuses what it can't read**
+  (`shell-segments.ts`), instead of splitting on separators. Commands inside `$(...)`, backticks
+  and `<(...)` are checked like any other, a gated class can never redirect into a file, and quoted
+  text is data, so a Keeper can commit with a multi-line message. Still open: git and the Runner's
+  tools can run other programs by themselves (`git rebase --exec`, `npx <anything>`).
 - **2026-12-23** — **HP is the room left before compaction, not of the full window.** The limit is
   `maxTokens` minus the auto-compact buffer, so an empty bar means "compacts now". `modelUsage`'s
   `contextWindow` is not a substitute: it said 1M where the session's real maximum was 400k.
@@ -128,7 +133,7 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   logged, so old logs replay unchanged.
 - **2026-12-23** — **Shell commands get a room from the programs they run** (`core/bash-rooms.ts`),
   not from words anywhere in the text. Its parser is separate from the class guard's
-  `bashSegments` on purpose: that one must over-split to stay safe, this one must ignore quotes.
+  `shellSegments` on purpose: that one refuses what it can't read, this one makes its best guess.
 - **2026-12-23** — **Exited agents leave the map** and stay in the agent list. The town cards still
   count them; that view is rebuilt in step 3.
 
@@ -389,6 +394,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
+  the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
+  that the hand-written tests had missed.
 - **The real CLI can be tested without a login:** point `ANTHROPIC_BASE_URL` at a small local server
   that streams a scripted Messages API reply, with a dummy `ANTHROPIC_API_KEY` and a throwaway
   `HOME`. Hooks, permissions and `getContextUsage` all behave for real; only the model is fake.
