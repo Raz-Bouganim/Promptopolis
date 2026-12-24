@@ -204,6 +204,20 @@ describe("translate — SDK message -> event drafts", () => {
     for (const d of drafts) expect(d).not.toHaveProperty("summary");
   });
 
+  it("carries a shell command's exit code only when it ran to its end", () => {
+    const exitCode = (isError: boolean, result: unknown): unknown => {
+      const block = { type: "tool_result", tool_use_id: "t1", is_error: isError };
+      const msg = { type: "user", message: { content: [block] }, tool_use_result: result };
+      return (translate(msg, "a1", "s")[0] as { exitCode?: number }).exitCode;
+    };
+    const done = { stdout: "", stderr: "", interrupted: false };
+    expect(exitCode(false, done)).toBe(0);
+    expect(exitCode(true, "Error: Exit code 3\nboom")).toBe(3);
+    expect(exitCode(false, { ...done, backgroundTaskId: "b1" })).toBeUndefined();
+    expect(exitCode(false, { ...done, interrupted: true })).toBeUndefined();
+    expect(exitCode(true, "Error: Refused in the encounter screen.")).toBeUndefined();
+  });
+
   it("omits summary when tool_use_result doesn't match a known shape", () => {
     const msg = {
       type: "user",

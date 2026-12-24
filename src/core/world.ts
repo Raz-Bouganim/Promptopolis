@@ -6,6 +6,7 @@
  * arrays for each change; the compiler enforces that it never mutates in place.
  */
 
+import type { Checks } from "./checks.ts";
 import {
   SCHEMA_VERSION,
   type ContextReading,
@@ -30,6 +31,8 @@ export type AgentStatus =
 export interface ActiveTool {
   readonly toolCallId: string;
   readonly tool: string;
+  /** The whole command, for a shell call. */
+  readonly command?: string;
 }
 
 /** A tool call the agent has made, kept after it finishes so the focus view can
@@ -153,6 +156,8 @@ export interface WorldState {
   readonly maxSeqSeen: number;
   /** `null` until a session reports one; always `null` for API-key / Bedrock / Vertex. */
   readonly rateLimit: RateLimitState | null;
+  /** The last test or build agents ran in each project. */
+  readonly checks: Checks;
 }
 
 /**
@@ -161,5 +166,5 @@ export interface WorldState {
  * @returns `maxSeqSeen` 0, no agents, no rate-limit reading
  */
 export function initialWorld(): WorldState {
-  return { schemaVersion: SCHEMA_VERSION, agents: {}, maxSeqSeen: 0, rateLimit: null };
+  return { schemaVersion: SCHEMA_VERSION, agents: {}, maxSeqSeen: 0, rateLimit: null, checks: {} };
 }

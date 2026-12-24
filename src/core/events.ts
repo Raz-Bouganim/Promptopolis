@@ -139,6 +139,8 @@ export interface ToolFinishedEvent extends EventBase {
    *  `toolCallId` and does not need it. Present when the writer knows it. */
   readonly tool?: string;
   readonly ok: boolean;
+  /** Shell commands only. Absent when the command didn't run to its end in the call. */
+  readonly exitCode?: number;
   /** Short human summary for the journal, e.g. "+42 / -7". Optional. */
   readonly summary?: string;
 }

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrowserWindow, app, dialog, ipcMain } from "electron";
 import { readOutsideSessions } from "../agent/outside-sessions.ts";
+import { readPastChecks } from "../agent/past-checks.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
@@ -88,7 +89,7 @@ const supervisor = new AgentSupervisor({
   rendererReady,
   // `app.getPath` is only valid after `whenReady`; this getter defers the call.
   get sessionsDir() {
-    return join(app.getPath("userData"), "sessions");
+    return sessionsDir();
   },
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
@@ -96,11 +97,15 @@ const supervisor = new AgentSupervisor({
 
 async function loadTown(): Promise<TownData> {
   const choices = withoutMissingFolders(readTownChoices(townFile()));
+  const checks = await readPastChecks(sessionsDir()).catch((error: unknown) => {
+    console.error("[town] could not read earlier logs", error);
+    return {};
+  });
   try {
-    return { history: await readProjectHistory(), isHistoryRead: true, choices };
+    return { history: await readProjectHistory(), isHistoryRead: true, choices, checks };
   } catch (error) {
     console.error("[town] could not read the project history", error);
-    return { history: [], isHistoryRead: false, choices };
+    return { history: [], isHistoryRead: false, choices, checks };
   }
 }
 
@@ -120,6 +125,10 @@ async function chooseProjectFolder(): Promise<TownChoices> {
 /** Only for display: a folder on an unplugged drive comes back with the drive. */
 function withoutMissingFolders({ hidden, added }: TownChoices): TownChoices {
   return { hidden, added: added.filter((path) => existsSync(path)) };
+}
+
+function sessionsDir(): string {
+  return join(app.getPath("userData"), "sessions");
 }
 
 function townFile(): string {

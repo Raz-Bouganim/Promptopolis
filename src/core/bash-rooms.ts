@@ -38,7 +38,7 @@ const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|\)|$)/
 const QUOTED = /'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g;
 
 /** Blanks text that is data, not commands, so its words and symbols can't pick a room. */
-function withoutLiterals(command: string): string {
+export function withoutLiterals(command: string): string {
   return command
     .replace(HEREDOC, "$3\n")
     .replace(QUOTED, '""')
@@ -49,7 +49,8 @@ function withoutLiterals(command: string): string {
 const LEADING_NOISE =
   /^(?:[\s({!]+|\w+=\S*\s+|(?:do|then|else|if|while|time|sudo|command|nohup|npx|bunx|xargs)\s+|timeout\s+\S+\s+|(?:pnpm|yarn|npm)\s+exec\s+(?:--\s+)?|(?:uv|poetry)\s+run\s+|bundle\s+exec\s+|python[\d.]*\s+-m\s+)+/;
 
-function roomForCommand(command: string): Room | undefined {
+/** The room of one command, with nothing piped or chained. */
+export function roomForCommand(command: string): Room | undefined {
   const bare = command.replace(LEADING_NOISE, "").replace(/^[^\s"]*\/(?=[^\s/])/, "");
   return COMMAND_ROOM.find((rule) => rule.match.test(bare))?.room;
 }

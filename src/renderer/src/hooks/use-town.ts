@@ -2,6 +2,7 @@
 // since then come from the world. Verified live via the stub.
 
 import { useEffect, useState } from "react";
+import type { Checks } from "../../../core/checks.ts";
 import {
   NO_CHOICES,
   layOutTown,
@@ -32,6 +33,7 @@ export interface TownModel extends Town {
 
 export function useTown(world: WorldState): TownModel {
   const [history, setHistory] = useState<readonly ProjectRecord[]>([]);
+  const [checks, setChecks] = useState<Checks>({});
   const [choices, setChoices] = useState<TownChoices>(NO_CHOICES);
   const [isLoading, setIsLoading] = useState(() => Boolean(window.promptopolis));
   const [problem, setProblem] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export function useTown(world: WorldState): TownModel {
       .then((loaded) => {
         setHistory(loaded.history);
         setChoices(loaded.choices);
+        setChecks(loaded.checks);
         if (!loaded.isHistoryRead) setProblem("Your past projects couldn't be read.");
       })
       .catch(() => setProblem("The town couldn't be loaded."))
@@ -66,7 +69,7 @@ export function useTown(world: WorldState): TownModel {
     change.then(setChoices).catch(() => setProblem("That change couldn't be saved."));
   };
 
-  const town = layOutTown(world, history, choices, outside?.sessions ?? []);
+  const town = layOutTown(world, { history, outside: outside?.sessions ?? [], checks }, choices);
   return {
     ...town,
     isLoading,

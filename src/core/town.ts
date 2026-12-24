@@ -1,6 +1,7 @@
 // The town: one building per project, from Claude Code's own history plus the agents running
 // now. A building is derived, never stored; only the user's hide/add choices are kept.
 
+import { mergeChecks, type CheckRun, type Checks } from "./checks.ts";
 import { agentList } from "./selectors.ts";
 import type { AgentState, AgentStatus, WorldState } from "./world.ts";
 
@@ -61,6 +62,8 @@ export interface TownBuilding extends TownPlace {
   /** Spawning, thinking, working, or waiting on background work. */
   readonly busy: number;
   readonly idle: number;
+  /** The last test or build an agent ran here, or `null` when none is known. */
+  readonly lastCheck: CheckRun | null;
 }
 
 export interface Town {
@@ -69,17 +72,23 @@ export interface Town {
   readonly elsewhere: readonly TownPlace[];
 }
 
+/** What the town knows besides the agents running now. */
+export interface TownRecords {
+  /** Latest used first. */
+  readonly history: readonly ProjectRecord[];
+  readonly outside?: readonly OutsideSession[];
+  /** From before this launch. */
+  readonly checks?: Checks;
+}
+
 /**
  * Lays out the town. Order follows the history, not live activity, so a building never
  * moves while you look at it. A hidden project shows anyway while something runs in it.
- *
- * @param history - latest used first
  */
 export function layOutTown(
   world: WorldState,
-  history: readonly ProjectRecord[],
+  { history, outside = [], checks = {} }: TownRecords,
   choices: TownChoices,
-  outside: readonly OutsideSession[] = [],
 ): Town {
   // An agent whose `agent.spawned` hasn't arrived has no project yet.
   const agentsByProject = groupByProject(agentList(world).filter((a) => a.project !== ""));
@@ -100,6 +109,7 @@ export function layOutTown(
   const known = [...new Set([...history.map((p) => p.path), ...shown])];
   const labels = projectLabels(known);
   const lastUsed = new Map(history.map((p) => [p.path, p.lastUsed]));
+  const lastChecks = mergeChecks(checks, world.checks);
 
   const place = (project: string): TownPlace => ({
     project,
@@ -112,6 +122,7 @@ export function layOutTown(
       .map((path) => ({
         ...place(path),
         ...occupants(agentsByProject.get(path) ?? [], outsideByProject.get(path) ?? []),
+        lastCheck: lastChecks[path] ?? null,
       })),
     elsewhere: known.filter((path) => !shown.has(path)).map(place),
   };
@@ -178,7 +189,7 @@ function groupByProject<T extends { readonly project: string }>(
 function occupants(
   all: readonly AgentState[],
   outside: readonly OutsideSession[],
-): Omit<TownBuilding, keyof TownPlace> {
+): Omit<TownBuilding, keyof TownPlace | "lastCheck"> {
   const agents = all.filter(isHere);
   const statuses = [...agents, ...outside].map((a) => a.status);
   const needsAttention = statuses.filter((s) => s === "blocked" || s === "erroring").length;

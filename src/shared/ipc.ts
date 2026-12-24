@@ -4,6 +4,7 @@
  */
 
 import type { PromptopolisEvent } from "../core/events.ts";
+import type { Checks } from "../core/checks.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
@@ -55,6 +56,8 @@ export interface TownData {
   /** False when Claude Code's history couldn't be read, so `history` is empty. */
   isHistoryRead: boolean;
   choices: TownChoices;
+  /** From the logs of earlier launches. */
+  checks: Checks;
 }
 
 export const IPC = {
