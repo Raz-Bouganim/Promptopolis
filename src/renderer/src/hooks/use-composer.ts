@@ -57,13 +57,15 @@ export interface Composer {
 /**
  * @param world       - current world state (for the follow-up target's name)
  * @param selectedId  - the selected agent id, or null
- * @param setSelectedId - selection setter (a spawn targets the new agent)
+ * @param clearSelection - leaves follow-up mode
+ * @param onSpawned   - a new agent started; the caller selects it so the next turn is a follow-up
  * @returns the composer view model
  */
 export function useComposer(
   world: WorldState,
   selectedId: string | null,
-  setSelectedId: (id: string | null) => void,
+  clearSelection: () => void,
+  onSpawned: (agentId: string, project: string) => void,
 ): Composer {
   // `null` until typed, so the field follows the next free name.
   const [typedName, setTypedName] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function useComposer(
         return;
       }
       if (!cwd) {
-        setNotice("a repo path is required to spawn an agent");
+        setNotice("pick a building in the town, or type a repo path, to spawn an agent");
         return;
       }
       const typed = (typedName ?? "").trim();
@@ -111,7 +113,7 @@ export function useComposer(
         setNotice(`${name} is already working here. Pick another name, like ${suggestion}`);
         return;
       }
-      const { agentId } = await window.promptopolis.spawnAgent({
+      const { agentId, project } = await window.promptopolis.spawnAgent({
         name,
         agentClass,
         cwd,
@@ -119,8 +121,7 @@ export function useComposer(
       });
       setPrompt("");
       setTypedName(null);
-      // Target the new agent so the next turn continues its session.
-      setSelectedId(agentId);
+      onSpawned(agentId, project);
     } finally {
       sending.current = false;
       setBusy(false);
@@ -157,8 +158,6 @@ export function useComposer(
     notice: notice ?? exitedNotice,
     sendLabel,
     send,
-    clearSelection: () => {
-      setSelectedId(null);
-    },
+    clearSelection,
   };
 }

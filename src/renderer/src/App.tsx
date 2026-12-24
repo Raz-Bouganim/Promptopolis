@@ -15,15 +15,40 @@ import { MapPanel } from "./components/MapPanel.tsx";
 import { RawLog } from "./components/RawLog.tsx";
 import { useComposer } from "./hooks/use-composer.ts";
 import { usePermissionQueue } from "./hooks/use-permission-queue.ts";
+import { useTown } from "./hooks/use-town.ts";
 import { useWorld } from "./hooks/use-world.ts";
 
 export function App(): JSX.Element {
   const { world, log } = useWorld();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const composer = useComposer(world, selectedId, setSelectedId);
+  const town = useTown(world);
+  const composer = useComposer(
+    world,
+    selectedId,
+    () => setSelectedId(null),
+    (agentId, project) => {
+      setSelectedId(agentId);
+      town.enter(project);
+    },
+  );
   const permissions = usePermissionQueue();
 
   const selected = selectedId ? world.agents[selectedId] : undefined;
+
+  const enterBuilding = (project: string): void => {
+    town.enter(project);
+    composer.setCwd(project);
+    // Otherwise the next prompt would go to an agent in another building.
+    if (selected?.project !== project) setSelectedId(null);
+  };
+
+  const travelToAgent = (id: string): void => {
+    setSelectedId(id);
+    const agent = world.agents[id];
+    if (!agent || agent.status === "exited") return;
+    town.enter(agent.project);
+    composer.setCwd(agent.cwd);
+  };
 
   return (
     <div className={styles.app}>
@@ -31,12 +56,18 @@ export function App(): JSX.Element {
 
       <div className={styles.left}>
         <BudgetGauge world={world} />
-        <MapPanel world={world} selectedId={selectedId} onSelect={setSelectedId} />
+        <MapPanel
+          world={world}
+          town={town}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onEnter={enterBuilding}
+        />
         <AgentList
           agents={agentList(world)}
           maxSeqSeen={world.maxSeqSeen}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={travelToAgent}
         />
       </div>
 

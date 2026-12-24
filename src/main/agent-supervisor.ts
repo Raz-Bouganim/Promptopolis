@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { projectRoot } from "../agent/project-root.ts";
 import { spawnAgent, type AgentHandle } from "../agent/session.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { parseLog } from "../core/log.ts";
@@ -66,17 +67,20 @@ export class AgentSupervisor {
    * Spawn a new agent from a composer request.
    *
    * @param req - the spawn request (name, class, cwd, prompt)
-   * @returns the new agent's id and log path
+   * @returns the new agent's id, log path and project
    */
   spawn(req: SpawnRequest): SpawnResult {
     const agentId = `${slug(req.name)}-${randomUUID().slice(0, 8)}`;
     const logPath = join(this.hooks.sessionsDir, `${agentId}.ndjson`);
+    const cwd = normalizeCwd(req.cwd);
+    const project = projectRoot(cwd);
 
     const handle = spawnAgent({
       agentId,
       name: req.name,
       agentClass: req.agentClass,
-      cwd: normalizeCwd(req.cwd),
+      cwd,
+      project,
       prompt: req.prompt,
       logPath,
       onEvent: (event: PromptopolisEvent) => {
@@ -112,7 +116,7 @@ export class AgentSupervisor {
       this.resolveAsksForSession(agentId, "refuse");
     });
 
-    return { agentId, logPath };
+    return { agentId, logPath, project };
   }
 
   /**

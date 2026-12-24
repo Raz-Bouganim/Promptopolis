@@ -15,7 +15,7 @@ export interface RenderContext {
   sprites: Map<string, Sprite>;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  /** The project (`cwd`) to show; `null` = the whole world (single project). */
+  /** The project to show; `null` = the whole world. */
   focusedProject: string | null;
 }
 

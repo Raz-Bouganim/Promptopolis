@@ -1,6 +1,6 @@
 // The "building" zoom level: a PixiJS canvas drawing one project's agents in
 // their rooms, a projection of `world` that never writes back. `focusedProject`
-// filters to one `cwd` (null = whole world). Verified live via the stub.
+// filters to one project (null = whole world). Verified live via the stub.
 
 import { useEffect, useRef, useState } from "react";
 // Strict CSP (no `unsafe-eval`) — swap in Pixi's eval-free shader polyfills

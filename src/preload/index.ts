@@ -42,6 +42,14 @@ const bridge: PromptopolisBridge = {
   },
 
   answerPermission: (answer: PermissionAnswer) => ipcRenderer.send(IPC.permissionAnswer, answer),
+
+  loadTown: () => ipcRenderer.invoke(IPC.loadTown),
+
+  hideProject: (path: string) => ipcRenderer.invoke(IPC.hideProject, path),
+
+  addProject: (path: string) => ipcRenderer.invoke(IPC.addProject, path),
+
+  chooseProjectFolder: () => ipcRenderer.invoke(IPC.chooseProjectFolder),
 };
 
 contextBridge.exposeInMainWorld("promptopolis", bridge);

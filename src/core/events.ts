@@ -80,6 +80,8 @@ export interface AgentSpawnedEvent extends EventBase {
    *  parent's process and is not separately gated. */
   readonly agentClass: string;
   readonly cwd: string;
+  /** The folder of the project `cwd` belongs to. Absent in older logs, where it is `cwd`. */
+  readonly project?: string;
   /** Set only when this agent is a subagent: the Promptopolis id of the agent that
    *  dispatched it. The renderer tethers the child sprite to this parent and
    *  makes it follow. Absent for a composer-spawned roster agent. Deep nesting

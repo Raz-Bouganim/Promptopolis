@@ -1,0 +1,27 @@
+.add {
+  margin-top: 10px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 160px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.project {
+  display: flex;
+  gap: 8px;
+  background: var(--surface-bg);
+  border-color: var(--border);
+}
+
+.label {
+  color: var(--fg-bright);
+}
+
+.used {
+  color: var(--fg-muted);
+}

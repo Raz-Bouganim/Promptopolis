@@ -25,11 +25,11 @@ export function agentList(world: WorldState): AgentState[] {
 /**
  * The agents drawn on the map: finished ones have left it.
  *
- * @param project - a `cwd` to show, or `null` for the whole world
+ * @param project - the project to show, or `null` for the whole world
  */
 export function agentsOnMap(world: WorldState, project: string | null): AgentState[] {
   return agentList(world).filter(
-    (a) => a.status !== "exited" && (project === null || a.cwd === project),
+    (a) => a.status !== "exited" && (project === null || a.project === project),
   );
 }
 
