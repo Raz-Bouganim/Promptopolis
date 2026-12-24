@@ -4,6 +4,7 @@
 import type { KeyboardEvent } from "react";
 import { timeAgo } from "../../../core/text/duration.ts";
 import { isEmpty, isUntouched, type TownBuilding } from "../../../core/town.ts";
+import { toolTarget } from "../../../core/text/tool-labels.ts";
 import { cx } from "../cx.ts";
 import { outsideActivity } from "./OutsideSessions.tsx";
 import { StatusDot } from "./StatusDot.tsx";
@@ -26,7 +27,8 @@ export function BuildingCard({
   onEnter,
   onHide,
 }: BuildingCardProps): JSX.Element {
-  const { project, label, agents, outside, needsAttention, busy, idle, lastUsed } = building;
+  const { project, label, agents, outside, needsAttention, busy, idle, lastUsed, lastCheck } =
+    building;
   const enter = (): void => onEnter(project);
 
   return (
@@ -102,6 +104,15 @@ export function BuildingCard({
           </span>
         )}
       </div>
+
+      {lastCheck?.ok === false && (
+        <div className={styles.failed} title={lastCheck.command}>
+          <span className={styles.command}>
+            {toolTarget("Bash", { command: lastCheck.command })}
+          </span>
+          <span>failed {timeAgo(now - Date.parse(lastCheck.at))}</span>
+        </div>
+      )}
     </div>
   );
 }

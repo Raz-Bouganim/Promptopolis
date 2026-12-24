@@ -70,3 +70,17 @@
 .quiet {
   color: var(--fg-muted);
 }
+
+/* The last test or build run here failed. */
+.failed {
+  display: flex;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--status-bad);
+  white-space: nowrap;
+}
+
+.command {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

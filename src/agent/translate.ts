@@ -237,6 +237,7 @@ export function translate(
       // rather than risk stamping the wrong one's diff onto another's call.
       const summary =
         resultBlocks.length === 1 ? summarizeToolOutput(msg.tool_use_result) : undefined;
+      const exitCode = resultBlocks.length === 1 ? shellExitCode(msg.tool_use_result) : undefined;
       for (const block of contentBlocks(msg)) {
         if (block.type === "tool_result" && block.tool_use_id) {
           drafts.push({
@@ -246,6 +247,7 @@ export function translate(
             sessionId: sid,
             toolCallId: block.tool_use_id,
             ok: block.is_error !== true,
+            ...(exitCode !== undefined ? { exitCode } : {}),
             ...(summary !== undefined ? { summary } : {}),
           });
         }
@@ -281,6 +283,17 @@ export function translate(
   }
 
   return drafts;
+}
+
+/** A failed command's result is only text; a successful one's has its output and no code. */
+function shellExitCode(result: unknown): number | undefined {
+  if (typeof result === "string") {
+    const code = /^Error: Exit code (\d+)/.exec(result)?.[1];
+    return code === undefined ? undefined : Number(code);
+  }
+  if (!result || typeof result !== "object" || !("stdout" in result)) return undefined;
+  const { interrupted, backgroundTaskId } = result as Record<string, unknown>;
+  return interrupted === true || backgroundTaskId !== undefined ? undefined : 0;
 }
 
 /** An interrupted turn arrives as an error too, so that is ruled out first. */

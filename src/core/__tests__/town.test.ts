@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { CheckRun } from "../checks.ts";
 import type { PromptopolisEvent } from "../events.ts";
 import { reduce } from "../reducer.ts";
 import {
@@ -65,28 +66,35 @@ function shown(town: Town): string[] {
 }
 
 const buildingsOf = (w: WorldState): readonly TownBuilding[] =>
-  layOutTown(w, [], NO_CHOICES).buildings;
+  layOutTown(w, { history: [] }, NO_CHOICES).buildings;
 
 describe("layOutTown", () => {
   it("is empty without history or agents", () => {
-    expect(layOutTown(initialWorld(), [], NO_CHOICES)).toEqual({ buildings: [], elsewhere: [] });
+    expect(layOutTown(initialWorld(), { history: [] }, NO_CHOICES)).toEqual({
+      buildings: [],
+      elsewhere: [],
+    });
   });
 
   it("opens with the most recent projects and lists the rest as elsewhere", () => {
-    const town = layOutTown(initialWorld(), history(RECENT_PROJECT_LIMIT + 2), NO_CHOICES);
+    const town = layOutTown(
+      initialWorld(),
+      { history: history(RECENT_PROJECT_LIMIT + 2) },
+      NO_CHOICES,
+    );
     expect(town.buildings).toHaveLength(RECENT_PROJECT_LIMIT);
     expect(town.buildings[0]).toMatchObject({ project: "/p1", lastUsed: 1000, agents: [] });
     expect(town.elsewhere.map((p) => p.project)).toEqual(["/p13", "/p14"]);
   });
 
   it("keeps the history's order when an agent starts working", () => {
-    const town = layOutTown(world(spawn(1, "a", "/p2")), history(3), NO_CHOICES);
+    const town = layOutTown(world(spawn(1, "a", "/p2")), { history: history(3) }, NO_CHOICES);
     expect(shown(town)).toEqual(["/p1", "/p2", "/p3"]);
     expect(town.buildings[1]!.agents.map((a) => a.id)).toEqual(["a"]);
   });
 
   it("gives an agent's project a building even when the history doesn't know it", () => {
-    const town = layOutTown(world(spawn(1, "a", "/new")), history(1), NO_CHOICES);
+    const town = layOutTown(world(spawn(1, "a", "/new")), { history: history(1) }, NO_CHOICES);
     expect(shown(town)).toEqual(["/p1", "/new"]);
   });
 
@@ -103,7 +111,7 @@ describe("layOutTown", () => {
 
   it("adds the parent folder to the names of projects that share one", () => {
     const records = ["/work/api", "/home/api", "/home/web"].map((path) => ({ path, lastUsed: 1 }));
-    const { buildings } = layOutTown(initialWorld(), records, NO_CHOICES);
+    const { buildings } = layOutTown(initialWorld(), { history: records }, NO_CHOICES);
     expect(buildings.map((b) => b.label)).toEqual(["work/api", "home/api", "web"]);
   });
 
@@ -132,15 +140,34 @@ describe("layOutTown", () => {
   });
 
   it("counts an agent's activity as using the project", () => {
-    const [building] = layOutTown(world(spawn(1, "a", "/p1")), history(1), NO_CHOICES).buildings;
+    const [building] = layOutTown(
+      world(spawn(1, "a", "/p1")),
+      { history: history(1) },
+      NO_CHOICES,
+    ).buildings;
     expect(building!.lastUsed).toBe(Date.parse("2026-09-08T10:00:01.000Z"));
+  });
+});
+
+describe("a building's last check", () => {
+  const check = (ok: boolean, at: string): CheckRun => ({ command: "npm test", ok, at });
+
+  it("comes from earlier launches until an agent runs a newer one", () => {
+    const checks = { "/p1": check(false, "2026-09-08T09:00:00.000Z") };
+    const records = { history: history(2), checks };
+    const lastChecks = (w: WorldState): unknown[] =>
+      layOutTown(w, records, NO_CHOICES).buildings.map((b) => b.lastCheck);
+    expect(lastChecks(initialWorld())).toEqual([checks["/p1"], null]);
+
+    const newer = check(true, "2026-09-08T10:00:00.000Z");
+    expect(lastChecks({ ...initialWorld(), checks: { "/p1": newer } })).toEqual([newer, null]);
   });
 });
 
 describe("hiding and adding projects", () => {
   it("moves a hidden project out of town without pulling in another", () => {
     const records = history(RECENT_PROJECT_LIMIT + 1);
-    const town = layOutTown(initialWorld(), records, hideProject(NO_CHOICES, "/p1"));
+    const town = layOutTown(initialWorld(), { history: records }, hideProject(NO_CHOICES, "/p1"));
     expect(shown(town)).not.toContain("/p1");
     expect(shown(town)).not.toContain("/p13");
     expect(town.elsewhere.map((p) => p.project)).toEqual(["/p1", "/p13"]);
@@ -149,16 +176,16 @@ describe("hiding and adding projects", () => {
   it("shows a hidden project while an agent is in it", () => {
     const hidden = hideProject(NO_CHOICES, "/p1");
     const working = world(spawn(1, "a", "/p1"));
-    expect(shown(layOutTown(working, history(1), hidden))).toEqual(["/p1"]);
+    expect(shown(layOutTown(working, { history: history(1) }, hidden))).toEqual(["/p1"]);
 
     const finished = reduce(working, ev({ seq: 2, agentId: "a", kind: "agent.exited", code: 0 }));
-    expect(shown(layOutTown(finished, history(1), hidden))).toEqual([]);
+    expect(shown(layOutTown(finished, { history: history(1) }, hidden))).toEqual([]);
   });
 
   it("adds an older project, a folder with no history, and a hidden project again", () => {
     let choices = hideProject(NO_CHOICES, "/p1");
     for (const path of ["/p13", "/fresh", "/p1"]) choices = addProject(choices, path);
-    const town = layOutTown(initialWorld(), history(13), choices);
+    const town = layOutTown(initialWorld(), { history: history(13) }, choices);
     expect(shown(town)).toEqual([...history(13).map((p) => p.path), "/fresh"]);
     expect(town.buildings.at(-1)!.lastUsed).toBeNull();
     expect(town.elsewhere).toEqual([]);
@@ -173,7 +200,7 @@ describe("hiding and adding projects", () => {
 
 describe("isUntouched", () => {
   it("needs a long quiet spell and no agents", () => {
-    const quiet = layOutTown(initialWorld(), history(1), NO_CHOICES).buildings[0]!;
+    const quiet = layOutTown(initialWorld(), { history: history(1) }, NO_CHOICES).buildings[0]!;
     expect(isUntouched(quiet, 1000 + UNTOUCHED_AFTER_MS)).toBe(false);
     expect(isUntouched(quiet, 1001 + UNTOUCHED_AFTER_MS)).toBe(true);
     expect(isUntouched({ ...quiet, lastUsed: null }, Number.MAX_SAFE_INTEGER)).toBe(false);
@@ -198,9 +225,8 @@ describe("sessions outside Promptopolis", () => {
     const outside = [session("/p1"), session("/p1", { id: "b", status: "blocked" })];
     const [building] = layOutTown(
       world(spawn(1, "a", "/p1")),
-      history(1),
+      { history: history(1), outside },
       NO_CHOICES,
-      outside,
     ).buildings;
     expect(building).toMatchObject({ outside, busy: 2, needsAttention: 1, idle: 0 });
     expect(building!.agents).toHaveLength(1);
@@ -208,14 +234,20 @@ describe("sessions outside Promptopolis", () => {
 
   it("bring a new or hidden project into the town", () => {
     const hidden = hideProject(NO_CHOICES, "/p1");
-    const town = layOutTown(initialWorld(), history(1), hidden, [session("/p1"), session("/new")]);
+    const town = layOutTown(
+      initialWorld(),
+      { history: history(1), outside: [session("/p1"), session("/new")] },
+      hidden,
+    );
     expect(town.buildings.map((b) => b.project)).toEqual(["/p1", "/new"]);
   });
 
   it("keep an old building from reading as untouched", () => {
-    const [building] = layOutTown(initialWorld(), history(1), NO_CHOICES, [
-      session("/p1"),
-    ]).buildings;
+    const [building] = layOutTown(
+      initialWorld(),
+      { history: history(1), outside: [session("/p1")] },
+      NO_CHOICES,
+    ).buildings;
     expect(isUntouched(building!, UNTOUCHED_AFTER_MS * 2)).toBe(false);
   });
 

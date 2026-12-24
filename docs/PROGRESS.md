@@ -90,6 +90,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — A building shows when the last test or build an agent ran there failed (`core/checks.ts`,
+  `exitCode` on `tool.finished`), kept across launches by rereading the latest 40 logs. It is the
+  data for the island map's storms.
 - **2026-12-24** — `ToolSearch` for every class, so connector tools load when needed instead of all at
   the start (a Scout on the owner's Mac began at 348k tokens).
 - **2026-12-24** — Terminal agents: Claude Code sessions started elsewhere show in their buildings as
@@ -455,6 +458,10 @@ _Things learned the hard way. One line each — what broke, and what fixed it._
 - **Fuzz a shell parser against the real shells.** Random token strings, run in bash and zsh whenever
   the guard said yes, found an endless loop and three misreadings (`<<<x cmd`, `2>&1<(…)`, `$${…}`)
   that the hand-written tests had missed.
+- **A shell command's exit code is only in the result text, and only on failure** (`Error: Exit code 3`). A
+  command left in the background, or moved there by its timeout, comes back as a success with a
+  `backgroundTaskId`. `npm test | tail` exits with tail's code, so it says nothing about the tests.
+
 - **A `tools` list without `ToolSearch` loads every MCP tool in full when a session starts.** The CLI
   drops on-demand loading silently, and `ENABLE_TOOL_SEARCH` doesn't bring it back. With 150 fake MCP
   tools a Scout started at 147k tokens, against 5k with `ToolSearch` listed.

@@ -14,7 +14,8 @@
  * `rate_limit.updated` folds into the world, not an agent — the budget is account-wide.
  */
 
-import type { PromptopolisEvent, RateLimitUpdatedEvent } from "./events.ts";
+import { checkOutcome, withCheck, type Checks } from "./checks.ts";
+import type { PromptopolisEvent, RateLimitUpdatedEvent, ToolFinishedEvent } from "./events.ts";
 import type { Answers } from "./questions.ts";
 import { locationForTool } from "./rooms.ts";
 import { settleTethered } from "./tethered.ts";
@@ -128,8 +129,23 @@ export function reduce(state: WorldState, event: PromptopolisEvent): WorldState 
     agents: settleTethered({ ...state.agents, [event.agentId]: agent }, event),
   };
 
-  if (event.kind !== "rate_limit.updated") return next;
-  return { ...next, rateLimit: freshestReading(state, event) };
+  if (event.kind === "rate_limit.updated") {
+    return { ...next, rateLimit: freshestReading(state, event) };
+  }
+  if (event.kind === "tool.finished") {
+    return { ...next, checks: checksAfter(state.checks, prev, event) };
+  }
+  return next;
+}
+
+function checksAfter(checks: Checks, agent: AgentState, event: ToolFinishedEvent): Checks {
+  const command = agent.activeTools.find((t) => t.toolCallId === event.toolCallId)?.command;
+  const hasRun = event.ok || event.exitCode !== undefined;
+  if (command === undefined || !hasRun || agent.project === "") return checks;
+  const ok = checkOutcome(command, event.exitCode ?? null);
+  return ok === undefined
+    ? checks
+    : withCheck(checks, agent.project, { command, ok, at: event.ts });
 }
 
 /** Keeps whichever reading is newer by event `ts`. N agents report the same
@@ -265,7 +281,16 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         status: "working",
         activeTools: alreadyActive
           ? base.activeTools
-          : [...base.activeTools, { toolCallId: event.toolCallId, tool: event.tool }],
+          : [
+              ...base.activeTools,
+              {
+                toolCallId: event.toolCallId,
+                tool: event.tool,
+                ...(event.tool === "Bash" && typeof event.input["command"] === "string"
+                  ? { command: event.input["command"] }
+                  : {}),
+              },
+            ],
         recentTools: alreadyTrailed
           ? base.recentTools
           : withRecentTool(base.recentTools, {
