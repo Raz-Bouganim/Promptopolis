@@ -7,6 +7,11 @@
  * Moss) on a dark ground. Phase 3 does the real visual pass as a token edit here.
  */
 
+@font-face {
+  font-family: "Jersey 15";
+  src: url("../assets/fonts/jersey-15.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

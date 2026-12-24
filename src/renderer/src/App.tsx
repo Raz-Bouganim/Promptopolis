@@ -61,7 +61,6 @@ export function App(): JSX.Element {
       <div className={styles.left}>
         <BudgetGauge world={world} />
         <MapPanel
-          world={world}
           town={town}
           selectedId={selectedId}
           onSelect={setSelectedId}

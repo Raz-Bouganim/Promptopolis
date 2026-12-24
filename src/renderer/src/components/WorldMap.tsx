@@ -1,129 +1,124 @@
-// The "building" zoom level: a PixiJS canvas drawing one project's agents in
-// their rooms, a projection of `world` that never writes back. `focusedProject`
-// filters to one project (null = whole world). Verified live via the stub.
+// A PixiJS canvas showing one project as an island with its agents. It draws what it is
+// given and never writes back. Verified live via the stub.
 
 import { useEffect, useRef, useState } from "react";
-// Strict CSP (no `unsafe-eval`) — swap in Pixi's eval-free shader polyfills
-// before `Application.init()`.
+// The page forbids `unsafe-eval`, so this must load before `Application.init()`.
 import "pixi.js/unsafe-eval";
-import { Application, Container, Graphics } from "pixi.js";
-import type { WorldState } from "../../../core/world.ts";
-import { W, H } from "./world-map/geometry.ts";
-import { renderAgents } from "./world-map/render-agents.ts";
-import { drawRooms } from "./world-map/rooms.ts";
-import type { Sprite } from "./world-map/sprite.ts";
+import { Application } from "pixi.js";
+import { isUntouched, type TownBuilding } from "../../../core/town.ts";
+import { useMapGestures } from "../hooks/use-map-gestures.ts";
+import { useNow } from "../hooks/use-now.ts";
+import type { IslandModel } from "./world-map/island-scene.ts";
+import { LABEL_FONT } from "./world-map/labels.ts";
+import { createMapView, type MapView } from "./world-map/map-view.ts";
 import styles from "./WorldMap.module.css";
 
+/** "Untouched" is counted in days. */
+const TICK_MS = 60_000;
+
 interface WorldMapProps {
-  world: WorldState;
-  selectedId?: string | null;
-  onSelect?: (id: string) => void;
-  focusedProject?: string | null;
+  /** `null` while no island is open. */
+  building: TownBuilding | null;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
 }
 
-interface Scene {
-  layer: Container;
-  tethers: Graphics;
-}
-
-export function WorldMap({
-  world,
-  selectedId = null,
-  onSelect,
-  focusedProject = null,
-}: WorldMapProps): JSX.Element {
+export function WorldMap({ building, selectedId, onSelect }: WorldMapProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<Scene | null>(null);
-  const spritesRef = useRef<Map<string, Sprite>>(new Map());
+  const viewRef = useRef<MapView | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // The async init() draws whatever this holds when it resolves — events stream
-  // in during init, so the mount-time props are already stale. Synced in an
-  // effect (not the body) so `react-hooks/refs` stays happy and it flushes
-  // before the redraw effect below.
-  const propsRef = useRef({ world, selectedId, focusedProject, onSelect });
-  useEffect(() => {
-    propsRef.current = { world, selectedId, focusedProject, onSelect };
-  });
-
-  const draw = (): void => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-    const p = propsRef.current;
-    renderAgents(p.world, {
-      layer: scene.layer,
-      tethers: scene.tethers,
-      sprites: spritesRef.current,
-      selectedId: p.selectedId,
-      // A sprite's click handler is bound once and outlives this call, so read
-      // the prop live rather than closing over the current one.
-      onSelect: (id) => propsRef.current.onSelect?.(id),
-      focusedProject: p.focusedProject,
-    });
+  const now = useNow(TICK_MS);
+  const model: IslandModel | null = building && {
+    project: building.project,
+    agents: building.agents,
+    isOvergrown: isUntouched(building, now),
+    isStormy: building.lastCheck?.ok === false,
   };
 
-  // Create the Pixi app once. init() is async; a fast unmount (StrictMode, HMR)
-  // can fire cleanup first, and destroy() throws before init resolves — gate on
-  // `initialised`.
+  // Events stream in while init() runs, so the view opens on whatever is latest by then.
+  const latest = useRef({ model, selectedId });
+  useEffect(() => {
+    latest.current = { model, selectedId };
+    viewRef.current?.show(model, selectedId);
+  });
+
+  // init() is async; a fast unmount (StrictMode, HMR) can clean up first, and destroy()
+  // throws before init resolves.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let disposed = false;
-    let initialised = false;
+    let isDisposed = false;
+    let isInitialised = false;
     const app = new Application();
+    const watcher = new ResizeObserver(() => fit(app, host, viewRef.current));
 
-    void app
-      .init({
-        width: W,
-        height: H,
-        background: 0x13201f,
-        antialias: true,
-        preference: "webgl",
-        resolution: 1,
+    void Promise.all([
+      app.init({
+        width: 1,
+        height: 1,
+        background: 0x2f86a8,
+        // The water is a WebGL shader, so no other renderer will do.
+        preference: ["webgl"],
+        resolution: window.devicePixelRatio,
         autoDensity: true,
-      })
+      }),
+      // Drawn text keeps the font it was first drawn with.
+      document.fonts.load(`16px "${LABEL_FONT}"`),
+    ])
       .then(() => {
-        initialised = true;
-        if (disposed) {
+        isInitialised = true;
+        if (isDisposed) {
           app.destroy(true, { children: true });
           return;
         }
-        const canvas = app.canvas;
-        canvas.style.position = "absolute";
-        canvas.style.inset = "0";
-        canvas.style.width = "100%";
-        canvas.style.height = "100%";
-        host.appendChild(canvas);
-
-        drawRooms(app.stage);
-        const layer = new Container();
-        app.stage.addChild(layer);
-        // Tethers first so they paint beneath every sprite.
-        const tethers = new Graphics();
-        layer.addChild(tethers);
-        sceneRef.current = { layer, tethers };
-        draw();
+        host.prepend(app.canvas);
+        const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        viewRef.current = createMapView(app, isStill);
+        fit(app, host, viewRef.current);
+        viewRef.current.show(latest.current.model, latest.current.selectedId);
+        watcher.observe(host);
       })
       .catch((err: unknown) => {
         console.error("[WorldMap] Pixi init failed", err);
-        if (!disposed) setError(err instanceof Error ? err.message : String(err));
+        if (!isDisposed) setError(err instanceof Error ? err.message : String(err));
       });
 
     return () => {
-      disposed = true;
-      sceneRef.current = null;
-      spritesRef.current = new Map();
-      if (initialised) app.destroy(true, { children: true });
+      isDisposed = true;
+      watcher.disconnect();
+      viewRef.current?.destroy();
+      viewRef.current = null;
+      if (isInitialised) app.destroy(true, { children: true });
     };
   }, []);
 
-  useEffect(() => {
-    draw();
-  }, [world, selectedId, focusedProject]);
+  useMapGestures(hostRef, viewRef, onSelect);
 
   return (
     <div className={styles.host} ref={hostRef}>
-      {error && <div className={styles.error}>map renderer failed: {error}</div>}
+      {error ? (
+        <div className={styles.error}>The map can&apos;t be drawn: {error}</div>
+      ) : (
+        <div className={styles.zoom}>
+          <button aria-label="Zoom in" onClick={() => viewRef.current?.zoom(1)}>
+            +
+          </button>
+          <button aria-label="Zoom out" onClick={() => viewRef.current?.zoom(-1)}>
+            −
+          </button>
+        </div>
+      )}
     </div>
   );
+}
+
+/** Matches the canvas to its box, and rests while the box is hidden. */
+function fit(app: Application, host: HTMLElement, view: MapView | null): void {
+  const { clientWidth, clientHeight } = host;
+  if (clientWidth === 0 || clientHeight === 0) {
+    app.ticker.stop();
+    return;
+  }
+  view?.resize(clientWidth, clientHeight);
+  app.ticker.start();
 }
