@@ -6,30 +6,24 @@ function levels(agentClass: string): Record<string, string> {
 }
 
 describe("classGuide", () => {
-  it("shows what stops a Scout from doing a Builder's job", () => {
-    expect(levels("Scout")).toMatchObject({
+  it("shows what stops a Lookout from doing a Worker's job", () => {
+    expect(levels("Lookout")).toMatchObject({
       "Read and search the project": "yes",
       "Change files": "no",
       "Run commands": "no",
+      "Push and pull requests": "no",
       "Start subagents": "no",
+      "Use your skills": "limited",
     });
-    expect(levels("Builder")).toMatchObject({ "Change files": "yes", "Start subagents": "yes" });
-  });
-
-  it("says what a Runner's commands are limited to", () => {
-    const run = classGuide("Runner")!.abilities.find((a) => a.label === "Run commands");
-    expect(run).toMatchObject({
-      level: "limited",
-      limit: expect.stringContaining("tests") as string,
+    expect(levels("Worker")).toMatchObject({
+      "Change files": "yes",
+      "Run commands": "yes",
+      "Push and pull requests": "limited",
+      "Use your skills": "yes",
     });
   });
 
-  it("says when a skill can't run its own commands", () => {
-    expect(levels("Builder")).toMatchObject({ "Use your skills": "yes" });
-    expect(levels("Runner")).toMatchObject({ "Use your skills": "limited" });
-  });
-
-  it("returns null for an unknown class", () => {
+  it("returns null for an unknown role", () => {
     expect(classGuide("Explore")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 // p/P trousers, g gold, x shoes, t highlight. Capitals are the shaded side.
 
 export type Facing = "down" | "side" | "up";
-export type Headwear = "hair" | "hard" | "brim" | "cap" | "band" | "captain";
+export type Headwear = "hair" | "hard" | "brim" | "captain";
 
 type Rows = readonly string[];
 
@@ -83,58 +83,6 @@ export const HEADS: Readonly<Record<Headwear, Readonly<Record<Facing, Rows>>>> =
       "...orrrrrrrro...",
       "oAAaaaaaaaaaAAAo",
       ".oohhhhhhhhHHoo.",
-    ],
-  },
-  cap: {
-    down: [
-      "....oooooooo....",
-      "...oaaaaaaaao...",
-      "..oaaaaaaaaAAo..",
-      "..oaaaaaaaaAAo..",
-      "..oAAAAAAAAAAo..",
-      "..ohsssssssHho..",
-    ],
-    side: [
-      "....oooooooo....",
-      "...oaaaaaaaao...",
-      "..oaaaaaaaaAAo..",
-      "..oaaaaaaaaAAo..",
-      "..oaaaaaaAAAAAAo",
-      "..ohhhhhhsssso..",
-    ],
-    up: [
-      "....oooooooo....",
-      "...oaaaaaaaao...",
-      "..oaaaaaaaaAAo..",
-      "..oaaaaaaaaAAo..",
-      "..oAAAAAAAAAAo..",
-      "..ohhhhhhhhHHo..",
-    ],
-  },
-  band: {
-    down: [
-      "....oooooooo....",
-      "...ohhhhhhhho...",
-      "..ohhhhhhhhhho..",
-      "..orrrrrrrrrro..",
-      "..ohhhshhshhho..",
-      "..ohsssssssHho..",
-    ],
-    side: [
-      "....oooooooo....",
-      "...ohhhhhhhho...",
-      "..ohhhhhhhhhho..",
-      "rrorrrrrrrrrro..",
-      ".rohhhhhhhssso..",
-      "..ohhhhhhsssso..",
-    ],
-    up: [
-      "....oooooooo....",
-      "...ohhhhhhhho...",
-      "..ohhhhhhhhhho..",
-      "..orrrrrrrrrro..",
-      "..ohhhhrrhhhHo..",
-      "..ohhhhrhhhHHo..",
     ],
   },
   captain: {

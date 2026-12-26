@@ -20,6 +20,8 @@ const SIGNS: readonly Entry[] = [
   { thing: "A bigger island", meaning: "More Claude sessions: 5 or more, then 25 or more" },
   { thing: "A bare island in clouds", meaning: "No Claude sessions there yet" },
   { thing: "A person", meaning: "An agent, at the place for the work it is doing" },
+  { thing: "A yellow hard hat", meaning: "A Worker: it can do a whole task" },
+  { thing: "A green hat with a brim", meaning: "A Lookout: it can only read and search" },
   { thing: "You, in the captain’s cap", meaning: "The island you have open" },
   { thing: "A small person", meaning: "A helper another agent started" },
   { thing: "A lit place", meaning: "Somebody is working there now" },

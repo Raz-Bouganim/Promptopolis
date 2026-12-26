@@ -74,12 +74,11 @@ same job:
   resolves exactly once), and instantiating it in a test beats resetting module
   globals. Injected into the IPC handlers, **not** a global singleton import.
 - **`AgentClassPolicy` strategy modules, in `core/agent-class/`.** One module per
-  class (`scout.ts`, `builder.ts`, `reviewer.ts`, `runner.ts`, `keeper.ts`), each
-  declaring its tool allow-list and (for Runner/Keeper) its Bash policy against a
-  shared `AgentClassPolicy` type. The Bash-command parsing (`shellSegments`,
-  `WRITE_SMELLS`, the default-deny allow-list logic — full of hard-won edge cases)
-  stays in the shared `bash-guard.ts` and `shell-segments.ts`; the class modules only declare
-  patterns and call it. A `registry.ts` maps class name → policy.
+  role (`worker.ts`, `lookout.ts`), each declaring its tool allow-list against the
+  shared `AgentClassPolicy` type. `registry.ts` maps a name, former class names
+  included, to its policy. What must always ask, whatever the role or the project's
+  permissions, is decided in one place: `toolVerdict()`, with `shared-work.ts`
+  recognizing pushes and pull requests.
 
 **Singletons:** banned in `core/` and anything replay-touching (kills
 determinism). One injected instance in `main/` is allowed.
@@ -91,7 +90,7 @@ determinism). One injected instance in `main/` is allowed.
 Size and one-export-per-file are global (§2). Promptopolis specifics:
 
 - **File names:** `kebab-case.ts` for modules (`event-log.ts`, `use-world.ts`,
-  `bash-guard.ts`). `PascalCase.tsx` for React components.
+  `shared-work.ts`). `PascalCase.tsx` for React components.
 - **Tests** live in a `__tests__/` folder beside the code they cover:
   `core/__tests__/reducer.test.ts`.
 - **Renderer** is organized by kind:

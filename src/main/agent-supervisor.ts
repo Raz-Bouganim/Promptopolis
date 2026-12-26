@@ -16,6 +16,7 @@ import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
 import { spawnAgent, type AgentHandle } from "../agent/session.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
+import type { Trust } from "../core/trust.ts";
 import { parseLog } from "../core/log.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
@@ -42,6 +43,8 @@ export interface SupervisorHooks {
   sessionsDir: string;
   /** What to tell a new agent about the user, or `null`. */
   introduction: () => string | null;
+  /** How agents in a project have their calls decided. */
+  trustIn: (project: string) => Trust;
   /** IPC channel name for a streamed agent event. */
   agentEventChannel: string;
   /** IPC channel name for a permission ask envelope. */
@@ -71,7 +74,7 @@ export class AgentSupervisor {
   /**
    * Spawn a new agent from the new agent form.
    *
-   * @param req - a `rosterName` brings its own class, whatever the request says
+   * @param req - a `rosterName` brings its own role, whatever the request says
    * @returns the new agent's id, log path and project
    * @throws when the roster member is gone
    */
@@ -94,6 +97,7 @@ export class AgentSupervisor {
       ...(introduction !== null && { introduction }),
       cwd,
       project,
+      trust: this.hooks.trustIn(project),
       prompt: req.prompt,
       logPath,
       onEvent: (event: PromptopolisEvent) => {
@@ -150,6 +154,13 @@ export class AgentSupervisor {
   /** Claude Code's session ids of every agent started here. */
   sessionIds(): ReadonlySet<string> {
     return new Set([...this.agents.values()].map((handle) => handle.sessionId()));
+  }
+
+  /** Changes a project's agents that are already running. New ones ask `trustIn`. */
+  setTrust(project: string, trust: Trust): void {
+    for (const handle of this.agents.values()) {
+      if (handle.project === project) handle.setTrust(trust);
+    }
   }
 
   /** End one agent's current turn, keeping its session. */

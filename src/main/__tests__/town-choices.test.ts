@@ -16,6 +16,7 @@ describe("town choices file", () => {
       hidden: ["/a"],
       added: ["/b"],
       berths: { "/b": 0, "/c": 3 },
+      trust: { "/b": "auto", "/c": "ask" },
       joined: [["/b", "/c"]],
       apart: [["/a", "/b"]],
     };
@@ -34,12 +35,13 @@ describe("town choices file", () => {
 
     writeFileSync(
       file,
-      '{"hidden":["/a",3],"added":"x","joined":[["/a"],["/a","/b"],5],"berths":{"/a":1,"/b":1,"/c":-1,"/d":"2","/e":1e9}}',
+      '{"hidden":["/a",3],"added":"x","joined":[["/a"],["/a","/b"],5],"berths":{"/a":1,"/b":1,"/c":-1,"/d":"2","/e":1e9},"trust":{"/a":"auto","/b":"all","/c":1}}',
     );
     expect(readTownChoices(file)).toEqual({
       ...NO_CHOICES,
       hidden: ["/a"],
       berths: { "/a": 1 },
+      trust: { "/a": "auto" },
       joined: [["/a", "/b"]],
     });
   });

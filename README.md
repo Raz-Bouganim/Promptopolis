@@ -23,7 +23,7 @@ npm run dev     # opens the app
 ```sh
 npm run check   # typecheck + lint + format check + tests (CI runs this on every PR)
 npm run build   # production bundle
-npm run spike -- --cwd <repo> --class Builder --prompt "…"   # headless pipeline run
+npm run spike -- --cwd <repo> --class Worker --prompt "…"   # headless pipeline run
 ```
 
 - [`VISION.md`](VISION.md): what Promptopolis is and the decisions behind it.

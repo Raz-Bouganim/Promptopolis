@@ -48,6 +48,7 @@ interface SdkMessageLike {
   message?: { content?: ContentBlock[] | string };
   is_error?: boolean;
   terminal_reason?: string;
+  permissionMode?: string;
   /** On a `result` message. */
   result?: string;
   errors?: string[];
@@ -128,6 +129,18 @@ export function translate(
           agentId,
           sessionId: msg.session_id,
         });
+      }
+      if (msg.subtype === "init" || msg.subtype === "status") {
+        const { permissionMode } = msg;
+        if (permissionMode) {
+          drafts.push({
+            kind: "permission.mode_set",
+            source: "system",
+            agentId,
+            sessionId: sid,
+            mode: permissionMode === "auto" ? "auto" : "ask",
+          });
+        }
       }
       if (msg.subtype === "compact_boundary") {
         drafts.push({

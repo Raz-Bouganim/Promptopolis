@@ -17,6 +17,8 @@ export interface NewAgent {
   /** `null` = someone new. */
   member: RosterMember | null;
   folder: string;
+  /** The project the folder belongs to, or `""` for none yet. */
+  project: string;
   task: string;
   setName: (name: string) => void;
   setAgentClass: (agentClass: string) => void;
@@ -38,8 +40,8 @@ export function useNewAgent(
   // `null` until typed, so the field follows the next free name.
   const [typedName, setTypedName] = useState<string | null>(null);
   const [memberName, setMemberName] = useState<string | null>(null);
-  const [newClass, setNewClass] = useState(knownClasses()[0] ?? "Builder");
-  const [folder, setFolder] = useState("");
+  const [newClass, setNewClass] = useState(knownClasses()[0] ?? "Worker");
+  const [{ folder, project }, setPlace] = useState({ folder: "", project: "" });
   const roster = useRoster(folder || null);
   const [task, setTask] = useState("");
   const [isStarting, setIsStarting] = useState(false);
@@ -66,13 +68,14 @@ export function useNewAgent(
     return null;
   };
 
-  const chooseFolder = (chosen: string): void => {
-    setFolder(chosen);
+  /** @param itsProject - the chosen folder itself, unless it lies inside one */
+  const chooseFolder = (chosen: string, itsProject = chosen): void => {
+    setPlace({ folder: chosen, project: itsProject });
     setProblem(null);
   };
   const pickFolder = async (): Promise<void> => {
     const picked = await window.promptopolis.pickFolder();
-    if (picked !== null) chooseFolder(picked);
+    if (picked) chooseFolder(picked.path, picked.project);
   };
 
   const start = async (): Promise<void> => {
@@ -83,7 +86,7 @@ export function useNewAgent(
     isBusy.current = true;
     setIsStarting(true);
     try {
-      const { agentId, project } = await window.promptopolis.spawnAgent({
+      const started = await window.promptopolis.spawnAgent({
         name,
         agentClass,
         cwd: folder,
@@ -92,7 +95,7 @@ export function useNewAgent(
       });
       setTask("");
       setMember(null);
-      onStarted(agentId, project);
+      onStarted(started.agentId, started.project);
     } catch {
       setProblem(
         member
@@ -112,11 +115,12 @@ export function useNewAgent(
     roster,
     member,
     folder,
+    project,
     task,
     setName: setTypedName,
     setAgentClass: setNewClass,
     setMember,
-    setFolder: chooseFolder,
+    setFolder: (chosen) => chooseFolder(chosen),
     setTask,
     pickFolder,
     isStarting,

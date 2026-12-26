@@ -32,24 +32,19 @@ export interface RosterDraft {
 /** The field a saved class goes in. Claude Code ignores fields it doesn't know. */
 export const CLASS_FIELD = "promptopolisClass";
 
-/** Narrowest first. Runner and Keeper are missing because a tool list can't say which
- *  shell commands they are held to. */
-const CLASSES_BY_REACH: readonly string[] = ["Reviewer", "Scout"];
-
 /**
- * The class an agent file stands for.
+ * The role an agent file stands for.
  *
- * @param named - what the file has in `CLASS_FIELD`
+ * @param named - what the file has in `CLASS_FIELD`; a former class counts as the role after it
  */
 export function classOf(named: unknown, limits: ToolLimits): string {
-  const known = knownClasses().find((name) => name === named);
-  if (known) return known;
-  const reachable = BUILT_IN_TOOLS.filter((tool) => isWithinLimits(limits, tool));
-  const fits = CLASSES_BY_REACH.find((name) => {
-    const tools = toolsForClass(name) ?? [];
-    return reachable.every((tool) => tools.includes(tool));
-  });
-  return fits ?? "Builder";
+  const known = typeof named === "string" ? policyForClass(named)?.name : undefined;
+  if (known !== undefined) return known;
+  const lookoutTools = toolsForClass("Lookout") ?? [];
+  const isReadOnly = BUILT_IN_TOOLS.every(
+    (tool) => lookoutTools.includes(tool) || !isWithinLimits(limits, tool),
+  );
+  return isReadOnly ? "Lookout" : "Worker";
 }
 
 const BUILT_IN_TOOLS: readonly string[] = [
@@ -57,8 +52,8 @@ const BUILT_IN_TOOLS: readonly string[] = [
 ];
 
 /**
- * The limits written to a new agent's file, so the class holds in a terminal too. None for
- * a class free to use MCP tools, which a tool list would shut out.
+ * The limits written to a new agent's file, so the role holds in a terminal too. None for
+ * a role free to use MCP tools, which a tool list would shut out.
  */
 export function limitsToSave(agentClass: string): ToolLimits {
   const isOpen = policyForClass(agentClass)?.mcp === "settings";

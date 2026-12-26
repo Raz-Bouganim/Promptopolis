@@ -9,6 +9,7 @@ import type { FoundLink } from "../core/links.ts";
 import type { RosterDraft, RosterMember } from "../core/roster.ts";
 import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
+import type { Trust } from "../core/trust.ts";
 import type { You } from "../core/you.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
@@ -64,6 +65,17 @@ export interface SaveToRosterRequest {
 
 export type SaveToRosterResult = { ok: true; file: string } | { ok: false; reason: string };
 
+export interface PickedFolder {
+  path: string;
+  /** The project it belongs to. */
+  project: string;
+}
+
+export interface SetTrustRequest {
+  project: string;
+  trust: Trust;
+}
+
 export interface TownData {
   history: ProjectRecord[];
   /** False when Claude Code's history couldn't be read, so `history` is empty. */
@@ -103,7 +115,7 @@ export const IPC = {
   hideProject: "town:hide",
   /** renderer -> main, invoke: project path -> TownChoices */
   addProject: "town:add",
-  /** renderer -> main, invoke: opens the folder picker -> its path, or null */
+  /** renderer -> main, invoke: opens the folder picker -> PickedFolder, or null */
   pickFolder: "folder:pick",
   /** renderer -> main, invoke: project paths -> TownChoices */
   placeProjects: "town:place",
@@ -115,6 +127,8 @@ export const IPC = {
   joinProjects: "town:join",
   /** renderer -> main, invoke: two project paths -> TownChoices */
   separateProjects: "town:separate",
+  /** renderer -> main, invoke: SetTrustRequest -> TownChoices */
+  setTrust: "town:trust",
   /** renderer -> main, invoke: You, or null before the user made a character */
   loadYou: "you:load",
   /** renderer -> main, invoke: You -> what was saved */
@@ -146,7 +160,7 @@ export interface PromptopolisBridge {
   /** Adds the project a folder belongs to. */
   addProject(folder: string): Promise<TownChoices>;
   /** Lets the user pick a folder; `null` when they cancel. */
-  pickFolder(): Promise<string | null>;
+  pickFolder(): Promise<PickedFolder | null>;
   /** Gives projects that have no place in the sea one, and saves it. */
   placeProjects(paths: string[]): Promise<TownChoices>;
   /** Signs that some of these projects belong together. */
@@ -155,6 +169,8 @@ export interface PromptopolisBridge {
   joinProjects(a: string, b: string): Promise<TownChoices>;
   /** Also how the user turns a suggestion down. */
   separateProjects(a: string, b: string): Promise<TownChoices>;
+  /** Also changes the project's agents that are already running. */
+  setTrust(req: SetTrustRequest): Promise<TownChoices>;
   /** `null` until the user makes a character. */
   loadYou(): Promise<You | null>;
   saveYou(you: You): Promise<You>;
