@@ -5,7 +5,7 @@ import { miniShip } from "../art/minis.ts";
 import { ship } from "../art/ship.ts";
 import type { Point } from "../island/paths.ts";
 import type { TextureShelf } from "../textures.ts";
-import { CHART_SCALE } from "./chart.ts";
+import { CHART_SCALE } from "./chart-soil.ts";
 
 const FOAM = 0xfffaea;
 const WAKE_SECONDS = 1;

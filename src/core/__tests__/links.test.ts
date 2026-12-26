@@ -13,7 +13,7 @@ describe("townLinks", () => {
 
     const joined = joinProjects(NO_CHOICES, "/web", "/api");
     const both = separateProjects(joined, "/docs", "/api");
-    expect(townLinks(found, both, town)).toEqual({
+    expect(townLinks(found, both, town)).toMatchObject({
       suggested: [],
       joined: [["/api", "/web"]],
       apart: [["/api", "/docs"]],
@@ -28,12 +28,24 @@ describe("townLinks", () => {
   it("leaves out pairs with a project that isn't in the town, but keeps the answer", () => {
     const joined = joinProjects(NO_CHOICES, "/web", "/api");
     const links = townLinks([uses("/docs", "/api")], joined, new Set(["/web", "/docs"]));
-    expect(links).toEqual({ suggested: [], joined: [], apart: [] });
+    expect(links).toMatchObject({ suggested: [], joined: [], apart: [] });
   });
 
   it("keeps projects joined when the reason is gone", () => {
     const joined = joinProjects(NO_CHOICES, "/web", "/api");
     expect(townLinks([], joined, town).joined).toEqual([["/api", "/web"]]);
+  });
+
+  it("takes a project that several joined ones use for a library, unless it uses one itself", () => {
+    const found = [uses("/web", "/api"), uses("/docs", "/api")];
+    const one = joinProjects(NO_CHOICES, "/web", "/api");
+    const both = joinProjects(one, "/docs", "/api");
+    const librariesOf = (links: FoundLink[], choices = both): string[] => [
+      ...townLinks(links, choices, town).libraries,
+    ];
+    expect(librariesOf(found, one)).toEqual([]);
+    expect(librariesOf(found)).toEqual(["/api"]);
+    expect(librariesOf([...found, uses("/api", "/docs")])).toEqual([]);
   });
 });
 

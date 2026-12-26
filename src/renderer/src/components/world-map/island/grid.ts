@@ -23,6 +23,16 @@ export class Grid implements Field {
     return this.cells[row * this.width + column] ?? 0;
   }
 
+  /** The part of the grid that starts at a point. */
+  cut(left: number, top: number, width: number, height: number): Grid {
+    const part = new Grid(width, height);
+    for (let row = 0; row < height; row++) {
+      const start = (top + row) * this.width + left;
+      part.cells.set(this.cells.subarray(start, start + width), row * width);
+    }
+    return part;
+  }
+
   /** Replaces every cell within `reach` of the point. */
   update(
     { x, y }: Point,

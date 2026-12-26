@@ -5,6 +5,7 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 // The page forbids `unsafe-eval`, so this must load before `Application.init()`.
 import "pixi.js/unsafe-eval";
 import { Application } from "pixi.js";
+import { SUGGESTIONS_SHOWN, type TownLinks } from "../../../core/links.ts";
 import { isUntouched, isUnused, type TownBuilding } from "../../../core/town.ts";
 import type { Unpushed } from "../../../core/unpushed.ts";
 import type { You } from "../../../core/you.ts";
@@ -12,8 +13,11 @@ import { cx } from "../cx.ts";
 import { useMapGestures } from "../hooks/use-map-gestures.ts";
 import { useNow } from "../hooks/use-now.ts";
 import { IslandSigns } from "./IslandSigns.tsx";
+import { LinkPrompts } from "./LinkPrompts.tsx";
 import type { Stage } from "./world-map/island/look.ts";
 import { LABEL_FONT } from "./world-map/labels.ts";
+import type { Point, Rect } from "./world-map/island/paths.ts";
+import { boxAbove, clearSpot, type Size } from "./world-map/links/clear-spot.ts";
 import {
   createMapView,
   type MapState,
@@ -36,6 +40,7 @@ const ARROW_STEPS: Readonly<Partial<Record<string, readonly [dx: number, dy: num
 interface WorldMapProps {
   buildings: readonly TownBuilding[];
   unpushed: Unpushed;
+  links: TownLinks;
   /** The project whose island you are on, or `null` for the whole sea. */
   open: string | null;
   selectedId: string | null;
@@ -46,11 +51,14 @@ interface WorldMapProps {
   onSelectYou: () => void;
   onEnter: (project: string) => void;
   onLeave: () => void;
+  onJoin: (a: string, b: string) => void;
+  onSeparate: (a: string, b: string) => void;
 }
 
 export function WorldMap({
   buildings,
   unpushed,
+  links,
   open,
   selectedId,
   you,
@@ -59,6 +67,8 @@ export function WorldMap({
   onSelectYou,
   onEnter,
   onLeave,
+  onJoin,
+  onSeparate,
 }: WorldMapProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
   const smallMapRef = useRef<HTMLCanvasElement>(null);
@@ -79,7 +89,8 @@ export function WorldMap({
           },
         ],
   );
-  const state: MapState = { islands, open, selectedId, you };
+  const suggested = links.suggested.slice(0, SUGGESTIONS_SHOWN);
+  const state: MapState = { islands, links: { ...links, suggested }, open, selectedId, you };
 
   // Events stream in while init() runs, so the view opens on whatever is latest by then.
   const latest = useRef({ state, covered, onSelect, onSelectYou, onEnter, onLeave });
@@ -182,6 +193,15 @@ export function WorldMap({
         elements={signs}
         onEnter={onEnter}
       />
+      {error === null && (
+        <LinkPrompts
+          suggested={suggested}
+          labelOf={(project) => buildings.find((b) => b.project === project)?.label ?? project}
+          elements={signs}
+          onJoin={onJoin}
+          onSeparate={onSeparate}
+        />
+      )}
       {/* The crew list and the signs lead to the same islands from the keyboard. */}
       <button
         className={styles.smallMap}
@@ -228,13 +248,28 @@ function fit(app: Application, host: HTMLElement, view: MapView | null): void {
   app.ticker.start();
 }
 
-/** Runs every frame, so it moves the signs without rendering React. */
-function placeSigns(signs: ReadonlyMap<string, HTMLElement>, spots: SignSpots): void {
-  for (const [project, sign] of signs) {
-    const spot = spots.get(project);
-    const place = spot ? `translate(${spot.x}px, ${spot.y}px) translate(-50%, -100%)` : "";
-    if (sign.style.transform === place) continue;
-    sign.style.transform = place;
-    sign.style.visibility = place ? "visible" : "hidden";
+/**
+ * Runs every frame, so it moves the signs without rendering React. A suggestion with no free place
+ * waits until the user zooms in; the Projects list has it too.
+ */
+function placeSigns(elements: ReadonlyMap<string, HTMLElement>, spots: SignSpots): void {
+  const taken: Rect[] = [];
+  const place = (element: HTMLElement, spot: Point | null): void => {
+    if (spot) taken.push(boxAbove(spot, sizeOf(element)));
+    const transform = spot ? `translate(${spot.x}px, ${spot.y}px) translate(-50%, -100%)` : "";
+    if (element.style.transform === transform) return;
+    element.style.transform = transform;
+    element.style.visibility = spot ? "visible" : "hidden";
+  };
+  for (const [key, element] of elements) {
+    if (!spots.suggestions.has(key)) place(element, spots.projects.get(key) ?? null);
   }
+  for (const [key, points] of spots.suggestions) {
+    const element = elements.get(key);
+    if (element) place(element, clearSpot(points, sizeOf(element), taken));
+  }
+}
+
+function sizeOf(element: HTMLElement): Size {
+  return { width: element.offsetWidth, height: element.offsetHeight };
 }

@@ -4,6 +4,14 @@
 /** Two project paths, in sorted order. */
 export type ProjectPair = readonly [string, string];
 
+/** More would bury the town under questions; the next ones follow as these are answered. */
+export const SUGGESTIONS_SHOWN = 3;
+
+export const LINK_REASONS: Readonly<Record<FoundLink["reason"], string>> = {
+  uses: "uses",
+  inside: "is inside",
+};
+
 /** A sign, found on disk, that one project belongs with another. */
 export interface FoundLink {
   readonly from: string;
@@ -22,6 +30,8 @@ export interface TownLinks {
   readonly suggested: readonly FoundLink[];
   readonly joined: readonly ProjectPair[];
   readonly apart: readonly ProjectPair[];
+  /** Projects that several joined ones use, and that use none of theirs. */
+  readonly libraries: ReadonlySet<string>;
 }
 
 /** The links between projects that are in the town. */
@@ -39,11 +49,27 @@ export function townLinks(
     const isStronger = !suggested.has(key) || link.reason === "uses";
     if (isShown(pair) && !answered.has(key) && isStronger) suggested.set(key, link);
   }
+  const joinedHere = joined.filter(isShown);
   return {
     suggested: [...suggested.values()],
-    joined: joined.filter(isShown),
+    joined: joinedHere,
     apart: apart.filter(isShown),
+    libraries: librariesIn(found, joinedHere),
   };
+}
+
+function librariesIn(
+  found: readonly FoundLink[],
+  joined: readonly ProjectPair[],
+): ReadonlySet<string> {
+  const joinedKeys = new Set(joined.map(pairKey));
+  const uses = found.filter(
+    ({ from, to, reason }) => reason === "uses" && joinedKeys.has(pairKey(pairOf(from, to))),
+  );
+  const users = new Set(uses.map((u) => u.from));
+  const isLibrary = (project: string): boolean =>
+    !users.has(project) && uses.filter((u) => u.to === project).length > 1;
+  return new Set(uses.map((u) => u.to).filter(isLibrary));
 }
 
 export function joinProjects<T extends LinkChoices>(choices: T, a: string, b: string): T {

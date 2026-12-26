@@ -5,9 +5,10 @@ import type { You } from "../../../../core/you.ts";
 import { Archipelago } from "./archipelago.ts";
 import { blendViews, CHART_ZOOM, createCamera, type View } from "./camera.ts";
 import type { Member } from "./company.ts";
-import { lengthOf, type Point } from "./island/paths.ts";
+import { lengthOf, type Point, type Rect } from "./island/paths.ts";
 import type { Isle, IslandModel } from "./isle.ts";
 import { createLabels } from "./labels.ts";
+import { suggestionKey, type MapLinks } from "./links/crossings.ts";
 import { createChartView } from "./sea/chart-view.ts";
 import { createSmallMap } from "./sea/small-map.ts";
 import { createShipView } from "./sea/ship-view.ts";
@@ -25,6 +26,7 @@ const LIVELY_FPS = 60;
 
 export interface MapState {
   readonly islands: readonly IslandModel[];
+  readonly links: MapLinks;
   /** The island you are on, or `null` for the whole sea. */
   readonly open: string | null;
   readonly selectedId: string | null;
@@ -32,8 +34,15 @@ export interface MapState {
   readonly you: You | null;
 }
 
-/** Where an island's name goes on the canvas; `null` hides it. */
-export type SignSpots = ReadonlyMap<string, Point | null>;
+/** Where labels go on the canvas, in CSS pixels. What is missing here is out of view. */
+export interface SignSpots {
+  readonly projects: ReadonlyMap<string, Point>;
+  /** Points along each suggestion's sandbar by `suggestionKey`, the best one first. */
+  readonly suggestions: ReadonlyMap<string, readonly Point[]>;
+}
+
+/** Where along a sandbar its question may go, as shares of its length. */
+const PROMPT_SHARES = [0.5, 0.35, 0.65, 0.2, 0.8];
 
 export interface MapEvents {
   onOpen(project: string): void;
@@ -90,7 +99,9 @@ export function createMapView(
   const ship = createShipView(shelf);
   const yourself = createYourView(shelf);
   const world = new Container();
-  world.addChild(openSea.mesh, sea.closeUps, yourself.sprite, chart.container, ship.container);
+  const { land, sandbars, bridges } = sea.crossingsView;
+  world.addChild(openSea.mesh, land, sea.closeUps, sandbars, yourself.sprite);
+  world.addChild(chart.container, ship.container, bridges);
   const labels = createLabels(density);
   const smallMap = createSmallMap(canvas);
   app.stage.addChild(world, labels.container);
@@ -138,7 +149,7 @@ export function createMapView(
       camera.flyTo(restingView(), FLIGHT_SECONDS);
       return;
     }
-    const route = seaRoute(from.mooring, isle.mooring, sea.isles);
+    const route = seaRoute(from.mooring, isle.mooring, sea.obstacles);
     const seconds = Math.max(1, Math.min(1.9, 0.9 + lengthOf(route) / 2700));
     voyage = {
       to: isle,
@@ -189,15 +200,24 @@ export function createMapView(
   const placeSigns = (isFar: boolean): void => {
     const { zoom, left, top } = camera.current();
     const { width, height } = app.screen;
-    const spots = new Map<string, Point | null>();
+    const onCanvas = ({ x, y }: Point): Point => ({
+      x: Math.round(x * zoom + left),
+      y: Math.round(y * zoom + top),
+    });
+    const isInView = ({ x, y }: Point): boolean => x > 0 && x < width && y > 0 && y < height;
+
+    const projects = new Map<string, Point>();
     for (const isle of sea.isles) {
       const aboveIt = isle.center.y - isle.radius.y - (isFar ? 58 : 50);
-      const x = Math.round(isle.center.x * zoom + left);
-      const y = Math.round(aboveIt * zoom + top);
-      const isInView = x > 0 && x < width && y > 0 && y < height;
-      spots.set(isle.project, isInView && (isFar || isle !== here) ? { x, y } : null);
+      const spot = onCanvas({ x: isle.center.x, y: aboveIt });
+      if (isInView(spot) && (isFar || isle !== here)) projects.set(isle.project, spot);
     }
-    events.onFrame(spots);
+    const suggestions = new Map<string, readonly Point[]>();
+    for (const { from, to, line } of sea.crossings.sandbars) {
+      const points = PROMPT_SHARES.map((share) => onCanvas(line[Math.floor(line.length * share)]!));
+      suggestions.set(suggestionKey(from, to), points.filter(isInView));
+    }
+    events.onFrame({ projects, suggestions });
   };
 
   const tick = (): void => {
@@ -222,24 +242,26 @@ export function createMapView(
     const chartAlpha = Math.max(0, Math.min(1, (CHART_ZOOM + 0.06 - zoom) / 0.12));
     const corner = toSea({ x: 0, y: 0 });
     const end = toSea({ x: app.screen.width, y: app.screen.height });
-    const isInView = ({ origin, layout }: Isle): boolean =>
-      origin.x < end.x &&
-      origin.y < end.y &&
-      origin.x + layout.width > corner.x &&
-      origin.y + layout.height > corner.y;
+    const isAreaInView = (area: Rect): boolean =>
+      area.left < end.x && area.top < end.y && area.right > corner.x && area.bottom > corner.y;
+    const isInView = ({ picture }: Isle): boolean => isAreaInView(picture);
 
     // The chart stands in for a close-up that is still being drawn.
     const isComplete = chartAlpha === 1 || sea.prepareInView(isInView, elapsed);
     const isChartBehind = chartAlpha === 0 && !isComplete;
-    world.setChildIndex(chart.container, isChartBehind ? 1 : 3);
+    world.setChildIndex(chart.container, isChartBehind ? 1 : 5);
     chart.container.visible = chartAlpha > 0 || isChartBehind;
     if (chart.container.visible) {
       chart.update(sea.isles, time, zoom * density, isChartBehind ? 1 : chartAlpha);
     }
-    openSea.mesh.visible = sea.closeUps.visible = chartAlpha < 1;
+    for (const layer of [openSea.mesh, land, sea.closeUps, sandbars, bridges]) {
+      layer.visible = chartAlpha < 1;
+    }
+    bridges.alpha = 1 - chartAlpha;
     if (chartAlpha < 1) {
       const pixel = zoom * density;
       openSea.update(time, pixel, 1);
+      sea.crossingsView.update(isAreaInView, time, pixel);
       sea.updateCloseUps(isInView, { selectedId, elapsed, isStill, zoom: pixel });
     }
     ship.update(shipAt, seconds, time, chartAlpha);
@@ -267,8 +289,8 @@ export function createMapView(
   };
   app.ticker.add(tick);
 
-  const showIslands = (models: readonly IslandModel[]): void => {
-    const land = sea.show(models);
+  const showIslands = ({ islands, links }: MapState): void => {
+    const chartedLand = sea.show(islands, links);
     const isGone = (isle: Isle | null): boolean => isle !== null && !sea.isles.includes(isle);
     if (voyage && isGone(voyage.to)) voyage = null;
     if (isGone(harbor)) harbor = null;
@@ -277,9 +299,9 @@ export function createMapView(
       isFramed = true;
     }
     const extent = sea.extent();
-    if (!land || !extent) return;
+    if (!chartedLand || !extent) return;
     camera.setSea(extent);
-    smallMap.chart(land, extent);
+    smallMap.chart(chartedLand, extent);
     if (isFramed && !voyage) camera.place(restingView());
   };
 
@@ -299,7 +321,7 @@ export function createMapView(
 
   return {
     show(state) {
-      showIslands(state.islands);
+      showIslands(state);
       yourself.show(state.you);
       if (state.selectedId !== selectedId) {
         selectedId = state.selectedId;

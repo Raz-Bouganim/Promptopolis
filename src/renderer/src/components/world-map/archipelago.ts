@@ -9,7 +9,11 @@ import type { Point } from "./island/paths.ts";
 import { Isle, type IslandModel } from "./isle.ts";
 import type { Chart } from "./sea/chart.ts";
 import type { ChartView } from "./sea/chart-view.ts";
+import type { MapLinks } from "./links/crossings.ts";
+import { createCrossingsView } from "./links/crossings-view.ts";
+import { NO_CROSSINGS, plotCrossings, type Crossings } from "./links/plot-crossings.ts";
 import type { Dot } from "./sea/small-map.ts";
+import type { Obstacle } from "./sea/voyage.ts";
 
 /** Close-ups kept in memory, about 4 MB each. */
 const SCENES_KEPT = 6;
@@ -22,7 +26,9 @@ const CHART_FIGURE = { halfWidth: 36, height: 90, margin: 9 };
 
 export class Archipelago {
   readonly closeUps = new Container();
+  readonly crossingsView = createCrossingsView();
   isles: readonly Isle[] = [];
+  crossings: Crossings = NO_CROSSINGS;
   readonly #studio = openStudio();
   readonly #chart: ChartView;
   #charted = "";
@@ -32,7 +38,7 @@ export class Archipelago {
   }
 
   /** @returns the new chart, or `null` when the land is as it was */
-  show(models: readonly IslandModel[]): Chart | null {
+  show(models: readonly IslandModel[], links: MapLinks): Chart | null {
     const known = new Map(this.isles.map((i) => [i.project, i]));
     this.isles = models.map((model) => {
       const { project, size } = model.look;
@@ -45,10 +51,28 @@ export class Archipelago {
     });
     for (const gone of known.values()) gone.destroy();
 
-    const wanted = JSON.stringify(this.isles.map((i) => i.look));
+    const wanted = JSON.stringify([
+      this.isles.map((i) => i.look),
+      links.joined,
+      links.suggested,
+      [...links.libraries],
+    ]);
     if (wanted === this.#charted) return null;
     this.#charted = wanted;
-    return this.#chart.chart(this.isles);
+    this.crossings = plotCrossings(this.isles, links);
+    for (const isle of this.isles) isle.link(this.crossings.linksOf.get(isle.project)!);
+    this.crossingsView.show(this.crossings);
+    const { necks, bridges, sandbars } = this.crossings;
+    return this.#chart.chart(this.isles, {
+      necks,
+      bridges,
+      sandbars: sandbars.map((s) => s.line),
+    });
+  }
+
+  /** What ships keep clear of. */
+  get obstacles(): Obstacle[] {
+    return [...this.isles, ...this.crossings.reefs];
   }
 
   isleOf(project: string | null): Isle | undefined {
@@ -150,6 +174,7 @@ export class Archipelago {
 
   destroy(): void {
     this.#studio.close();
+    this.crossingsView.destroy();
     for (const isle of this.isles) isle.destroy();
   }
 }

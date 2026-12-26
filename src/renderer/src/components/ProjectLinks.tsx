@@ -1,15 +1,12 @@
 // Not unit-tested — React render; verified live.
 
-import type { FoundLink, ProjectPair, TownLinks } from "../../../core/links.ts";
+import {
+  LINK_REASONS,
+  SUGGESTIONS_SHOWN,
+  type ProjectPair,
+  type TownLinks,
+} from "../../../core/links.ts";
 import styles from "./ProjectLinks.module.css";
-
-/** More would bury the town under questions; the next ones follow as these are answered. */
-const SUGGESTIONS_SHOWN = 3;
-
-const REASON: Readonly<Record<FoundLink["reason"], string>> = {
-  uses: "uses",
-  inside: "is inside",
-};
 
 interface ProjectLinksProps {
   links: TownLinks;
@@ -34,8 +31,8 @@ export function ProjectLinks({
           {suggested.slice(0, SUGGESTIONS_SHOWN).map(({ from, to, reason }) => (
             <li key={`${from}\n${to}`}>
               <span>
-                <strong>{labelOf(from)}</strong> {REASON[reason]} <strong>{labelOf(to)}</strong>.
-                Join them?
+                <strong>{labelOf(from)}</strong> {LINK_REASONS[reason]}{" "}
+                <strong>{labelOf(to)}</strong>. Join them?
               </span>
               <button onClick={() => onJoin(from, to)}>Join</button>
               <button onClick={() => onSeparate(from, to)}>Not related</button>

@@ -150,6 +150,7 @@ export function App(): JSX.Element {
         <WorldMap
           buildings={town.buildings}
           unpushed={town.unpushed}
+          links={town.links}
           open={town.open?.project ?? null}
           selectedId={agent?.id ?? null}
           covered={boxHeight > 0 ? boxHeight + BOX_MARGINS : 0}
@@ -158,6 +159,8 @@ export function App(): JSX.Element {
           onSelectYou={editYou}
           onEnter={visit}
           onLeave={town.leave}
+          onJoin={town.join}
+          onSeparate={town.separate}
         />
         <MapActions town={town} onNewAgent={startAgent} onProjects={() => toggle("projects")} />
         {(form ?? agent) && (

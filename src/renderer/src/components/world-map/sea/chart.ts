@@ -8,25 +8,38 @@ import {
   miniTent,
   miniTree,
 } from "../art/minis.ts";
-import { blend, RAMPS, type Color } from "../art/palette.ts";
+import { RAMPS } from "../art/palette.ts";
 import { Pixels, type Bitmap } from "../art/pixels.ts";
-import { landOf } from "../island/coast.ts";
+import { ownLandOf } from "../island/coast.ts";
 import { Grid } from "../island/grid.ts";
 import type { IslandLayout } from "../island/layout.ts";
 import type { IslandLook, Stage } from "../island/look.ts";
-import { smoothNoise } from "../island/noise.ts";
-import { distanceToSegment, type Point } from "../island/paths.ts";
+import { OPEN_WATER } from "../island/neck.ts";
+import { boundsOf, distanceToLine, type Point } from "../island/paths.ts";
 import { growPlants, type Plant, type Tree } from "../island/plants.ts";
 import { shoreDistance } from "../island/shore-distance.ts";
-import { beachWidth, PATH_HALF_WIDTH, pathLines, pierOf, type Terrain } from "../island/terrain.ts";
-
-/** Art pixels to one chart pixel. */
-export const CHART_SCALE = 9;
+import {
+  beachWidth,
+  grainOf,
+  neckTest,
+  PATH_HALF_WIDTH,
+  pathLines,
+  pierOf,
+  type Terrain,
+} from "../island/terrain.ts";
+import {
+  paintBridge,
+  paintNeck,
+  paintSandbar,
+  raiseNeck,
+  type ChartCrossings,
+} from "./chart-crossings.ts";
+import { CHART_SCALE, chartSoilColor, inlandAt } from "./chart-soil.ts";
 
 /** Open water kept around the outermost islands, in chart pixels. */
 const MARGIN = 10;
 
-const { grass, oldGrass, sand, dirt, wood } = RAMPS;
+const { sand, wood } = RAMPS;
 
 export interface ChartIsland {
   readonly layout: IslandLayout;
@@ -43,28 +56,42 @@ export interface Chart {
   readonly shore: Grid;
 }
 
-export function drawChart(islands: readonly ChartIsland[]): Chart {
-  const left = Math.min(...islands.map((i) => i.origin.x));
-  const top = Math.min(...islands.map((i) => i.origin.y));
-  const right = Math.max(...islands.map((i) => i.origin.x + i.layout.width));
-  const bottom = Math.max(...islands.map((i) => i.origin.y + i.layout.height));
+export function drawChart(
+  islands: readonly ChartIsland[],
+  { necks, bridges, sandbars }: ChartCrossings,
+): Chart {
+  const crossings = [...necks.map((n) => n.road), ...bridges, ...sandbars].map(boundsOf);
+  const left = Math.min(...islands.map((i) => i.origin.x), ...crossings.map((c) => c.left));
+  const top = Math.min(...islands.map((i) => i.origin.y), ...crossings.map((c) => c.top));
+  const right = Math.max(
+    ...islands.map((i) => i.origin.x + i.layout.width),
+    ...crossings.map((c) => c.right),
+  );
+  const bottom = Math.max(
+    ...islands.map((i) => i.origin.y + i.layout.height),
+    ...crossings.map((c) => c.bottom),
+  );
   const column = Math.floor(left / CHART_SCALE) - MARGIN;
   const row = Math.floor(top / CHART_SCALE) - MARGIN;
   const width = Math.ceil(right / CHART_SCALE) + MARGIN - column;
   const height = Math.ceil(bottom / CHART_SCALE) + MARGIN - row;
   const origin = { x: column * CHART_SCALE, y: row * CHART_SCALE };
 
-  const land = new Grid(width, height, -1);
+  const land = new Grid(width, height, OPEN_WATER);
   const plots = islands.map((island) => new Plot(island, origin));
   for (const plot of plots) {
-    const isLand = landOf(plot.layout);
+    const isLand = ownLandOf(plot.layout);
     plot.forEachCell((x, y, at) => {
       land.cells[y * width + x] = isLand(at.x, at.y);
     });
   }
+  for (const neck of necks) raiseNeck(land, neck, origin);
   const shore = shoreDistance(land);
   const ground = new Pixels(width, height);
+  for (const neck of necks) paintNeck(ground, shore, neck, origin);
   for (const plot of plots) drawChartIsland(ground, shore, plot);
+  for (const line of sandbars) paintSandbar(ground, shore, line, origin);
+  for (const line of bridges) paintBridge(ground, line, origin);
   return { origin, ground, shore };
 }
 
@@ -119,38 +146,30 @@ function drawChartIsland(ground: Pixels, shore: Grid, plot: Plot): void {
 function roughTerrain(shore: Grid, { layout, stage, corner }: Plot): Terrain {
   const pier = pierOf(layout);
   const lines = pathLines(layout, stage, pier);
-  const inland = (x: number, y: number): number =>
-    CHART_SCALE *
-    (shore.at((x - corner.x) / CHART_SCALE - 0.5, (y - corner.y) / CHART_SCALE - 0.5) - 0.5);
+  const inland = (x: number, y: number): number => inlandAt(shore, x - corner.x, y - corner.y);
+  const isNeck = neckTest(layout);
+  const grainAt = grainOf(layout, isNeck);
   const toPath = (x: number, y: number): number => {
-    let nearest = Infinity;
-    for (const line of lines) {
-      for (let i = 1; i < line.length; i++) {
-        nearest = Math.min(nearest, distanceToSegment(x, y, line[i - 1]!, line[i]!));
-      }
-    }
-    return nearest - PATH_HALF_WIDTH;
+    // A road to a bare island ends where the island begins.
+    if (stage === "bare" && !isNeck(x, y)) return Infinity;
+    return Math.min(...lines.map((line) => distanceToLine(x, y, line))) - PATH_HALF_WIDTH;
   };
   return {
     pier,
     shore: { at: inland },
     path: { at: toPath },
-    isGrass: (x, y) => inland(x, y) > beachWidth(x, y, layout.seed),
+    isGrass: (x, y) => inland(x, y) > beachWidth(x, y, grainAt(x, y)),
+    grainAt,
+    isNeck,
   };
 }
 
 function paintLand(ground: Pixels, terrain: Terrain, plot: Plot): void {
-  const greens = plot.stage === "overgrown" ? oldGrass : grass;
-  const colorAt = ({ x, y }: Point, column: number, row: number): Color => {
-    const below = y + CHART_SCALE;
-    if (terrain.path.at(x, y) < 1) return dirt[2];
-    if (!terrain.isGrass(x, y)) return sand[terrain.shore.at(x, below) > 0 ? 2 : 1];
-    if (!terrain.isGrass(x, below)) return greens[1];
-    const isBright = smoothNoise(column / 8, row / 6, 41) > 0.64;
-    return isBright ? blend(greens[2], greens[3], 0.5) : greens[2];
-  };
+  const isNeckOvergrown = plot.layout.necks.every((neck) => neck.isOvergrown);
   plot.forEachCell((x, y, at) => {
-    if (terrain.shore.at(at.x, at.y) > 0) ground.set(x, y, colorAt(at, x, y));
+    if (terrain.shore.at(at.x, at.y) <= 0) return;
+    const isOvergrown = terrain.isNeck(at.x, at.y) ? isNeckOvergrown : plot.stage === "overgrown";
+    ground.set(x, y, chartSoilColor(terrain, isOvergrown, at, x, y));
   });
 
   if (plot.stage !== "bare") {
