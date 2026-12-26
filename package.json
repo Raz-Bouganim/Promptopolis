@@ -15,6 +15,7 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "spike": "node scripts/spike-session.ts",
+    "try-auto-mode": "node scripts/try-auto-mode.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
