@@ -29,7 +29,7 @@ World plan Raz approved on 2026-12-23:
    (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
    list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
    crates for commits to push. (a), (b) and (c) are done, (d) is **next**.
-7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
+7. You and your roster — character creation, inherited role, `.claude/agents` read and save. Done.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
@@ -47,8 +47,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `styles/global.css` (tokens, buttons and fields, `.room`/`.status-*`, imported **before** any
   component module in `main.tsx` so modules can override). `Crew` is the column beside the map.
   Over the map lie `MapActions` and one box: `DialogueBox` (with `AskForm`, `QuestionForm` or
-  `MessageForm`) or `NewAgentForm`. `SidePanel` holds the conversation (`AgentFocus`), `RawLog`,
-  the projects or `MapGuide`. `.paper` is the cream surface: it redefines the color tokens.
+  `MessageForm`) or a form (`NewAgentForm`, `SaveAgentForm`, `YouForm`, all in `BoxForm`).
+  `SidePanel` holds the conversation (`AgentFocus`), `RawLog`, the projects, `RosterPanel` or
+  `MapGuide`. `.paper` is the cream surface: it redefines the color tokens.
   A new thing on the map needs its line in `MapGuide`. `use-town.ts` holds the town and
   which island is open (`null` = the whole sea). `WorldMap` shows both, on one canvas; `IslandSigns` puts a DOM
   button over each island, and is a plain list of projects when there is no WebGL.
@@ -98,6 +99,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — You and your roster: a character with a name, look and role (`core/you.ts`, `you.json`),
+  standing at the pier of the open island; its role is told to every new agent. A roster panel lists the
+  agents in `.claude/agents` (yours and the project's), starts them, and saves new ones as files.
 - **2026-12-26** — Fixes from the first Mac check of the frame: the New agent form offers the known
   projects (or a folder picker) instead of a path to type; idle and interrupted agents say so;
   an island names the terminal sessions running on it; context is measured again 5 s after a
@@ -158,6 +162,18 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-26** — **A roster agent runs through the SDK's `agent` option**, so its model, instructions and
+  other fields work as in a terminal. Measured against a stand-in API: its `tools` and the class's are
+  both limits, its instructions replace Claude Code's own (none keeps them), and the role is added to
+  either. An unknown name runs a plain agent without an error, so `AgentSupervisor` checks it first.
+- **2026-12-26** — **Every session asks for the `claude_code` system prompt.** Without it the SDK sent about
+  200 characters of instructions, so agents worked without Claude Code's own.
+- **2026-12-26** — **A saved class is the file's tool list plus `promptopolisClass`**, a field Claude Code
+  ignores. The list alone can't tell Runner from Keeper. A file without it gets the narrowest of
+  Reviewer, Scout and Builder that has its tools. A tool list also shuts out MCP tools; `mcp__*` doesn't
+  bring them back, only a server's own name does.
+- **2026-12-26** — **`yaml` is a dependency** because people write agent files by hand. Headers that aren't
+  valid YAML are read line by line, as Claude Code accepts them.
 - **2026-12-24** — **An island's place in the sea is saved** (`berths` in `town.json`, `core/berths.ts`), because
   islands must never move and the history's order changes daily. It is only a number per project;
   losing the file just lays the sea out again.

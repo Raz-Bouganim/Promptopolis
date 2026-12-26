@@ -30,6 +30,14 @@ export function isNameTaken(world: WorldState, name: string): boolean {
   );
 }
 
+/** `name` itself, or with the first number that makes it free. */
+export function freeName(world: WorldState, name: string): string {
+  for (let round = 1; ; round += 1) {
+    const candidate = round === 1 ? name : `${name} ${round}`;
+    if (!isNameTaken(world, candidate)) return candidate;
+  }
+}
+
 /** The first name no agent has used in this world, exited ones included. */
 export function suggestedName(world: WorldState): string {
   const used = new Set(rosterAgents(world).map((a) => nameKey(a.name)));

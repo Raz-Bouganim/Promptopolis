@@ -71,7 +71,7 @@ export function createChartView(shelf: TextureShelf): ChartView {
   const figureOf = (agent: AgentState): Figure => {
     const known = figures.get(agent.id);
     if (known) return known;
-    const body = new Sprite(shelf.textureOf(helper(lookOf(agent.id, agent.agentClass))));
+    const body = new Sprite(shelf.textureOf(helper(lookOf(agent))));
     const mark = new Sprite();
     body.anchor.set(0.5, 1);
     mark.anchor.set(0.5, 1);

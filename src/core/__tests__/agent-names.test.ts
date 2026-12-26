@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNameTaken, suggestedName } from "../agent-names.ts";
+import { freeName, isNameTaken, suggestedName } from "../agent-names.ts";
 import type { PromptopolisEvent } from "../events.ts";
 import { replay } from "../reducer.ts";
 import { initialWorld, type WorldState } from "../world.ts";
@@ -63,5 +63,13 @@ describe("agent names", () => {
       w = replay([spawned(name)], w);
     }
     expect(seen.size).toBe(30);
+  });
+});
+
+describe("freeName", () => {
+  it("adds the first number nobody at work has", () => {
+    const atWork = world(spawned("Rowan"), spawned("Rowan 2"));
+    expect(freeName(atWork, "Rowan")).toBe("Rowan 3");
+    expect(freeName(atWork, "Hazel")).toBe("Hazel");
   });
 });

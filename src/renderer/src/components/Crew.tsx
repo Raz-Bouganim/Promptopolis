@@ -19,6 +19,8 @@ interface CrewProps {
   onSelect: (agentId: string) => void;
   onEnter: (project: string) => void;
   onNewAgent: () => void;
+  /** The user's own row, on top. */
+  you: ReactNode;
   /** What stands at the bottom. */
   children: ReactNode;
 }
@@ -31,6 +33,7 @@ export function Crew({
   onSelect,
   onEnter,
   onNewAgent,
+  you,
   children,
 }: CrewProps): JSX.Element {
   const { present, gone } = crewList(agents);
@@ -51,6 +54,7 @@ export function Crew({
     <nav className={styles.crew} aria-label="Agents">
       <h1>Promptopolis</h1>
       <p className={styles.summary}>{crewSummary(agents, outside) ?? "Nobody is working yet"}</p>
+      {you}
       <button className={cx("primary", styles.start)} onClick={onNewAgent}>
         New agent
       </button>

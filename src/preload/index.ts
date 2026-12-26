@@ -59,6 +59,11 @@ const bridge: PromptopolisBridge = {
   findLinks: (projects) => ipcRenderer.invoke(IPC.findLinks, projects),
   joinProjects: (a, b) => ipcRenderer.invoke(IPC.joinProjects, a, b),
   separateProjects: (a, b) => ipcRenderer.invoke(IPC.separateProjects, a, b),
+
+  loadYou: () => ipcRenderer.invoke(IPC.loadYou),
+  saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),
+  loadRoster: (folder) => ipcRenderer.invoke(IPC.loadRoster, folder),
+  saveToRoster: (req) => ipcRenderer.invoke(IPC.saveToRoster, req),
 };
 
 contextBridge.exposeInMainWorld("promptopolis", bridge);

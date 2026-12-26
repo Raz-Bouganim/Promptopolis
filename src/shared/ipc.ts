@@ -6,7 +6,9 @@
 import type { PromptopolisEvent } from "../core/events.ts";
 import type { Checks } from "../core/checks.ts";
 import type { FoundLink } from "../core/links.ts";
+import type { RosterDraft, RosterMember } from "../core/roster.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
+import type { You } from "../core/you.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
@@ -16,6 +18,8 @@ export interface SpawnRequest {
   agentClass: string;
   cwd: string;
   prompt: string;
+  /** Starts this roster member instead of a one-off. */
+  rosterName?: string;
 }
 
 export interface SpawnResult {
@@ -50,6 +54,14 @@ export interface FollowUpResult {
   /** Why the follow-up was rejected, when `ok` is false. */
   reason?: string;
 }
+
+export interface SaveToRosterRequest {
+  draft: RosterDraft;
+  /** The folder a `project` draft is saved in. */
+  project: string | null;
+}
+
+export type SaveToRosterResult = { ok: true; file: string } | { ok: false; reason: string };
 
 export interface TownData {
   history: ProjectRecord[];
@@ -100,6 +112,14 @@ export const IPC = {
   joinProjects: "town:join",
   /** renderer -> main, invoke: two project paths -> TownChoices */
   separateProjects: "town:separate",
+  /** renderer -> main, invoke: You, or null before the user made a character */
+  loadYou: "you:load",
+  /** renderer -> main, invoke: You -> what was saved */
+  saveYou: "you:save",
+  /** renderer -> main, invoke: folder or null -> RosterMember[] */
+  loadRoster: "roster:load",
+  /** renderer -> main, invoke: SaveToRosterRequest -> SaveToRosterResult */
+  saveToRoster: "roster:save",
 } as const;
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
@@ -131,4 +151,11 @@ export interface PromptopolisBridge {
   joinProjects(a: string, b: string): Promise<TownChoices>;
   /** Also how the user turns a suggestion down. */
   separateProjects(a: string, b: string): Promise<TownChoices>;
+  /** `null` until the user makes a character. */
+  loadYou(): Promise<You | null>;
+  saveYou(you: You): Promise<You>;
+  /** The agents saved for a folder and for the user; only the user's for `null`. */
+  loadRoster(folder: string | null): Promise<RosterMember[]>;
+  /** Writes a new agent file. */
+  saveToRoster(req: SaveToRosterRequest): Promise<SaveToRosterResult>;
 }

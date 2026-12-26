@@ -1,8 +1,8 @@
 // One letter per pixel: o outline, h/H hair, a/A hat, r trim, s/S skin, e eyes, c/C coat, b belt,
-// p/P trousers, x shoes, t highlight. Capitals are the shaded side.
+// p/P trousers, g gold, x shoes, t highlight. Capitals are the shaded side.
 
 export type Facing = "down" | "side" | "up";
-export type Headwear = "hair" | "hard" | "brim" | "cap" | "band";
+export type Headwear = "hair" | "hard" | "brim" | "cap" | "band" | "captain";
 
 type Rows = readonly string[];
 
@@ -135,6 +135,32 @@ export const HEADS: Readonly<Record<Headwear, Readonly<Record<Facing, Rows>>>> =
       "..orrrrrrrrrro..",
       "..ohhhhrrhhhHo..",
       "..ohhhhrhhhHHo..",
+    ],
+  },
+  captain: {
+    down: [
+      "...oooooooooo...",
+      "..oaaaaaaaaAAo..",
+      "..oaaaaaaaaAAo..",
+      "..oPPPPggPPPPo..",
+      ".oooooooooooooo.",
+      "..ohsssssssHho..",
+    ],
+    side: [
+      "...oooooooooo...",
+      "..oaaaaaaaaAAo..",
+      "..oaaaaaaaaAAo..",
+      "..oPPPPPPPPggo..",
+      "..ooooooooooooo.",
+      "..ohhhhhhsssso..",
+    ],
+    up: [
+      "...oooooooooo...",
+      "..oaaaaaaaaAAo..",
+      "..oaaaaaaaaAAo..",
+      "..oPPPPPPPPPPo..",
+      "..oooooooooooo..",
+      "..ohhhhhhhhHHo..",
     ],
   },
 };
