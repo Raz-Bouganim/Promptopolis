@@ -23,6 +23,8 @@ export interface PermissionAsk {
   input: Record<string, unknown>;
   /** Prompt sentence rendered by the SDK bridge, when present. */
   title?: string;
+  /** Why Claude Code stopped to ask, in its own words. */
+  reason?: string;
   /** True when the SDK offered rule suggestions, i.e. "Always" can actually
    *  persist this decision. When false the renderer should hide that option. */
   canRemember: boolean;

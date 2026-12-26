@@ -103,6 +103,8 @@
   padding: 3px 8px;
   text-align: left;
   vertical-align: top;
+  /* `anywhere` would let a column shrink to a few letters; a wide table scrolls. */
+  overflow-wrap: break-word;
 }
 
 .table th {

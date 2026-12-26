@@ -1,5 +1,6 @@
 import { QUESTION_TOOL } from "../questions.ts";
 import type { AgentState } from "../world.ts";
+import { describeImpact, toolImpact } from "./tool-impact.ts";
 import { toolLabel, toolTarget } from "./tool-labels.ts";
 
 /** "Reading cart.ts": what goes before the target, and what stands alone without one. */
@@ -16,7 +17,7 @@ const PHRASES: Readonly<Record<string, Phrase>> = {
   Write: { doing: "Writing", alone: "Writing a file" },
   Bash: { doing: "Running", alone: "Running a command" },
   Grep: { doing: "Searching for", alone: "Searching" },
-  Glob: { doing: "Looking for", alone: "Looking for files" },
+  Glob: { doing: "Looking for files:", alone: "Looking for files" },
   WebFetch: { doing: "Reading", alone: "Reading a web page" },
   WebSearch: { doing: "Searching the web for", alone: "Searching the web" },
   Agent: { doing: "Getting help:", alone: "Getting help" },
@@ -35,7 +36,7 @@ export function agentActivity(agent: AgentState): string {
     case "waiting":
       return "Waiting for background work";
     case "idle":
-      return `${agent.wasInterrupted ? "Interrupted" : "Idle"}, ready for your next message`;
+      return `${agent.wasInterrupted ? "Interrupted" : "Idle"}, ready for more`;
     case "exited":
       return "Session ended";
     case "working":
@@ -61,7 +62,7 @@ function request({ pendingPermissions }: AgentState): string {
   if (!ask) return "Needs you";
   if (ask.tool === QUESTION_TOOL) return "Has a question for you";
   const target = toolTarget(ask.tool, ask.input);
-  return `Asks to use ${toolLabel(ask.tool)}${target ? `: ${target}` : ""}`;
+  return `Asks to ${describeImpact(toolImpact(ask.tool, ask.input))}${target ? `: ${target}` : ""}`;
 }
 
 function failure({ turnError, recentTools }: AgentState): string {

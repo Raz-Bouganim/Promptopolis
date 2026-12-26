@@ -7,6 +7,7 @@ import type { ToolInput } from "../events.ts";
 import { toolTarget } from "./tool-labels.ts";
 
 export interface ToolImpact {
+  /** Reads after "wants to", on its own or before `count`. */
   readonly verb: string;
   /** A file path, or the full command text. */
   readonly target: string | null;
@@ -16,6 +17,18 @@ export interface ToolImpact {
   /** The command itself shows a write, not a guess. */
   readonly hiddenWrite?: boolean;
 }
+
+const PLAIN_VERBS: Readonly<Record<string, string>> = {
+  Read: "read a file",
+  Glob: "look for files",
+  Grep: "search in files",
+  WebFetch: "read a web page",
+  WebSearch: "search the web",
+  Agent: "start a subagent",
+  Task: "start a subagent",
+  Skill: "use a skill",
+  ToolSearch: "look for a tool",
+};
 
 /** For a command `shellSegments` can't read. Skips `2>&1` and `>/dev/null`. */
 const REDIRECT_TO_FILE = />>?\s*(?!&|\/dev\/null\b)[^\s|&;<>]/;
@@ -37,7 +50,7 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
     case "Write": {
       const content = str("content");
       return {
-        verb: content !== undefined ? "write" : "write to",
+        verb: content !== undefined ? "write" : "write a file",
         target: str("file_path") ?? null,
         ...(content !== undefined ? { count: lineCount(content), unit: "line" } : {}),
       };
@@ -45,16 +58,16 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
     case "Edit": {
       const oldString = str("old_string");
       return {
-        verb: "edit",
+        verb: oldString !== undefined ? "edit" : "edit a file",
         target: str("file_path") ?? null,
         ...(oldString !== undefined ? { count: lineCount(oldString), unit: "line" } : {}),
       };
     }
     case "NotebookEdit":
-      return { verb: "edit", target: str("notebook_path") ?? null };
+      return { verb: "edit a notebook", target: str("notebook_path") ?? null };
     case "Bash": {
       const command = str("command");
-      if (!command) return { verb: "run", target: null };
+      if (!command) return { verb: "run a command", target: null };
       const trimmed = command.trim();
       const segments = shellSegments(trimmed);
       const hiddenWrite = segments
@@ -70,25 +83,38 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
           ...(hiddenWrite ? { hiddenWrite } : {}),
         };
       }
+      const isChain = segments !== null && segments.length > 1;
       return {
-        verb: "run",
+        verb: isChain ? "run" : "run a command",
         target: trimmed,
-        ...(segments && segments.length > 1 ? { count: segments.length, unit: "command" } : {}),
+        ...(isChain ? { count: segments.length, unit: "command" } : {}),
         ...(hiddenWrite ? { hiddenWrite } : {}),
       };
     }
-    case "Skill":
-      return { verb: "use the skill", target: toolTarget(toolName, rawInput) };
+    case "Read":
+      return { verb: PLAIN_VERBS["Read"]!, target: str("file_path") ?? null };
+    case "Glob":
+    case "Grep": {
+      const pattern = toolTarget(toolName, rawInput);
+      const folder = str("path");
+      return {
+        verb: PLAIN_VERBS[toolName]!,
+        target: pattern && folder ? `${pattern} in ${folder}` : pattern,
+      };
+    }
     default:
-      return { verb: toolName.toLowerCase(), target: toolTarget(toolName, rawInput) };
+      return {
+        verb: PLAIN_VERBS[toolName] ?? `use ${toolName}`,
+        target: toolTarget(toolName, rawInput),
+      };
   }
 }
 
-/** Renders a `ToolImpact` as the ask's sentence. */
+/** What the call would do, to read after "wants to" or "asks to". */
 export function describeImpact(impact: ToolImpact): string {
-  if (impact.count === undefined || !impact.unit) return `wants to ${impact.verb}`;
+  if (impact.count === undefined || !impact.unit) return impact.verb;
   const noun = impact.count === 1 ? impact.unit : `${impact.unit}s`;
-  return `wants to ${impact.verb} ${impact.count} ${noun}`;
+  return `${impact.verb} ${impact.count} ${noun}`;
 }
 
 function showsWrite({ text, writesFile, hasHeredoc }: ShellSegment): boolean {

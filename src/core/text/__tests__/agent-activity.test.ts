@@ -24,6 +24,7 @@ describe("agentActivity", () => {
     ["Edit", "cart.ts", "Editing cart.ts"],
     ["Bash", "npm test", "Running npm test"],
     ["Grep", null, "Searching"],
+    ["Glob", "*", "Looking for files: *"],
     ["mcp__x__y", "z", "Using mcp__x__y"],
   ])("names what %s works on", (tool, target, text) => {
     expect(agentActivity(working(tool, target))).toBe(text);
@@ -32,16 +33,16 @@ describe("agentActivity", () => {
   it("says what an agent asks for", () => {
     const ask = (tool: string, input: Record<string, unknown>): AgentState =>
       agent({ status: "blocked", pendingPermissions: [{ toolCallId: "t", tool, input }] });
-    expect(agentActivity(ask("Bash", { command: "git push" }))).toBe("Asks to use Bash: git push");
+    expect(agentActivity(ask("Bash", { command: "git push" }))).toBe(
+      "Asks to run a command: git push",
+    );
     expect(agentActivity(ask(QUESTION_TOOL, {}))).toBe("Has a question for you");
   });
 
   it("tells an interrupted agent from one that finished", () => {
     const idle = agent({ status: "idle" });
-    expect(agentActivity(idle)).toBe("Idle, ready for your next message");
-    expect(agentActivity({ ...idle, wasInterrupted: true })).toBe(
-      "Interrupted, ready for your next message",
-    );
+    expect(agentActivity(idle)).toBe("Idle, ready for more");
+    expect(agentActivity({ ...idle, wasInterrupted: true })).toBe("Interrupted, ready for more");
   });
 
   it("says what failed", () => {
