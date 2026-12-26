@@ -174,10 +174,11 @@ function parseBlocks(src: string): ReactNode[] {
 }
 
 /** Inline spans: `code`, **bold**, *italic*, [text](url). Code is matched first
- *  so markers inside a code span are left alone. */
+ *  so markers inside a code span are left alone; the others can hold code. */
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*]+\*)|(\[[^\]]+\]\([^)]+\))/g;
+  const re =
+    /(`[^`]+`)|(\*\*(?:`[^`]*`|[^*`])+\*\*)|(__(?:`[^`]*`|[^_`])+__)|(\*(?:`[^`]*`|[^*`])+\*)|(\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
   let n = 0;
   let m: RegExpExecArray | null;
@@ -189,14 +190,14 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
     if (tok.startsWith("`")) {
       nodes.push(<code key={k}>{tok.slice(1, -1)}</code>);
     } else if (tok.startsWith("**") || tok.startsWith("__")) {
-      nodes.push(<strong key={k}>{tok.slice(2, -2)}</strong>);
+      nodes.push(<strong key={k}>{inline(tok.slice(2, -2), k)}</strong>);
     } else if (tok.startsWith("*")) {
-      nodes.push(<em key={k}>{tok.slice(1, -1)}</em>);
+      nodes.push(<em key={k}>{inline(tok.slice(1, -1), k)}</em>);
     } else {
       const lm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
       nodes.push(
         <span className={styles.link} title={lm?.[2]} key={k}>
-          {lm?.[1] ?? tok}
+          {lm?.[1] ? inline(lm[1], k) : tok}
         </span>,
       );
     }

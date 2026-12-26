@@ -25,6 +25,7 @@ import {
   RECENT_TOOLS_LIMIT,
   TRANSCRIPT_LIMIT,
   type AgentState,
+  type AgentStatus,
   type JournalEntry,
   type RateLimitState,
   type RecentTool,
@@ -283,7 +284,8 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       };
       return {
         ...base,
-        status: "working",
+        // An agent can start a call while another of its calls waits for the user.
+        status: base.pendingPermissions.length > 0 ? "blocked" : "working",
         activeTools: alreadyActive
           ? base.activeTools
           : [
@@ -344,9 +346,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         refusedToolCallIds: wasRefused
           ? base.refusedToolCallIds.filter((id) => id !== event.toolCallId)
           : base.refusedToolCallIds,
-        // Still working while any other tool is in flight; only the last one
-        // finishing settles the status.
-        status: activeTools.length > 0 ? "working" : settledOk ? "thinking" : "erroring",
+        status: statusAfterTool(base, activeTools.length, settledOk),
       };
     }
 
@@ -427,6 +427,17 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       return base;
     }
   }
+}
+
+/** An open ask outranks a tool in flight, which outranks how the last one ended. */
+function statusAfterTool(
+  { pendingPermissions }: AgentState,
+  stillActive: number,
+  settledOk: boolean,
+): AgentStatus {
+  if (pendingPermissions.length > 0) return "blocked";
+  if (stillActive > 0) return "working";
+  return settledOk ? "thinking" : "erroring";
 }
 
 /**

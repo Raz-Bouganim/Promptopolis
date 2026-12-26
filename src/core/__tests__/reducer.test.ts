@@ -287,6 +287,49 @@ describe("reducer — multiple pending permissions", () => {
   });
 });
 
+describe("reducer — an open ask outranks the agent's other calls", () => {
+  const start = (seq: number, toolCallId: string): PromptopolisEvent =>
+    ev({ seq, agentId: "Q", kind: "tool.started", toolCallId, tool: "Glob", input: {} });
+  const finish = (seq: number, toolCallId: string, ok: boolean): PromptopolisEvent =>
+    ev({ seq, agentId: "Q", kind: "tool.finished", toolCallId, ok });
+  const stream: PromptopolisEvent[] = [
+    ev({
+      seq: 1,
+      agentId: "Q",
+      kind: "agent.spawned",
+      name: "Quinn",
+      agentClass: "Scout",
+      cwd: "/q",
+    }),
+    start(2, "t1"),
+    ev({
+      seq: 3,
+      agentId: "Q",
+      kind: "permission.requested",
+      toolCallId: "t1",
+      tool: "Glob",
+      input: {},
+    }),
+    start(4, "t2"),
+    finish(5, "t2", false),
+    ev({
+      seq: 6,
+      agentId: "Q",
+      kind: "permission.resolved",
+      toolCallId: "t1",
+      decision: "allow_once",
+    }),
+  ];
+
+  it.each([
+    ["another call starts", 4, "blocked"],
+    ["that call fails", 5, "blocked"],
+    ["the ask is answered", 6, "working"],
+  ])("when %s", (_, events, status) => {
+    expect(replay(stream.slice(0, events), initialWorld()).agents["Q"]!.status).toBe(status);
+  });
+});
+
 describe("reducer — a refusal is not an erroring agent", () => {
   // Refuse -> SDK feeds the model an error tool_result -> tool.finished ok:false.
   // The agent turned red for doing the safe thing; it should just move on.

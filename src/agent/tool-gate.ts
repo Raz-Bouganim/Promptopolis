@@ -66,7 +66,8 @@ export function toolGate(opts: ToolGateOptions): ToolGate {
     };
   };
 
-  const canUseTool: CanUseTool = async (tool, input, { toolUseID, title, suggestions, signal }) => {
+  const canUseTool: CanUseTool = async (tool, input, options) => {
+    const { toolUseID, title, decisionReason, suggestions, signal } = options;
     const asker = owners.resolve(toolUseID);
     const call = { agentId: asker.id, sessionId: opts.sessionId(), toolCallId: toolUseID };
     emit({ ...call, kind: "permission.requested", source: "agent", tool, input });
@@ -82,6 +83,7 @@ export function toolGate(opts: ToolGateOptions): ToolGate {
       canRemember:
         (suggestions?.length ?? 0) > 0 && toolVerdict(agentClass, tool, input).kind !== "ask",
       ...(title ? { title } : {}),
+      ...(decisionReason ? { reason: decisionReason } : {}),
     });
     const reply = await Promise.race([asked, withdrawn(signal)]);
     // A question allowed without an answer would reach the agent as an empty one.

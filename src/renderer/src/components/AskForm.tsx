@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { QUESTION_TOOL } from "../../../core/questions.ts";
+import { askReason } from "../../../core/text/ask-reason.ts";
 import { describeImpact, toolImpact } from "../../../core/text/tool-impact.ts";
 import type { PermissionAsk } from "../../../shared/ipc.ts";
 import type { AskReply } from "../../../shared/permissions.ts";
@@ -22,18 +23,19 @@ export function AskForm({ ask, onAnswer }: AskFormProps): JSX.Element {
 
 function PermissionForm({ ask, onAnswer }: AskFormProps): JSX.Element {
   const [isInspecting, setIsInspecting] = useState(false);
-  const { tool, title, input, canRemember } = ask;
+  const { tool, title, reason, input, canRemember } = ask;
   const impact = toolImpact(tool, input);
   return (
     <div className={styles.ask}>
       <p>
-        {ask.agentName} {describeImpact(impact)} with {tool}
+        {ask.agentName} wants to {describeImpact(impact)}
         {impact.hiddenWrite && (
           <span className={styles.caution}>. It may also write through a redirect or eval</span>
         )}
         .
       </p>
       {title && <p className={styles.title}>{title}</p>}
+      {reason && <p className={styles.title}>Why it asks: {askReason(reason)}</p>}
       {impact.target && <pre>{impact.target}</pre>}
       {isInspecting && <pre>{JSON.stringify(input, null, 2)}</pre>}
       <div className={styles.actions}>

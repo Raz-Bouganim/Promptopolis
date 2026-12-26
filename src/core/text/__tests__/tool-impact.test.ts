@@ -14,7 +14,7 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
 
   it("has no count when Write's content is missing", () => {
     expect(toolImpact("Write", { file_path: "/repo/x.ts" })).toEqual({
-      verb: "write to",
+      verb: "write a file",
       target: "/repo/x.ts",
     });
   });
@@ -26,7 +26,7 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
 
   it("names NotebookEdit's target with no count", () => {
     expect(toolImpact("NotebookEdit", { notebook_path: "n.ipynb" })).toEqual({
-      verb: "edit",
+      verb: "edit a notebook",
       target: "n.ipynb",
     });
   });
@@ -54,7 +54,7 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
   it("gives up the count when an rm argument is a glob", () => {
     const impact = toolImpact("Bash", { command: "rm -rf *.log" });
     expect(impact.count).toBeUndefined();
-    expect(impact.verb).toBe("run");
+    expect(impact.verb).toBe("run a command");
   });
 
   it("gives up the count when an rm argument is a variable or command substitution", () => {
@@ -78,7 +78,7 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
 
   it("has no count for a single plain command", () => {
     expect(toolImpact("Bash", { command: "npm test" })).toEqual({
-      verb: "run",
+      verb: "run a command",
       target: "npm test",
     });
   });
@@ -98,31 +98,46 @@ describe("toolImpact — the encounter dialog's honest quantification", () => {
 
   it("still flags a write in a command it can't split", () => {
     const impact = toolImpact("Bash", { command: "(echo hi > out.txt)" });
-    expect(impact).toMatchObject({ verb: "run", hiddenWrite: true });
+    expect(impact).toMatchObject({ verb: "run a command", hiddenWrite: true });
     expect(impact.count).toBeUndefined();
     expect(toolImpact("Bash", { command: "find $(pwd)" }).hiddenWrite).toBeUndefined();
   });
 
   it("has no command means run with a null target", () => {
-    expect(toolImpact("Bash", {})).toEqual({ verb: "run", target: null });
+    expect(toolImpact("Bash", {})).toEqual({ verb: "run a command", target: null });
   });
 
-  it("falls back to the tool's own target label for anything else", () => {
-    expect(toolImpact("Grep", { pattern: "foo" })).toEqual({ verb: "grep", target: "foo" });
+  it("says where a search outside the project looks", () => {
+    expect(toolImpact("Glob", { pattern: "*", path: "/code" })).toEqual({
+      verb: "look for files",
+      target: "* in /code",
+    });
+    expect(toolImpact("Grep", { pattern: "foo" })).toEqual({
+      verb: "search in files",
+      target: "foo",
+    });
+  });
+
+  it("names a file to read by its full path", () => {
+    expect(toolImpact("Read", { file_path: "/code/a.ts" }).target).toBe("/code/a.ts");
+  });
+
+  it("names a tool it has no words for", () => {
+    expect(toolImpact("mcp__x__y", {})).toEqual({ verb: "use mcp__x__y", target: null });
   });
 });
 
 describe("describeImpact — the sentence half", () => {
   it("pluralizes the unit from count", () => {
     expect(describeImpact({ verb: "delete", target: "x", count: 1, unit: "named target" })).toBe(
-      "wants to delete 1 named target",
+      "delete 1 named target",
     );
     expect(describeImpact({ verb: "delete", target: "x", count: 3, unit: "named target" })).toBe(
-      "wants to delete 3 named targets",
+      "delete 3 named targets",
     );
   });
 
   it("drops the count clause when there is none", () => {
-    expect(describeImpact({ verb: "run", target: "npm test" })).toBe("wants to run");
+    expect(describeImpact({ verb: "run a command", target: "npm test" })).toBe("run a command");
   });
 });

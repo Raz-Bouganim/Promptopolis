@@ -14,7 +14,7 @@ export interface ClassGuide {
 }
 
 const TOOL_ABILITIES: readonly { readonly label: string; readonly tools: readonly string[] }[] = [
-  { label: "Read and search files", tools: ["Read", "Grep", "Glob"] },
+  { label: "Read and search the project", tools: ["Read", "Grep", "Glob"] },
   { label: "Change files", tools: ["Write", "Edit", "MultiEdit", "NotebookEdit"] },
   { label: "Run commands", tools: ["Bash"] },
   { label: "Search the web", tools: ["WebSearch", "WebFetch"] },

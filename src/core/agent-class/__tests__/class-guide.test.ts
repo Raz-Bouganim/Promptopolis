@@ -8,7 +8,7 @@ function levels(agentClass: string): Record<string, string> {
 describe("classGuide", () => {
   it("shows what stops a Scout from doing a Builder's job", () => {
     expect(levels("Scout")).toMatchObject({
-      "Read and search files": "yes",
+      "Read and search the project": "yes",
       "Change files": "no",
       "Run commands": "no",
       "Start subagents": "no",

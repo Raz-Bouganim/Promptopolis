@@ -100,6 +100,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Fixes from the second Mac check: an agent with an open ask stays "needs you" while its
+  other calls start and finish; an ask says in plain words what the agent wants, in which folder, and why
+  Claude Code asked (a Scout asks before it reads outside its project); code inside bold text; table
+  columns no longer break words.
 - **2026-12-26** — Island map, part 4, second half: joined neighbors share land with a road, other joined
   projects get a bridge (too far, a shared library, or land that would close a ring and shut ships
   in), and a suggested link is a dotted sandbar with Join and No on the map (`world-map/links/`).
