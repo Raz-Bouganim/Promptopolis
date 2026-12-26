@@ -6,6 +6,7 @@ import { Company } from "./company.ts";
 import { createIslandScene, type IslandScene } from "./island-scene.ts";
 import type { IslandStudio } from "./island-studio.ts";
 import { islandLayout, type IslandLayout } from "./island/layout.ts";
+import { isSameLook, type IslandLook } from "./island/look.ts";
 import type { Point } from "./island/paths.ts";
 import { pierOf } from "./island/terrain.ts";
 import { berthSpot } from "./sea/geography.ts";
@@ -15,10 +16,11 @@ const MOORING: Point = { x: 42, y: 30 };
 const ROOM_FOR_SHIP = 14;
 
 export interface IslandModel {
-  readonly project: string;
+  readonly look: IslandLook;
   readonly berth: number;
   readonly agents: readonly AgentState[];
-  readonly isOvergrown: boolean;
+  /** Commits not pushed yet. */
+  readonly unpushed: number;
   /** The last test or build an agent ran here failed. */
   readonly isStormy: boolean;
 }
@@ -35,18 +37,21 @@ export class Isle implements Extent {
   readonly mooring: Point;
   /** What to show of it close up: the island and the ship at its pier. */
   readonly frame: Extent;
-  isOvergrown = false;
+  look: IslandLook;
+  unpushed = 0;
   isStormy = false;
   scene: IslandScene | null = null;
   /** When it was last on screen up close, in seconds since the map opened. */
   lastSeen = 0;
-  #sceneIsOvergrown = false;
+  /** What the close-up was drawn from. */
+  #drawn: IslandLook | null = null;
   #isBeingDrawn = false;
   #isGone = false;
 
-  constructor({ project, berth }: IslandModel) {
-    this.project = project;
-    this.layout = islandLayout(project);
+  constructor({ look, berth }: IslandModel) {
+    this.project = look.project;
+    this.look = look;
+    this.layout = islandLayout(look);
     this.company = new Company(this.layout);
     this.center = berthSpot(berth);
     this.radius = this.layout.radius;
@@ -65,24 +70,25 @@ export class Isle implements Extent {
     };
   }
 
-  show({ agents, isOvergrown, isStormy }: IslandModel): void {
+  show({ look, agents, unpushed, isStormy }: IslandModel): void {
     this.company.show(agents);
-    this.isOvergrown = isOvergrown;
+    this.look = look;
+    this.unpushed = unpushed;
     this.isStormy = isStormy;
   }
 
   /** Has the close-up drawn, unless it is there or on its way. */
   prepare(studio: IslandStudio, onReady: (scene: IslandScene) => void): void {
-    const isReady = this.scene !== null && this.#sceneIsOvergrown === this.isOvergrown;
+    const { look } = this;
+    const isReady = this.scene !== null && this.#drawn !== null && isSameLook(this.#drawn, look);
     if (isReady || this.#isBeingDrawn) return;
     this.#isBeingDrawn = true;
-    const isOvergrown = this.isOvergrown;
-    studio.draw(this.project, isOvergrown, (island) => {
+    studio.draw(look, (island) => {
       this.#isBeingDrawn = false;
       if (this.#isGone) return;
       this.scene?.destroy();
-      this.scene = createIslandScene(island, this.origin);
-      this.#sceneIsOvergrown = isOvergrown;
+      this.scene = createIslandScene(island, look.stage, this.origin);
+      this.#drawn = look;
       onReady(this.scene);
     });
   }

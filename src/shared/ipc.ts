@@ -7,6 +7,7 @@ import type { PromptopolisEvent } from "../core/events.ts";
 import type { Checks } from "../core/checks.ts";
 import type { FoundLink } from "../core/links.ts";
 import type { RosterDraft, RosterMember } from "../core/roster.ts";
+import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { You } from "../core/you.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
@@ -108,6 +109,8 @@ export const IPC = {
   placeProjects: "town:place",
   /** renderer -> main, invoke: project paths -> FoundLink[] */
   findLinks: "town:find-links",
+  /** renderer -> main, invoke: project paths -> Unpushed */
+  readUnpushed: "town:unpushed",
   /** renderer -> main, invoke: two project paths -> TownChoices */
   joinProjects: "town:join",
   /** renderer -> main, invoke: two project paths -> TownChoices */
@@ -148,6 +151,7 @@ export interface PromptopolisBridge {
   placeProjects(paths: string[]): Promise<TownChoices>;
   /** Signs that some of these projects belong together. */
   findLinks(projects: readonly string[]): Promise<FoundLink[]>;
+  readUnpushed(projects: readonly string[]): Promise<Unpushed>;
   joinProjects(a: string, b: string): Promise<TownChoices>;
   /** Also how the user turns a suggestion down. */
   separateProjects(a: string, b: string): Promise<TownChoices>;

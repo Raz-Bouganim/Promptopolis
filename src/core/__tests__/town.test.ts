@@ -10,6 +10,7 @@ import {
   buildingNews,
   hideProject,
   isUntouched,
+  isUnused,
   layOutTown,
   withOutsideUse,
   type OutsideSession,
@@ -59,7 +60,11 @@ function world(...events: PromptopolisEvent[]): WorldState {
 
 /** `/p1` is the latest used. */
 function history(count: number): ProjectRecord[] {
-  return Array.from({ length: count }, (_, i) => ({ path: `/p${i + 1}`, lastUsed: 1000 - i }));
+  return Array.from({ length: count }, (_, i) => ({
+    path: `/p${i + 1}`,
+    lastUsed: 1000 - i,
+    sessions: 1,
+  }));
 }
 
 function shown(town: Town): string[] {
@@ -111,7 +116,11 @@ describe("layOutTown", () => {
   });
 
   it("adds the parent folder to the names of projects that share one", () => {
-    const records = ["/work/api", "/home/api", "/home/web"].map((path) => ({ path, lastUsed: 1 }));
+    const records = ["/work/api", "/home/api", "/home/web"].map((path) => ({
+      path,
+      lastUsed: 1,
+      sessions: 1,
+    }));
     const { buildings } = layOutTown(initialWorld(), { history: records }, NO_CHOICES);
     expect(buildings.map((b) => b.label)).toEqual(["work/api", "home/api", "web"]);
   });
@@ -209,6 +218,16 @@ describe("buildingNews", () => {
   });
 });
 
+describe("isUnused", () => {
+  it("holds only while no session is known", () => {
+    const choices = addProject(NO_CHOICES, "/new");
+    const [added] = layOutTown(initialWorld(), { history: [] }, choices).buildings;
+    const [used] = layOutTown(initialWorld(), { history: history(1) }, NO_CHOICES).buildings;
+    const [started] = layOutTown(world(spawn(1, "a", "/new")), { history: [] }, choices).buildings;
+    expect([added, used, started].map((b) => isUnused(b!))).toEqual([true, false, false]);
+  });
+});
+
 describe("hiding and adding projects", () => {
   it("moves a hidden project out of town without pulling in another", () => {
     const records = history(RECENT_PROJECT_LIMIT + 1);
@@ -299,10 +318,10 @@ describe("sessions outside Promptopolis", () => {
   it("update when their project was used, without moving it", () => {
     const sessions = [session("/p2"), session("/p1", { status: "idle" }), session("/new")];
     expect(withOutsideUse(history(3), { sessions, readAt: 9000 })).toEqual([
-      { path: "/p1", lastUsed: 2000 },
-      { path: "/p2", lastUsed: 9000 },
-      { path: "/p3", lastUsed: 998 },
-      { path: "/new", lastUsed: 9000 },
+      { path: "/p1", lastUsed: 2000, sessions: 1 },
+      { path: "/p2", lastUsed: 9000, sessions: 1 },
+      { path: "/p3", lastUsed: 998, sessions: 1 },
+      { path: "/new", lastUsed: 9000, sessions: 1 },
     ]);
   });
 });

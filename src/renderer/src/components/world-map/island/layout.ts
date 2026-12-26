@@ -1,5 +1,7 @@
 import type { Location } from "../../../../../core/events.ts";
+import type { ProjectSize } from "../../../../../core/project-size.ts";
 import type { RampName } from "../art/palette.ts";
+import type { IslandLook } from "./look.ts";
 import { hash, seedFrom } from "./noise.ts";
 import { curveThrough, type Point } from "./paths.ts";
 
@@ -24,7 +26,12 @@ export interface IslandLayout {
   readonly tent: RampName;
 }
 
-const RADIUS: Point = { x: 252, y: 188 };
+/** The largest just fits between its neighbors in the sea. */
+const RADII: Readonly<Record<ProjectSize, Point>> = {
+  small: { x: 200, y: 152 },
+  medium: { x: 226, y: 170 },
+  large: { x: 252, y: 188 },
+};
 
 /** Open water around the land, wide enough for every band of shallows to end. */
 const SEA_MARGIN = 130;
@@ -103,17 +110,21 @@ const PATH_ENDS: Readonly<Record<Workplace, { readonly end: Point; readonly bend
   center: { end: { x: -10, y: 10 }, bend: { x: -6, y: 2 } },
 };
 
-/** The same project always gets the same island. */
-export function islandLayout(project: string): IslandLayout {
+/** The same project always gets the same island, though it can grow. */
+export function islandLayout({
+  project,
+  size,
+}: Pick<IslandLook, "project" | "size">): IslandLayout {
   const seed = seedFrom(project);
   const pick = <T>(options: readonly [T, ...T[]] | readonly T[], salt: number): T =>
     options[Math.trunc(hash(seed, salt) * options.length)] as T;
 
-  const center = { x: RADIUS.x + SEA_MARGIN, y: RADIUS.y + SEA_MARGIN };
+  const radius = RADII[size];
+  const center = { x: radius.x + SEA_MARGIN, y: radius.y + SEA_MARGIN };
   const arrangement = pick(ARRANGEMENTS, 1);
   const place = ([x, y]: Spot): Point => ({
-    x: Math.round(center.x + RADIUS.x * x),
-    y: Math.round(center.y + RADIUS.y * y),
+    x: Math.round(center.x + radius.x * x),
+    y: Math.round(center.y + radius.y * y),
   });
   const places: Record<Location, Point> = {
     library: place(arrangement.library),
@@ -128,7 +139,7 @@ export function islandLayout(project: string): IslandLayout {
     width: center.x * 2,
     height: center.y * 2,
     center,
-    radius: RADIUS,
+    radius,
     places,
     paths: {
       library: pathTo("library", places),

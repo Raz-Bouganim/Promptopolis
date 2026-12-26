@@ -2,6 +2,7 @@ import type { Bitmap } from "../art/pixels.ts";
 import type { Grid } from "./grid.ts";
 import { paintGround, paintPier } from "./ground.ts";
 import { islandLayout, type IslandLayout } from "./layout.ts";
+import type { IslandLook } from "./look.ts";
 import { placeScenery } from "./scenery.ts";
 import { shadeGround } from "./shade.ts";
 import { shapeTerrain } from "./terrain.ts";
@@ -18,11 +19,12 @@ export interface Island {
 }
 
 /** Draws a project's island. Takes a few tenths of a second, so it runs in a worker. */
-export function drawIsland(project: string, isOvergrown: boolean): Island {
-  const layout = islandLayout(project);
-  const terrain = shapeTerrain(layout);
-  const things = placeScenery(layout, terrain, isOvergrown);
-  const ground = paintGround(layout, terrain, isOvergrown);
+export function drawIsland(look: IslandLook): Island {
+  const { stage } = look;
+  const layout = islandLayout(look);
+  const terrain = shapeTerrain(layout, stage);
+  const things = placeScenery(layout, terrain, stage);
+  const ground = paintGround(layout, terrain, stage);
   shadeGround(ground, things);
   paintPier(ground, terrain.pier);
   return { layout, ground, shore: terrain.shore, things };

@@ -2,6 +2,7 @@ import type { Location } from "../../../../../core/events.ts";
 import { blend, INK, RAMPS, type Color, type Ramp } from "../art/palette.ts";
 import { Pixels } from "../art/pixels.ts";
 import type { IslandLayout } from "./layout.ts";
+import type { Stage } from "./look.ts";
 import { hash, smoothNoise } from "./noise.ts";
 import type { Point } from "./paths.ts";
 import type { Terrain } from "./terrain.ts";
@@ -53,7 +54,10 @@ function paintPaving(x: number, y: number): Color {
 }
 
 /** Paints the land itself. Water stays clear. */
-export function paintGround(layout: IslandLayout, terrain: Terrain, isOvergrown: boolean): Pixels {
+export function paintGround(layout: IslandLayout, terrain: Terrain, stage: Stage): Pixels {
+  const isOvergrown = stage === "overgrown";
+  const floorAt = (x: number, y: number): Color | undefined =>
+    stage === "bare" ? undefined : floorColor(layout, shift, x, y);
   const picture = new Pixels(layout.width, layout.height);
   const shift = layout.seed % 9973;
   const greens = isOvergrown ? oldGrass : grass;
@@ -70,10 +74,10 @@ export function paintGround(layout: IslandLayout, terrain: Terrain, isOvergrown:
       if (path < 0 && !isReclaimed(x, y)) {
         color = dirt[path > -1.3 || speck(x, y, 47) > 0.955 ? 1 : 2];
       }
-      picture.set(x, y, isReclaimed(x, y) ? color : (floorColor(layout, shift, x, y) ?? color));
+      picture.set(x, y, isReclaimed(x, y) ? color : (floorAt(x, y) ?? color));
     }
   }
-  sowMeadow(picture, layout, terrain, greens);
+  sowMeadow(picture, layout, terrain, greens, floorAt);
   return picture;
 }
 
@@ -111,7 +115,13 @@ function floorColor(layout: IslandLayout, shift: number, x: number, y: number): 
 }
 
 /** Tufts of grass and a few patches of flowers. */
-function sowMeadow(p: Pixels, layout: IslandLayout, terrain: Terrain, greens: Ramp): void {
+function sowMeadow(
+  p: Pixels,
+  layout: IslandLayout,
+  terrain: Terrain,
+  greens: Ramp,
+  floorAt: (x: number, y: number) => Color | undefined,
+): void {
   const shift = layout.seed % 9973;
   const petals = [RAMPS.pink[3], RAMPS.gold[3], RAMPS.cream[3]];
   for (let row = 0; row < layout.height; row += 13) {
@@ -121,7 +131,7 @@ function sowMeadow(p: Pixels, layout: IslandLayout, terrain: Terrain, greens: Ra
       const y = row + Math.trunc(roll(111) * 9);
       const isOpen =
         terrain.isGrass(x, y) && terrain.shore.at(x, y) >= 16 && terrain.path.at(x, y) >= 4;
-      if (!isOpen || floorColor(layout, shift, x, y)) continue;
+      if (!isOpen || floorAt(x, y)) continue;
       if (roll(112) < 0.11) {
         for (const [dx, dy] of [
           [0, 0],

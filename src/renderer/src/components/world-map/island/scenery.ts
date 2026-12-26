@@ -4,6 +4,7 @@ import type { Pixels } from "../art/pixels.ts";
 import * as props from "../art/props.ts";
 import { pierPosts } from "./ground.ts";
 import type { IslandLayout } from "./layout.ts";
+import type { Stage } from "./look.ts";
 import type { Point } from "./paths.ts";
 import { drawPlant, growPlants } from "./plants.ts";
 import type { Terrain } from "./terrain.ts";
@@ -13,15 +14,13 @@ function building(sprite: Pixels, { x, y }: Point, halfWidth: number): Thing {
   return { sprite, x, y, shadow: { kind: "building", halfWidth } };
 }
 
-export function placeScenery(
-  layout: IslandLayout,
-  terrain: Terrain,
-  isOvergrown: boolean,
-): Thing[] {
+export function placeScenery(layout: IslandLayout, terrain: Terrain, stage: Stage): Thing[] {
   const picture = pictureBook();
+  const post = picture("post", props.post);
   return [
-    ...placeBuildings(layout, terrain, isOvergrown, picture),
-    ...growPlants(layout, terrain, isOvergrown).map((plant) => {
+    ...(stage === "bare" ? [] : placeBuildings(layout, stage === "overgrown", picture)),
+    ...pierPosts(terrain.pier).map((p) => standing(post, p.x, p.y, 0)),
+    ...growPlants(layout, terrain, stage).map((plant) => {
       const { kind, leaves, variant, x, y } = plant;
       return standing(
         picture(`${kind}-${leaves}-${variant}`, () => drawPlant(plant)),
@@ -32,18 +31,12 @@ export function placeScenery(
   ];
 }
 
-function placeBuildings(
-  layout: IslandLayout,
-  terrain: Terrain,
-  isOvergrown: boolean,
-  picture: Picture,
-): Thing[] {
+function placeBuildings(layout: IslandLayout, isOvergrown: boolean, picture: Picture): Thing[] {
   const { library: books, forge: smithy, gym, center: harbor, hall: camp } = layout.places;
   const roof = RAMPS[layout.roof];
   const lamp = picture("lamp", props.lamp);
   const dummy = picture("dummy", props.trainingDummy);
   const seat = picture("seat", props.logSeat);
-  const post = picture("post", props.post);
   return [
     building(library(roof, isOvergrown), books, 36),
     standing(lamp, books.x - 34, books.y + 9),
@@ -67,7 +60,5 @@ function placeBuildings(
     standing(tent(RAMPS[layout.tent]), camp.x - 27, camp.y - 7),
     standing(props.noticeBoard(), camp.x + 25, camp.y - 8),
     standing(seat, camp.x + 26, camp.y + 21),
-
-    ...pierPosts(terrain.pier).map((p) => standing(post, p.x, p.y, 0)),
   ];
 }

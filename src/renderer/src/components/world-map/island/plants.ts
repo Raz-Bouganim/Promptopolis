@@ -2,6 +2,7 @@ import { RAMPS, type Ramp, type RampName } from "../art/palette.ts";
 import type { Pixels } from "../art/pixels.ts";
 import { bush, palmTree, pineTree, rock, roundTree, smallTree } from "../art/plants.ts";
 import type { IslandLayout, Woodland } from "./layout.ts";
+import type { Stage } from "./look.ts";
 import { hash, smoothNoise } from "./noise.ts";
 import type { Point } from "./paths.ts";
 import type { Terrain } from "./terrain.ts";
@@ -13,14 +14,16 @@ interface KeepClear extends Point {
   readonly below: number;
 }
 
-function groundInUse({ places }: IslandLayout, { pier }: Terrain): KeepClear[] {
+function groundInUse({ places }: IslandLayout, stage: Stage, { pier }: Terrain): KeepClear[] {
+  const landing = { x: pier.x, y: pier.y - 6, side: 20, above: 20, below: 40 };
+  if (stage === "bare") return [landing];
   return [
     { ...places.library, side: 54, above: 92, below: 30 },
     { ...places.forge, side: 54, above: 92, below: 28 },
     { ...places.gym, side: 56, above: 100, below: 30 },
     { ...places.center, side: 54, above: 112, below: 30 },
     { ...places.hall, side: 50, above: 64, below: 36 },
-    { x: pier.x, y: pier.y - 6, side: 20, above: 20, below: 40 },
+    landing,
   ];
 }
 
@@ -101,9 +104,10 @@ interface Plot extends Point {
 }
 
 /** Trees stand in groves with open meadow between them, and none near the middle. */
-export function growPlants(layout: IslandLayout, terrain: Terrain, isOvergrown: boolean): Plant[] {
+export function growPlants(layout: IslandLayout, terrain: Terrain, stage: Stage): Plant[] {
   const shift = layout.seed % 9973;
-  const taken = groundInUse(layout, terrain);
+  const isOvergrown = stage === "overgrown";
+  const taken = groundInUse(layout, stage, terrain);
   const plants: Plant[] = [];
   for (let row = 0; row < layout.height; row += 21) {
     for (let column = 0; column < layout.width; column += 25) {

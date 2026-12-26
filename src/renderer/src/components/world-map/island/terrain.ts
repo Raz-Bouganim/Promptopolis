@@ -1,6 +1,7 @@
 import { drawCoast, steppedLand } from "./coast.ts";
 import { Grid, type Field } from "./grid.ts";
 import type { IslandLayout } from "./layout.ts";
+import type { Stage } from "./look.ts";
 import { smoothNoise } from "./noise.ts";
 import { distanceToSegment, type Point } from "./paths.ts";
 
@@ -18,11 +19,14 @@ export interface Terrain {
   isGrass(x: number, y: number): boolean;
 }
 
-export function shapeTerrain(layout: IslandLayout): Terrain & { readonly shore: Grid } {
+export function shapeTerrain(
+  layout: IslandLayout,
+  stage: Stage,
+): Terrain & { readonly shore: Grid } {
   const shore = drawCoast(layout);
   const pier = pierOf(layout);
   const path = new Grid(layout.width, layout.height, OFF_PATH);
-  for (const line of pathLines(layout, pier)) drawPath(path, line);
+  for (const line of pathLines(layout, stage, pier)) drawPath(path, line);
   const grass = drawGrass(shore, layout.seed);
   return { shore, path, pier, isGrass: (x, y) => grass.at(x, y) > 0 };
 }
@@ -37,8 +41,13 @@ export function pierOf(layout: IslandLayout): Point {
   return { x, y };
 }
 
-/** Every path on the island, the one to the pier included. */
-export function pathLines({ places, paths }: IslandLayout, pier: Point): (readonly Point[])[] {
+/** Every path on the island, the one to the pier included. A bare island has none. */
+export function pathLines(
+  { places, paths }: IslandLayout,
+  stage: Stage,
+  pier: Point,
+): (readonly Point[])[] {
+  if (stage === "bare") return [];
   const landing = { x: places.center.x - 10, y: places.center.y + 10 };
   const middle = { x: pier.x, y: (landing.y + pier.y) / 2 };
   return [...Object.values(paths), [landing, middle, pier]];

@@ -28,7 +28,8 @@ World plan Raz approved on 2026-12-23:
    code. **Under way**, in four PRs: (a) go inside a project and see its island, agents walking;
    (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
    list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
-   crates for commits to push. (a), (b) and (c) are done, (d) is **next**.
+   crates for commits to push. (a), (b) and (c) are done. Of (d), sizes and crates
+   are done, and joined land with bridges is **next**, in its own PR.
 7. You and your roster — character creation, inherited role, `.claude/agents` read and save. Done.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
@@ -99,6 +100,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Island map, part 4, first half: an island grows with the project's sessions (small, 5,
+  25), a project with none is bare land under clouds, and crates at the Harbor are commits no
+  remote has (`agent/unpushed-commits.ts`, read every 10 s). `IslandLook` is all an island is drawn from.
 - **2026-12-26** — You and your roster: a character with a name, look and role (`core/you.ts`, `you.json`),
   standing at the pier of the open island; its role is told to every new agent. A roster panel lists the
   agents in `.claude/agents` (yours and the project's), starts them, and saves new ones as files.

@@ -7,7 +7,7 @@ import { islandLayout } from "../island/layout.ts";
 const agent = (id: string, location: Location): AgentState => ({ id, location }) as AgentState;
 
 function companyOf(...agents: AgentState[]): Company {
-  const company = new Company(islandLayout("/code/api"));
+  const company = new Company(islandLayout({ project: "/code/api", size: "medium" }));
   company.show(agents);
   return company;
 }

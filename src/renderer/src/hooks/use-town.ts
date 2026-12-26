@@ -15,7 +15,14 @@ import {
   type TownChoices,
 } from "../../../core/town.ts";
 import type { WorldState } from "../../../core/world.ts";
-import { watchOutsideSessions } from "../watch-outside-sessions.ts";
+import type { Unpushed } from "../../../core/unpushed.ts";
+import { pollWhileVisible } from "../poll-while-visible.ts";
+
+/** Each reading starts a `claude` process, so it isn't done more often. */
+const OUTSIDE_PAUSE_MS = 5_000;
+
+/** Each reading runs git in every project. */
+const UNPUSHED_PAUSE_MS = 10_000;
 
 export interface TownModel extends Town {
   isLoading: boolean;
@@ -26,6 +33,7 @@ export interface TownModel extends Town {
   /** The open building, or `null` for the town. */
   open: TownBuilding | null;
   links: TownLinks;
+  unpushed: Unpushed;
   enter: (project: string) => void;
   leave: () => void;
   hide: (project: string) => void;
@@ -41,6 +49,7 @@ export function useTown(world: WorldState): TownModel {
   const [checks, setChecks] = useState<Checks>({});
   const [foundLinks, setFoundLinks] = useState<readonly FoundLink[]>([]);
   const [choices, setChoices] = useState<TownChoices>(NO_CHOICES);
+  const [unpushed, setUnpushed] = useState<Unpushed>({});
   const [isLoading, setIsLoading] = useState(() => Boolean(window.promptopolis));
   const [problem, setProblem] = useState<string | null>(null);
   /** `undefined` before the first reading, `null` when the latest one failed. */
@@ -61,14 +70,17 @@ export function useTown(world: WorldState): TownModel {
       .finally(() => setIsLoading(false));
   }, []);
 
-  useEffect(
-    () =>
-      watchOutsideSessions((reading) => {
+  useEffect(() => {
+    if (!window.promptopolis) return;
+    return pollWhileVisible(
+      () => window.promptopolis.readOutsideSessions(),
+      (reading) => {
         setOutside(reading);
         if (reading) setHistory((h) => withOutsideUse(h, reading));
-      }),
-    [],
-  );
+      },
+      OUTSIDE_PAUSE_MS,
+    );
+  }, []);
 
   const save = (change: Promise<TownChoices>): void => {
     setProblem(null);
@@ -105,6 +117,16 @@ export function useTown(world: WorldState): TownModel {
     };
   }, [projectList]);
 
+  useEffect(() => {
+    if (!window.promptopolis) return;
+    const paths = JSON.parse(projectList) as string[];
+    return pollWhileVisible(
+      () => window.promptopolis.readUnpushed(paths),
+      (reading) => setUnpushed(reading ?? {}),
+      UNPUSHED_PAUSE_MS,
+    );
+  }, [projectList]);
+
   return {
     ...town,
     isLoading,
@@ -112,6 +134,7 @@ export function useTown(world: WorldState): TownModel {
     isOutsideKnown: outside !== null,
     open: town.buildings.find((b) => b.project === openProject) ?? null,
     links: townLinks(foundLinks, choices, new Set(projects)),
+    unpushed,
     enter: setOpenProject,
     leave: () => setOpenProject(null),
     hide: (project) => save(window.promptopolis.hideProject(project)),

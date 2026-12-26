@@ -70,6 +70,7 @@ const LIGHTHOUSE = [
 
 const TENT = ["...oo...", "..orwo..", ".orwrwo.", ".orworwo", "orwoowro", "oooooooo"];
 const TARGET = [".ooo.", "owwwo", "owkwo", "owwwo", ".ooo."];
+const CRATES = ["ooooooooo", "ollRollRo", "olrRolrRo", "orrRorrRo", "ooooooooo"];
 const CAMPFIRE = ["..f.", ".ff.", "fkkf", ".kk."];
 
 const TREES: Readonly<Record<Tree, readonly string[]>> = {
@@ -99,6 +100,7 @@ export const miniForge = (): Pixels => fromRows(FORGE, colorsOf(brick));
 export const miniLighthouse = (roof: Ramp): Pixels => fromRows(LIGHTHOUSE, colorsOf(roof));
 export const miniTent = (stripes: Ramp): Pixels => fromRows(TENT, colorsOf(stripes));
 export const miniTarget = (): Pixels => fromRows(TARGET, colorsOf(brick));
+export const miniCrates = (): Pixels => fromRows(CRATES, colorsOf(wood));
 export const miniCampfire = (): Pixels => fromRows(CAMPFIRE, colorsOf(brick));
 export const miniShip = (): Pixels => fromRows(SHIP, colorsOf(brick));
 

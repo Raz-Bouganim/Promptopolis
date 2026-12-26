@@ -3,7 +3,7 @@ import type { Location } from "../../../../../core/events.ts";
 import { islandLayout } from "../island/layout.ts";
 import { advance, freeSlot, standAt, standingSpot, walkTo, type Walker } from "../walk.ts";
 
-const layout = islandLayout("/code/api");
+const layout = islandLayout({ project: "/code/api", size: "medium" });
 const PLACES: readonly Location[] = ["library", "forge", "gym", "center", "hall"];
 
 function walkFor(walker: Walker, seconds: number): Walker {
