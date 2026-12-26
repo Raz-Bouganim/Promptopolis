@@ -39,7 +39,8 @@ const SIGNS: readonly Entry[] = [
   },
   {
     thing: "A dotted sandbar",
-    meaning: "One project uses or contains the other. Nothing is built until you join them",
+    meaning:
+      "One project uses or contains the other, or their names match. Nothing is built until you join them",
   },
   { thing: "Your ship", meaning: "The island you opened last" },
 ];

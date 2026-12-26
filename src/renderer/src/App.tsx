@@ -31,7 +31,7 @@ import { useTown } from "./hooks/use-town.ts";
 import { useWorld } from "./hooks/use-world.ts";
 import { useYou } from "./hooks/use-you.ts";
 
-type Panel = "agent" | "log" | "projects" | "guide" | "roster";
+type Panel = "agent" | "log" | "projects" | "links" | "guide" | "roster";
 
 /** What is filled in over the map. */
 type Form =
@@ -162,7 +162,12 @@ export function App(): JSX.Element {
           onJoin={town.join}
           onSeparate={town.separate}
         />
-        <MapActions town={town} onNewAgent={startAgent} onProjects={() => toggle("projects")} />
+        <MapActions
+          town={town}
+          onNewAgent={startAgent}
+          onProjects={() => toggle("projects")}
+          onJoinIslands={() => toggle("links")}
+        />
         {(form ?? agent) && (
           <div className={`paper ${styles.box}`} ref={boxRef}>
             {form?.kind === "you" && (
@@ -247,16 +252,22 @@ export function App(): JSX.Element {
       )}
       {panel === "projects" && (
         <SidePanel title="Projects" onClose={closePanel}>
-          <ProjectLinks
-            links={town.links}
-            labelOf={labelOf}
-            onJoin={town.join}
-            onSeparate={town.separate}
-          />
           <AddProject
             projects={town.elsewhere}
             onAdd={town.add}
             onChooseFolder={() => void town.addFolder()}
+          />
+        </SidePanel>
+      )}
+      {panel === "links" && (
+        <SidePanel title="Join islands" onClose={closePanel}>
+          <ProjectLinks
+            links={town.links}
+            projects={town.buildings}
+            open={town.open?.project ?? null}
+            labelOf={labelOf}
+            onJoin={town.join}
+            onSeparate={town.separate}
           />
         </SidePanel>
       )}

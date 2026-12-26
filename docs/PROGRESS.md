@@ -100,6 +100,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Join any two projects: a "Join islands" button on the map opens a panel with a form,
+  the suggestions and what is joined. Folder names that are parts of one product (`shop-web`, `shop-api`)
+  are suggested too (`core/related-names.ts`).
 - **2026-12-26** — Fixes from the second Mac check: an agent with an open ask stays "needs you" while its
   other calls start and finish; an ask says in plain words what the agent wants, in which folder, and why
   Claude Code asked (a Scout asks before it reads outside its project); code inside bold text; table
