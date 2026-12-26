@@ -16,6 +16,7 @@ interface MapActionsProps {
   town: TownModel;
   onNewAgent: () => void;
   onProjects: () => void;
+  onJoinIslands: () => void;
 }
 
 export function MapActions({
@@ -23,6 +24,7 @@ export function MapActions({
   town,
   onNewAgent,
   onProjects,
+  onJoinIslands,
 }: MapActionsProps): JSX.Element {
   const { open, buildings, isLoading, problem, isOutsideKnown, links, unpushed } = town;
   const toPush = open ? (unpushed[open.project] ?? 0) : 0;
@@ -45,8 +47,11 @@ export function MapActions({
             )}
           </>
         ) : (
-          <button onClick={onProjects}>
-            Projects{suggestions > 0 && ` (${suggestions} to link)`}
+          <button onClick={onProjects}>Projects</button>
+        )}
+        {buildings.length > 1 && (
+          <button onClick={onJoinIslands}>
+            Join islands{suggestions > 0 && ` (${suggestions} suggested)`}
           </button>
         )}
       </div>

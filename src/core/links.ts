@@ -10,14 +10,15 @@ export const SUGGESTIONS_SHOWN = 3;
 export const LINK_REASONS: Readonly<Record<FoundLink["reason"], string>> = {
   uses: "uses",
   inside: "is inside",
+  named: "shares a name with",
 };
 
 /** A sign, found on disk, that one project belongs with another. */
 export interface FoundLink {
   readonly from: string;
   readonly to: string;
-  /** `uses` = depends on its package, `inside` = its folder is in the other's. */
-  readonly reason: "uses" | "inside";
+  /** `uses` = depends on its package, `inside` = its folder is in the other's, `named` = parts of one product by name. */
+  readonly reason: "uses" | "inside" | "named";
 }
 
 export interface LinkChoices {
@@ -88,6 +89,11 @@ export function separateProjects<T extends LinkChoices>(choices: T, a: string, b
     joined: without(choices.joined, pair),
     apart: [...without(choices.apart, pair), pair],
   };
+}
+
+/** Whether the user joined these two themselves, not through others. */
+export function areJoined(joined: readonly ProjectPair[], a: string, b: string): boolean {
+  return joined.some((pair) => pairKey(pair) === pairKey(pairOf(a, b)));
 }
 
 function pairOf(a: string, b: string): ProjectPair {
