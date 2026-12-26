@@ -1,0 +1,73 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who h2 {
+  margin: 0;
+  font: 400 28px/1 var(--font-pixel);
+}
+
+.who small {
+  color: var(--fg-dim);
+  font-size: 20px;
+}
+
+.who p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--fg-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hp {
+  width: 170px;
+}
+
+.more {
+  margin: 0;
+  color: var(--status-warn);
+  font-weight: 700;
+}
+
+.speech {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.speech {
+  overflow-wrap: anywhere;
+}
+
+.speech > p {
+  margin: 0 0 4px;
+}
+
+.speech > p:first-child {
+  font-weight: 700;
+}
+
+.foot {
+  display: grid;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -1,0 +1,93 @@
+// The agent you are talking to: what it says, what it asks, and a way to answer.
+
+import type { AgentState } from "../../../core/world.ts";
+import { canInterrupt } from "../../../core/selectors.ts";
+import { agentActivity } from "../../../core/text/agent-activity.ts";
+import { PLACE_NAMES } from "../../../core/text/place-names.ts";
+import type { PermissionAskEnvelope } from "../../../shared/ipc.ts";
+import type { Asks } from "../hooks/use-asks.ts";
+import type { Messages } from "../hooks/use-messages.ts";
+import { AgentFace } from "./AgentFace.tsx";
+import { AskForm } from "./AskForm.tsx";
+import styles from "./DialogueBox.module.css";
+import { HpBar } from "./HpBar.tsx";
+import { Markdown } from "./Markdown.tsx";
+import { MessageForm } from "./MessageForm.tsx";
+
+interface DialogueBoxProps {
+  agent: AgentState;
+  /** The project's name on the map. */
+  home: string;
+  /** What this agent is stopped on, oldest first. */
+  asks: readonly PermissionAskEnvelope[];
+  messages: Messages;
+  onAnswer: Asks["answer"];
+  onDetails: () => void;
+  onClose: () => void;
+}
+
+export function DialogueBox({
+  agent,
+  home,
+  asks,
+  messages,
+  onAnswer,
+  onDetails,
+  onClose,
+}: DialogueBoxProps): JSX.Element {
+  const { id, name, agentClass, status, location, thought, parentAgentId } = agent;
+  const ask = asks[0];
+  const lastTurn = agent.transcript.at(-1);
+  const canBeTold = status !== "exited" && parentAgentId === null;
+  const place = status === "exited" ? home : `${PLACE_NAMES[location]}, ${home}`;
+  return (
+    <section className={styles.box} aria-label={`Talking to ${name}`}>
+      <header className={styles.head}>
+        <AgentFace agent={agent} />
+        <div className={styles.who}>
+          <h2>
+            {name} <small>{agentClass}</small>
+          </h2>
+          <p>{place}</p>
+        </div>
+        <div className={styles.hp}>
+          <HpBar agent={agent} />
+        </div>
+        <button className="quiet" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+      </header>
+
+      {ask ? (
+        <>
+          {asks.length > 1 && <p className={styles.more}>{asks.length - 1} more after this</p>}
+          <AskForm key={ask.id} ask={ask.ask} onAnswer={(reply) => onAnswer(ask.id, reply)} />
+        </>
+      ) : (
+        <div className={styles.speech} aria-live="polite">
+          <p className={`status-${status}`}>{agentActivity(agent)}</p>
+          {lastTurn?.role === "assistant" ? (
+            <Markdown text={lastTurn.text} />
+          ) : (
+            thought && <p>{thought}</p>
+          )}
+        </div>
+      )}
+
+      <footer className={styles.foot}>
+        {canBeTold && !ask && <MessageForm key={id} agent={agent} messages={messages} />}
+        <div className={styles.actions}>
+          {canInterrupt(agent) && (
+            <button
+              title="Stops what it is doing. It stays here for your next message."
+              onClick={() => window.promptopolis.interruptAgent(id)}
+            >
+              Interrupt
+            </button>
+          )}
+          <button onClick={onDetails}>Conversation</button>
+        </div>
+      </footer>
+    </section>
+  );
+}

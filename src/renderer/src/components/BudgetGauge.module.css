@@ -1,6 +1,5 @@
 .panel {
-  flex: none;
-  padding-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .header {
@@ -11,7 +10,7 @@
 }
 
 .flag {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--status-warn);
 }
 
@@ -23,9 +22,9 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 2px 0;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .label {
@@ -38,8 +37,6 @@
   height: 8px;
   min-width: 40px;
   background: var(--surface-sunken);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -65,7 +62,13 @@
 }
 
 .reset {
-  width: 92px;
+  width: 104px;
   text-align: right;
   color: var(--fg-muted);
+}
+
+.header h2 {
+  margin: 0;
+  color: var(--fg-dim);
+  font: 400 19px/1.2 var(--font-pixel);
 }

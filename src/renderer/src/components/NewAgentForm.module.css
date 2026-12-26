@@ -1,0 +1,46 @@
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.form header,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form h2 {
+  margin: 0;
+  font: 400 28px/1 var(--font-pixel);
+}
+
+.form label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.actions p {
+  margin: 0;
+  color: var(--status-bad);
+}
+
+.actions button {
+  margin-inline-start: auto;
+}

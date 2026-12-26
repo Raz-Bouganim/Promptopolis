@@ -16,8 +16,8 @@ export function HpBar({ agent }: HpBarProps): JSX.Element {
   const left = contextLeft(agent);
   if (!left) {
     return (
-      <div className={styles.hp}>
-        <div className={styles.label}>HP · context remaining</div>
+      <div>
+        <div className={styles.label}>HP: context left</div>
         <div className={cx(styles.track, styles.empty)} />
         <div className={styles.note}>
           {agent.parentAgentId === null ? "not yet measured" : "not measured for subagents"}
@@ -29,15 +29,15 @@ export function HpBar({ agent }: HpBarProps): JSX.Element {
   const percent = Math.round(left.fraction * 100);
   return (
     <div
-      className={cx(styles.hp, left.isLow && styles.low)}
+      className={cx(left.isLow && styles.low)}
       style={{ "--fill": `${percent}%` } as CSSProperties}
     >
-      <div className={styles.label}>HP · context remaining</div>
+      <div className={styles.label}>HP: context left</div>
       <div className={styles.track}>
         <div className={styles.fill} />
       </div>
       <div className={styles.note}>
-        {percent}% · {tokens(left.tokens)} tokens left
+        {percent}%, {tokens(left.tokens)} tokens
       </div>
     </div>
   );

@@ -10,45 +10,39 @@
  * Not unit-tested — React render; verified live via the stub (PROGRESS.md).
  */
 
-import { type CSSProperties, useState } from "react";
-import { agentColor } from "../../../core/text/agent-color.ts";
+import { useEffect, useRef, useState } from "react";
 import { PLACE_NAMES } from "../../../core/text/place-names.ts";
 import { toolLabel } from "../../../core/text/tool-labels.ts";
 import type { AgentState, JournalEntry, RecentTool } from "../../../core/world.ts";
 import { cx } from "../cx.ts";
-import { AgentDot } from "./AgentDot.tsx";
 import styles from "./AgentFocus.module.css";
 import { HpBar } from "./HpBar.tsx";
 import { Markdown } from "./Markdown.tsx";
 
 interface AgentFocusProps {
   agent: AgentState;
-  onClose: () => void;
 }
 
-export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
+export function AgentFocus({ agent }: AgentFocusProps): JSX.Element {
   const turns = agent.transcript;
+  const lastTurnRef = useRef<HTMLDivElement>(null);
+  const lastSeq = turns.at(-1)?.seq;
+  // A long answer is read from its start.
+  useEffect(() => {
+    lastTurnRef.current?.scrollIntoView({ block: "start" });
+  }, [lastSeq]);
   const [tab, setTab] = useState<"conversation" | "journal">("conversation");
 
   return (
-    <div
-      className={cx("panel", styles.focusPanel)}
-      style={{ "--agent-color": agentColor(agent.id) } as CSSProperties}
-    >
-      <div className={styles.focusHead}>
-        <h2>
-          <AgentDot agentId={agent.id} /> {agent.name} · {agent.agentClass} ·{" "}
-          <span className={`status-${agent.status}`}>{agent.status}</span>
-        </h2>
-        <button onClick={onClose} title="close the focus view">
-          ✕
-        </button>
-      </div>
-
+    <div className={styles.focusPanel}>
       <div className={styles.focusMeta}>
+        <span>{agent.agentClass}</span>
+        <span>·</span>
+        <span className={`status-${agent.status}`}>{agent.status}</span>
+        <span>·</span>
         {agent.status !== "exited" && (
           <>
-            <span className="room">📍 {PLACE_NAMES[agent.location]}</span>
+            <span className="room">{PLACE_NAMES[agent.location]}</span>
             <span>·</span>
           </>
         )}
@@ -67,7 +61,7 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
 
       <div className={styles.focusTools}>
         <div className={styles.focusToolsHead}>
-          <strong>recent tools</strong>
+          <strong>Recent tools</strong>
           {agent.pendingPermissions[0] && (
             <span className="status-blocked">
               ⏸ awaiting {toolLabel(agent.pendingPermissions[0].tool)}
@@ -97,13 +91,13 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
           className={tab === "conversation" ? styles.tabActive : ""}
           onClick={() => setTab("conversation")}
         >
-          conversation
+          Conversation
         </button>
         <button
           className={tab === "journal" ? styles.tabActive : ""}
           onClick={() => setTab("journal")}
         >
-          journal{agent.journal.length > 0 ? ` (${agent.journal.length})` : ""}
+          Journal{agent.journal.length > 0 ? ` (${agent.journal.length})` : ""}
         </button>
       </div>
 
@@ -117,7 +111,11 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
           )}
           {turns.length === 0 && <p className={styles.muted}>No conversation yet.</p>}
           {turns.map((t) => (
-            <div className={cx(styles.turn, t.role === "user" && styles.turnUser)} key={t.seq}>
+            <div
+              className={cx(styles.turn, t.role === "user" && styles.turnUser)}
+              key={t.seq}
+              ref={t.seq === lastSeq ? lastTurnRef : null}
+            >
               <div className={styles.turnRole}>{t.role === "user" ? "you" : agent.name}</div>
               {t.role === "assistant" ? (
                 <Markdown text={t.text} />
@@ -129,6 +127,16 @@ export function AgentFocus({ agent, onClose }: AgentFocusProps): JSX.Element {
         </div>
       ) : (
         <Journal entries={agent.journal} exited={agent.status === "exited"} />
+      )}
+
+      {agent.status !== "exited" && agent.parentAgentId === null && (
+        <button
+          className={styles.end}
+          title="Ends the whole session. The agent leaves the map."
+          onClick={() => window.promptopolis.stopAgent(agent.id)}
+        >
+          End session
+        </button>
       )}
     </div>
   );

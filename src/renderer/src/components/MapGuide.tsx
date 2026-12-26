@@ -1,0 +1,64 @@
+// What everything on the map stands for, and where it comes from.
+
+import styles from "./MapGuide.module.css";
+
+interface Entry {
+  readonly thing: string;
+  readonly meaning: string;
+}
+
+const PLACES: readonly Entry[] = [
+  { thing: "Library", meaning: "Reading and searching" },
+  { thing: "Forge", meaning: "Writing and editing files" },
+  { thing: "Gym", meaning: "Running tests, builds and checks" },
+  { thing: "Harbor", meaning: "Git: commits, pushes and pull requests" },
+  { thing: "Camp", meaning: "Thinking, waiting, and everything else" },
+];
+
+const SIGNS: readonly Entry[] = [
+  { thing: "An island", meaning: "A project you have used with Claude" },
+  { thing: "A person", meaning: "An agent, at the place for the work it is doing" },
+  { thing: "A small person", meaning: "A helper another agent started" },
+  { thing: "A lit place", meaning: "Somebody is working there now" },
+  { thing: "“!” over an agent", meaning: "It needs your answer" },
+  { thing: "“×” over an agent", meaning: "Something it did failed" },
+  { thing: "Rain on the Gym", meaning: "The last test or build an agent ran there failed" },
+  { thing: "An overgrown island", meaning: "Nobody has worked there for 30 days" },
+  { thing: "“1 outside” on a sign", meaning: "A Claude session you started somewhere else" },
+  { thing: "Your ship", meaning: "The island you opened last" },
+];
+
+const CONTROLS: readonly Entry[] = [
+  { thing: "Click an island", meaning: "Sail there" },
+  { thing: "Click an agent", meaning: "Talk to it" },
+  { thing: "Drag or arrow keys", meaning: "Move the map" },
+  { thing: "Scroll, pinch, + and −", meaning: "Zoom" },
+  { thing: "Escape", meaning: "Close what is open, then show the whole sea" },
+];
+
+export function MapGuide(): JSX.Element {
+  return (
+    <div className={styles.guide}>
+      <Section title="Places" entries={PLACES} />
+      <Section title="On the map" entries={SIGNS} />
+      <Section title="Getting around" entries={CONTROLS} />
+      <p>Trees, rocks and flowers are only scenery.</p>
+    </div>
+  );
+}
+
+function Section({ title, entries }: { title: string; entries: readonly Entry[] }): JSX.Element {
+  return (
+    <section>
+      <h3>{title}</h3>
+      <dl>
+        {entries.map(({ thing, meaning }) => (
+          <div key={thing}>
+            <dt>{thing}</dt>
+            <dd>{meaning}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

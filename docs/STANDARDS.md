@@ -139,8 +139,7 @@ split, named `FooProps`). Promptopolis specifics:
 
 - Derived-from-world-state values are **`core/` selectors** — pure, testable, and
   callable from tests without React. Not `useMemo` in a component.
-- Stateful UI behavior (the permission-ask queue, the composer/send flow, the
-  raw-log filter) → custom hooks in `renderer/src/hooks/`.
+- Stateful UI behavior (open asks, messages to agents, the new agent form) → custom hooks in `renderer/src/hooks/`.
 - `App.tsx` is a thin shell wiring hooks to components.
 - **Reach for the existing primitives** — `AgentDot`, `StatusDot`, `cx` — before
   writing a `<span>`/`<div>`.
