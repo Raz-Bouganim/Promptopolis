@@ -18,8 +18,9 @@ each with its own PR:
 
 1. Tasks — a git worktree and branch per task, one task list across islands, each task a boat. A
    copy with unsaved work is never deleted.
-2. Roles and permissions — Worker and Lookout replace the five classes; auto mode, with "Ask me" on
-   client projects and before every push. Auto mode is not tried with a real login yet: test first.
+2. Roles and permissions — Worker and Lookout replace the five classes; each project is "Ask me
+   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode is
+   not tried with a real login yet.
 3. Installed app — opened from the Dock.
 4. Alerts — Mac notifications and a "what's next" key.
 5. Sessions that survive — continue any session after closing the app. Starts after Tasks merges.

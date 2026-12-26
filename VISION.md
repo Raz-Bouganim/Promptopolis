@@ -173,14 +173,15 @@ a Builder could finish a whole task, and handing work between classes was never 
 | Role | Can do | What that buys you |
 |---|---|---|
 | Worker | A whole task: read, change, test, commit | The default. One agent takes a task to the end. |
-| Lookout | Read and search only | It never gets the tools to edit files or run commands. |
+| Lookout | Read and search only | It never gets the tools to edit files or run commands, and MCP tools ask every time. |
 
 A role is still a hard limit, applied before the model sees the option. A saved agent is a set of
 instructions ("review for security"), not another set of limits.
 
-**Permissions.** Agents run in Claude Code's auto mode, where a second model checks each action. On
-client projects they ask you instead, and every push asks you everywhere. Promptopolis doesn't
-offer a mode that skips all checks: one misled agent could reach every project on the machine.
+**Permissions.** You set each project to "Ask me first" or "Auto mode", where a second model checks
+each action. A project you haven't set asks first, and client projects should stay that way. A push
+or a pull request always asks you. Promptopolis doesn't offer a mode that skips all checks: one
+misled agent could reach every project on the machine.
 
 ---
 
