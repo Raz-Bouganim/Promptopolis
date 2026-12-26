@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import type { FoundLink } from "../core/links.ts";
+import { relatedByName } from "../core/related-names.ts";
 
 /** Reaches the packages of a monorepo, such as `packages/ui`. */
 const MANIFEST_DEPTH = 2;
@@ -29,7 +30,12 @@ interface Packages {
 /** Looks for signs that some of these projects belong together. */
 export async function findProjectLinks(projects: readonly string[]): Promise<FoundLink[]> {
   const packages = await Promise.all(projects.map(readPackages));
-  return [...usedPackages(packages), ...nestedProjects(projects)];
+  const named = relatedByName(projects.map((project) => ({ project, name: basename(project) })));
+  return [
+    ...usedPackages(packages),
+    ...nestedProjects(projects),
+    ...named.map((pair) => ({ ...pair, reason: "named" as const })),
+  ];
 }
 
 function usedPackages(packages: readonly Packages[]): FoundLink[] {
