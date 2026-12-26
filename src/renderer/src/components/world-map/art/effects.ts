@@ -77,8 +77,13 @@ export function flag(frame: Frame, cloth: Ramp): Pixels {
   return p.outline();
 }
 
-export function rainCloud(width: number, height: number): Pixels {
-  const [dark, shade, base, light] = RAMPS.storm;
+export const rainCloud = (width: number, height: number): Pixels =>
+  cloud(width, height, RAMPS.storm);
+
+export const mistCloud = (width: number, height: number): Pixels =>
+  cloud(width, height, RAMPS.mist);
+
+function cloud(width: number, height: number, [dark, shade, base, light]: Ramp): Pixels {
   const p = new Pixels(width, height);
   const puffs = [
     [width * 0.2, height * 0.66, height * 0.26],

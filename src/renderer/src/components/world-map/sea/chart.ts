@@ -13,6 +13,7 @@ import { Pixels, type Bitmap } from "../art/pixels.ts";
 import { landOf } from "../island/coast.ts";
 import { Grid } from "../island/grid.ts";
 import type { IslandLayout } from "../island/layout.ts";
+import type { IslandLook, Stage } from "../island/look.ts";
 import { smoothNoise } from "../island/noise.ts";
 import { distanceToSegment, type Point } from "../island/paths.ts";
 import { growPlants, type Plant, type Tree } from "../island/plants.ts";
@@ -31,7 +32,7 @@ export interface ChartIsland {
   readonly layout: IslandLayout;
   /** The top left corner of its picture in the sea. */
   readonly origin: Point;
-  readonly isOvergrown: boolean;
+  readonly look: Pick<IslandLook, "stage">;
 }
 
 /** Sizes and distances are in chart pixels, `origin` is in art pixels. */
@@ -70,13 +71,13 @@ export function drawChart(islands: readonly ChartIsland[]): Chart {
 /** One island's part of the chart. */
 class Plot {
   readonly layout: IslandLayout;
-  readonly isOvergrown: boolean;
+  readonly stage: Stage;
   /** The chart's corner, in the island's own art pixels. */
   readonly corner: Point;
 
-  constructor({ layout, origin, isOvergrown }: ChartIsland, chart: Point) {
+  constructor({ layout, origin, look }: ChartIsland, chart: Point) {
     this.layout = layout;
-    this.isOvergrown = isOvergrown;
+    this.stage = look.stage;
     this.corner = { x: chart.x - origin.x, y: chart.y - origin.y };
   }
 
@@ -106,7 +107,7 @@ class Plot {
 function drawChartIsland(ground: Pixels, shore: Grid, plot: Plot): void {
   const terrain = roughTerrain(shore, plot);
   paintLand(ground, terrain, plot);
-  const places = miniPlaces(plot);
+  const places = plot.stage === "bare" ? [] : miniPlaces(plot);
   const minis = [...places, ...miniTrees(terrain, plot, places)];
   minis.sort((a, b) => a.y - b.y);
   for (const { picture, x, y } of minis) {
@@ -115,9 +116,9 @@ function drawChartIsland(ground: Pixels, shore: Grid, plot: Plot): void {
 }
 
 /** The island's terrain, read from the chart: close enough to put the same trees on it. */
-function roughTerrain(shore: Grid, { layout, corner }: Plot): Terrain {
+function roughTerrain(shore: Grid, { layout, stage, corner }: Plot): Terrain {
   const pier = pierOf(layout);
-  const lines = pathLines(layout, pier);
+  const lines = pathLines(layout, stage, pier);
   const inland = (x: number, y: number): number =>
     CHART_SCALE *
     (shore.at((x - corner.x) / CHART_SCALE - 0.5, (y - corner.y) / CHART_SCALE - 0.5) - 0.5);
@@ -139,7 +140,7 @@ function roughTerrain(shore: Grid, { layout, corner }: Plot): Terrain {
 }
 
 function paintLand(ground: Pixels, terrain: Terrain, plot: Plot): void {
-  const greens = plot.isOvergrown ? oldGrass : grass;
+  const greens = plot.stage === "overgrown" ? oldGrass : grass;
   const colorAt = ({ x, y }: Point, column: number, row: number): Color => {
     const below = y + CHART_SCALE;
     if (terrain.path.at(x, y) < 1) return dirt[2];
@@ -152,8 +153,10 @@ function paintLand(ground: Pixels, terrain: Terrain, plot: Plot): void {
     if (terrain.shore.at(at.x, at.y) > 0) ground.set(x, y, colorAt(at, x, y));
   });
 
-  const gym = plot.toChart(plot.layout.places.gym);
-  ground.disc(gym.x, gym.y - 1, 5, sand[2], 2);
+  if (plot.stage !== "bare") {
+    const gym = plot.toChart(plot.layout.places.gym);
+    ground.disc(gym.x, gym.y - 1, 5, sand[2], 2);
+  }
   const pier = plot.toChart(terrain.pier);
   ground.rect(pier.x - 1, pier.y - 1, 3, 6, (x, y) => {
     if (y === 5) return wood[0];
@@ -185,7 +188,7 @@ function miniPlaces(plot: Plot): Mini[] {
 /** Fewer than on the island itself, so they stay clear of each other and the buildings. */
 function miniTrees(terrain: Terrain, plot: Plot, places: readonly Mini[]): Mini[] {
   const trees: Mini[] = [];
-  for (const plant of growPlants(plot.layout, terrain, plot.isOvergrown)) {
+  for (const plant of growPlants(plot.layout, terrain, plot.stage)) {
     if (!isTree(plant)) continue;
     const { x, y } = plot.toChart(plant);
     const isCrowded =

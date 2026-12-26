@@ -87,6 +87,16 @@ export function noticeBoard(): Pixels {
   return p.rect(5, 9, 6, 6, WHITE).rect(13, 10, 5, 8, gold[3]).rect(20, 9, 4, 5, teal[3]).outline();
 }
 
+export function crate(): Pixels {
+  const p = new Pixels(16, 17);
+  p.rect(1, 1, 14, 5, (_, y) => wood[y === 4 ? 1 : 3]);
+  p.rect(1, 6, 14, 10, (x, y) => {
+    const isFrame = x < 2 || x > 11 || y < 1 || y > 8;
+    return wood[isFrame || (x - y + 20) % 14 < 2 ? 1 : 2];
+  });
+  return p.outline();
+}
+
 export function barrel(): Pixels {
   const p = new Pixels(13, 17);
   p.rect(1, 2, 11, 14, (x, y) => {

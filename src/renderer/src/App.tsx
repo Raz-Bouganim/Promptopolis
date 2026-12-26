@@ -112,6 +112,7 @@ export function App(): JSX.Element {
       <main className={styles.map}>
         <WorldMap
           buildings={town.buildings}
+          unpushed={town.unpushed}
           open={town.open?.project ?? null}
           selectedId={agent?.id ?? null}
           covered={boxHeight > 0 ? boxHeight + BOX_MARGINS : 0}

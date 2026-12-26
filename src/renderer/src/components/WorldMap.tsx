@@ -5,11 +5,13 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 // The page forbids `unsafe-eval`, so this must load before `Application.init()`.
 import "pixi.js/unsafe-eval";
 import { Application } from "pixi.js";
-import { isUntouched, type TownBuilding } from "../../../core/town.ts";
+import { isUntouched, isUnused, type TownBuilding } from "../../../core/town.ts";
+import type { Unpushed } from "../../../core/unpushed.ts";
 import { cx } from "../cx.ts";
 import { useMapGestures } from "../hooks/use-map-gestures.ts";
 import { useNow } from "../hooks/use-now.ts";
 import { IslandSigns } from "./IslandSigns.tsx";
+import type { Stage } from "./world-map/island/look.ts";
 import { LABEL_FONT } from "./world-map/labels.ts";
 import {
   createMapView,
@@ -32,6 +34,7 @@ const ARROW_STEPS: Readonly<Partial<Record<string, readonly [dx: number, dy: num
 
 interface WorldMapProps {
   buildings: readonly TownBuilding[];
+  unpushed: Unpushed;
   /** The project whose island you are on, or `null` for the whole sea. */
   open: string | null;
   selectedId: string | null;
@@ -44,6 +47,7 @@ interface WorldMapProps {
 
 export function WorldMap({
   buildings,
+  unpushed,
   open,
   selectedId,
   covered,
@@ -62,10 +66,10 @@ export function WorldMap({
       ? []
       : [
           {
-            project: b.project,
+            look: { project: b.project, size: b.size, stage: stageOf(b, now) },
             berth: b.berth,
             agents: b.agents,
-            isOvergrown: isUntouched(b, now),
+            unpushed: unpushed[b.project] ?? 0,
             isStormy: b.lastCheck?.ok === false,
           },
         ],
@@ -200,6 +204,11 @@ export function WorldMap({
       )}
     </div>
   );
+}
+
+function stageOf(building: TownBuilding, now: number): Stage {
+  if (isUnused(building)) return "bare";
+  return isUntouched(building, now) ? "overgrown" : "tended";
 }
 
 /** Matches the canvas to its box, and rests while the box is hidden. */

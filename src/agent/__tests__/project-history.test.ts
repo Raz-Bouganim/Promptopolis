@@ -43,8 +43,8 @@ describe("projectsFromSessions", () => {
       { lastModified: 50 },
     ];
     expect(projectsFromSessions(sessions)).toEqual([
-      { path: join(code, "api"), lastUsed: 30 },
-      { path: join(code, "notes"), lastUsed: 20 },
+      { path: join(code, "api"), lastUsed: 30, sessions: 2 },
+      { path: join(code, "notes"), lastUsed: 20, sessions: 1 },
     ]);
   });
 });

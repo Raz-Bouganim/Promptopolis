@@ -35,14 +35,17 @@ export class Archipelago {
   show(models: readonly IslandModel[]): Chart | null {
     const known = new Map(this.isles.map((i) => [i.project, i]));
     this.isles = models.map((model) => {
-      const isle = known.get(model.project) ?? new Isle(model);
-      known.delete(model.project);
+      const { project, size } = model.look;
+      // Everything on an island lies elsewhere once it has grown.
+      const existing = known.get(project)?.look.size === size ? known.get(project) : undefined;
+      if (existing) known.delete(project);
+      const isle = existing ?? new Isle(model);
       isle.show(model);
       return isle;
     });
     for (const gone of known.values()) gone.destroy();
 
-    const wanted = JSON.stringify(this.isles.map((i) => [i.project, i.isOvergrown]));
+    const wanted = JSON.stringify(this.isles.map((i) => i.look));
     if (wanted === this.#charted) return null;
     this.#charted = wanted;
     return this.#chart.chart(this.isles);
@@ -103,13 +106,13 @@ export class Archipelago {
 
   updateCloseUps(
     isInView: (isle: Isle) => boolean,
-    moment: Omit<SceneMoment, "company" | "isStormy">,
+    moment: Omit<SceneMoment, "company" | "unpushed" | "isStormy">,
   ): void {
     for (const isle of this.isles) {
       if (!isle.scene) continue;
-      const { scene, company, isStormy } = isle;
+      const { scene, company, unpushed, isStormy } = isle;
       scene.container.visible = isInView(isle);
-      if (scene.container.visible) scene.update({ ...moment, company, isStormy });
+      if (scene.container.visible) scene.update({ ...moment, company, unpushed, isStormy });
     }
   }
 

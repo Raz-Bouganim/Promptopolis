@@ -241,8 +241,9 @@ export function createMapView(
     const isNamed = here !== null && chartAlpha === 0;
     labels.container.visible = isNamed;
     if (here && isNamed) {
-      const { origin, layout, company } = here;
-      labels.update(layout, company.members, selectedId, ({ x, y }) => ({
+      const { origin, layout, look, company } = here;
+      const places = look.stage === "bare" ? null : layout.places;
+      labels.update(places, company.members, selectedId, ({ x, y }) => ({
         x: (x + origin.x) * zoom + left,
         y: (y + origin.y) * zoom + top,
       }));

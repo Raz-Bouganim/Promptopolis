@@ -18,6 +18,7 @@ import { readPastChecks } from "../agent/past-checks.ts";
 import { findProjectLinks } from "../agent/project-links.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
+import { readUnpushed } from "../agent/unpushed-commits.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
@@ -181,6 +182,7 @@ void app.whenReady().then(() => {
     changeTown((choices) => ({ ...choices, berths: withBerths(choices.berths, paths) })),
   );
   ipcMain.handle(IPC.findLinks, (_evt, projects: string[]) => findProjectLinks(projects));
+  ipcMain.handle(IPC.readUnpushed, (_evt, projects: string[]) => readUnpushed(projects));
   ipcMain.handle(IPC.joinProjects, (_evt, a: string, b: string) =>
     changeTown((choices) => joinProjects(choices, a, b)),
   );

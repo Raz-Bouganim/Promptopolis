@@ -31,8 +31,9 @@ export type ToScreen = (point: Point) => Point;
 
 export interface Labels {
   readonly container: Container;
+  /** @param places - `null` on a bare island */
   update(
-    layout: IslandLayout,
+    places: IslandLayout["places"] | null,
     members: readonly Member[],
     selectedId: string | null,
     toScreen: ToScreen,
@@ -81,7 +82,7 @@ export function createLabels(density: number): Labels {
 
   return {
     container,
-    update(layout, members, selectedId, toScreen) {
+    update(spots, members, selectedId, toScreen) {
       const present = new Set(members.map((m) => m.agent.id));
       for (const [id, label] of names) {
         if (present.has(id)) continue;
@@ -102,7 +103,11 @@ export function createLabels(density: number): Labels {
 
       for (const { place, label } of places) {
         const offset = PLACE_LABELS[place];
-        const spot = layout.places[place];
+        const spot = spots?.[place];
+        if (!spot) {
+          label.visible = false;
+          continue;
+        }
         const { x, y } = toScreen({ x: spot.x + offset.x, y: spot.y + offset.y });
         label.position.set(Math.round(x), Math.round(y - label.height));
         const box = boxOf(label);

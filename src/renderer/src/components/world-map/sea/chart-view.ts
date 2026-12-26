@@ -3,8 +3,8 @@
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { isWaitingForYou } from "../../../../../core/town.ts";
 import type { AgentState } from "../../../../../core/world.ts";
-import { rainCloud } from "../art/effects.ts";
-import { miniCampfire } from "../art/minis.ts";
+import { mistCloud, rainCloud } from "../art/effects.ts";
+import { miniCampfire, miniCrates } from "../art/minis.ts";
 import { helper, lookOf } from "../art/people.ts";
 import type { Company, Member } from "../company.ts";
 import { hash } from "../island/noise.ts";
@@ -33,6 +33,7 @@ const SPREAD: readonly Point[] = [
 export interface ChartedIsland extends ChartIsland {
   readonly company: Company;
   readonly isStormy: boolean;
+  readonly unpushed: number;
 }
 
 export interface ChartView {
@@ -64,6 +65,8 @@ export function createChartView(shelf: TextureShelf): ChartView {
   let land: Water | null = null;
   const figures = new Map<string, Figure>();
   const cloudTexture = shelf.textureOf(rainCloud(48, 22));
+  const mistTexture = shelf.textureOf(mistCloud(MIST_SIZE.x, MIST_SIZE.y));
+  const cratesTexture = shelf.textureOf(miniCrates());
   const fireTexture = shelf.textureOf(miniCampfire());
 
   const markOf = markTextures(shelf);
@@ -138,8 +141,10 @@ export function createChartView(shelf: TextureShelf): ChartView {
       land?.update(elapsed, zoom, alpha);
       glow.clear();
       for (const child of clouds.removeChildren()) child.destroy();
-      for (const { layout, origin, company, isStormy } of islands) {
+      for (const { layout, look, origin, company, isStormy, unpushed } of islands) {
         drawBusyPlaces(glow, clouds, fireTexture, layout, origin, company, elapsed);
+        if (look.stage === "bare") drawMist(clouds, mistTexture, layout, origin, elapsed);
+        else if (unpushed > 0) drawCrates(clouds, cratesTexture, layout, origin);
         if (isStormy) drawStorm(glow, clouds, cloudTexture, layout, origin, elapsed);
       }
       showPeople(islands, elapsed);
@@ -198,6 +203,43 @@ function drawBusyPlaces(
     sprite.position.set(x - 1, y - 2);
     sprites.addChild(sprite);
   }
+}
+
+const MIST_SIZE: Point = { x: 32, y: 15 };
+
+/** Clouds over the middle of an island, in chart pixels. */
+const MIST: readonly Point[] = [
+  { x: -10, y: -9 },
+  { x: 12, y: -3 },
+  { x: -5, y: 8 },
+];
+
+function drawMist(
+  sprites: Container,
+  cloud: Texture,
+  { center }: IslandLayout,
+  origin: Point,
+  elapsed: number,
+): void {
+  const { x, y } = toChart(origin, center);
+  MIST.forEach((spot, i) => {
+    const sprite = new Sprite(cloud);
+    const drift = Math.round(Math.sin(elapsed * 0.25 + i * 2) * 2);
+    sprite.position.set(x + spot.x - (MIST_SIZE.x >> 1) + drift, y + spot.y - (MIST_SIZE.y >> 1));
+    sprites.addChild(sprite);
+  });
+}
+
+function drawCrates(
+  sprites: Container,
+  crates: Texture,
+  { places }: IslandLayout,
+  origin: Point,
+): void {
+  const { x, y } = toChart(origin, places.center);
+  const sprite = new Sprite(crates);
+  sprite.position.set(x + 4, y - 2);
+  sprites.addChild(sprite);
 }
 
 function drawStorm(

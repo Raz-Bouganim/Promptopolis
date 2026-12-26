@@ -53,6 +53,7 @@ export const RAMPS = {
   pink: ramp("8a3f6e", "c4668f", "ea96ab", "ffcfca"),
   cream: ramp("a08a78", "d8c39a", "f6e8c4", "fffaea"),
   iron: ramp("2c2e44", "4d5270", "7f869c", "c3c9d0"),
+  mist: ramp("9fc3cf", "c4dde2", "e6f3f1", "ffffff"),
   storm: ramp("3f4a66", "5d6b86", "8493a8", "b4c0cc"),
 } as const satisfies Record<string, Ramp>;
 

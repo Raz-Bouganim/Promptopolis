@@ -2,9 +2,12 @@
 
 import { Container, Sprite } from "pixi.js";
 import type { Company } from "./company.ts";
+import { createCrates } from "./crates.ts";
 import { createCrew } from "./crew.ts";
 import type { Island } from "./island/draw-island.ts";
+import type { Stage } from "./island/look.ts";
 import type { Point } from "./island/paths.ts";
+import { createMist } from "./mist.ts";
 import { createPlaceLife } from "./place-life.ts";
 import { createRain } from "./rain.ts";
 import { createWater } from "./sea/water.ts";
@@ -13,6 +16,7 @@ import { createTextureShelf } from "./textures.ts";
 export interface SceneMoment {
   readonly company: Company;
   readonly selectedId: string | null;
+  readonly unpushed: number;
   /** The last test or build an agent ran here failed. */
   readonly isStormy: boolean;
   /** Seconds since the map opened. */
@@ -29,7 +33,7 @@ export interface IslandScene {
 }
 
 /** @param origin - the top left corner of the island's picture in the sea */
-export function createIslandScene(island: Island, origin: Point): IslandScene {
+export function createIslandScene(island: Island, stage: Stage, origin: Point): IslandScene {
   const { layout } = island;
   const shelf = createTextureShelf();
   const water = createWater({ origin, coast: island, scale: 1, band: 1 });
@@ -42,22 +46,28 @@ export function createIslandScene(island: Island, origin: Point): IslandScene {
   }
   const life = createPlaceLife(layout, shelf);
   standing.addChild(...life.parts);
+  const crates = createCrates(layout.places.center, shelf);
+  if (stage !== "bare") standing.addChild(crates.container);
+  const mist = stage === "bare" ? createMist(layout.center, shelf) : null;
   const crew = createCrew(shelf, standing);
   const rain = createRain(layout.places.gym, shelf);
 
   const land = new Container();
   land.position.set(origin.x, origin.y);
   land.addChild(crew.tethers, standing, rain.container, crew.marks);
+  if (mist) land.addChild(mist.container);
   const container = new Container();
   container.addChild(water.mesh, land);
 
   return {
     container,
-    update({ company, selectedId, isStormy, elapsed, isStill, zoom }) {
+    update({ company, selectedId, unpushed, isStormy, elapsed, isStill, zoom }) {
       const time = isStill ? 0 : elapsed;
       water.update(time, zoom, 1);
       crew.update(company.members, selectedId, time, isStill);
       life.update(time, company.busyPlaces);
+      crates.update(unpushed);
+      mist?.update(time);
       rain.container.visible = isStormy;
       if (isStormy) rain.update(time);
     },

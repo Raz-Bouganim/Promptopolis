@@ -1,0 +1,46 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { readUnpushed } from "../unpushed-commits.ts";
+
+const code = mkdtempSync(join(tmpdir(), "promptopolis-unpushed-"));
+
+function git(folder: string, ...args: string[]): void {
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+  execFileSync("git", [...identity, ...args], { cwd: folder, stdio: "ignore" });
+}
+
+function repository(name: string): string {
+  const folder = join(code, name);
+  mkdirSync(folder);
+  git(folder, "init");
+  return folder;
+}
+
+const commit = (folder: string): void => git(folder, "commit", "--allow-empty", "-m", "more");
+
+it("counts the commits no remote has, also on a branch that was never pushed", async () => {
+  const server = join(code, "server.git");
+  mkdirSync(server);
+  git(server, "init", "--bare");
+  const shared = repository("shared");
+  git(shared, "remote", "add", "origin", server);
+  commit(shared);
+  git(shared, "push", "origin", "HEAD:main");
+  expect(await readUnpushed([shared])).toEqual({});
+  git(shared, "switch", "-c", "idea");
+  commit(shared);
+  commit(shared);
+  expect(await readUnpushed([shared])).toEqual({ [shared]: 2 });
+});
+
+it("leaves out projects with nowhere to push or nothing to count", async () => {
+  const local = repository("local");
+  commit(local);
+  const empty = repository("empty");
+  const plain = join(code, "plain");
+  mkdirSync(plain);
+  expect(await readUnpushed([local, empty, plain, join(code, "missing")])).toEqual({});
+});

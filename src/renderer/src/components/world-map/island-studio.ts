@@ -1,9 +1,10 @@
 import type { Island } from "./island/draw-island.ts";
 import type { DrawReply, DrawRequest } from "./island/island-worker.ts";
+import type { IslandLook } from "./island/look.ts";
 
 /** Draws islands in the background, one at a time, in the order they are asked for. */
 export interface IslandStudio {
-  draw(project: string, isOvergrown: boolean, done: (island: Island) => void): void;
+  draw(look: IslandLook, done: (island: Island) => void): void;
   close(): void;
 }
 
@@ -21,10 +22,10 @@ export function openStudio(): IslandStudio {
     console.error("[map] an island couldn't be drawn", event.message);
   };
   return {
-    draw(project, isOvergrown, done) {
+    draw(look, done) {
       const id = ++lastId;
       waiting.set(id, done);
-      const request: DrawRequest = { id, project, isOvergrown };
+      const request: DrawRequest = { id, look };
       worker.postMessage(request);
     },
     close: () => worker.terminate(),

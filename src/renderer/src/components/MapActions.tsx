@@ -17,7 +17,8 @@ interface MapActionsProps {
 }
 
 export function MapActions({ town, onNewAgent, onProjects }: MapActionsProps): JSX.Element {
-  const { open, buildings, isLoading, problem, isOutsideKnown, links } = town;
+  const { open, buildings, isLoading, problem, isOutsideKnown, links, unpushed } = town;
+  const toPush = open ? (unpushed[open.project] ?? 0) : 0;
   const suggestions = links.suggested.length;
   return (
     <div className={styles.corner}>
@@ -42,6 +43,11 @@ export function MapActions({ town, onNewAgent, onProjects }: MapActionsProps): J
           </button>
         )}
       </div>
+      {toPush > 0 && (
+        <p>
+          {toPush} {toPush === 1 ? "commit" : "commits"} to push
+        </p>
+      )}
       {open && open.outside.length > 0 && (
         <p>
           Also here, outside Promptopolis:{" "}

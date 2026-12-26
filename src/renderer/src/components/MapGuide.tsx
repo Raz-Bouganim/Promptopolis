@@ -17,11 +17,17 @@ const PLACES: readonly Entry[] = [
 
 const SIGNS: readonly Entry[] = [
   { thing: "An island", meaning: "A project you have used with Claude" },
+  { thing: "A bigger island", meaning: "More Claude sessions: 5 or more, then 25 or more" },
+  { thing: "A bare island in clouds", meaning: "No Claude sessions there yet" },
   { thing: "A person", meaning: "An agent, at the place for the work it is doing" },
   { thing: "A small person", meaning: "A helper another agent started" },
   { thing: "A lit place", meaning: "Somebody is working there now" },
   { thing: "“!” over an agent", meaning: "It needs your answer" },
   { thing: "“×” over an agent", meaning: "Something it did failed" },
+  {
+    thing: "Crates at the Harbor",
+    meaning: "Commits you haven't pushed, one crate each, up to six",
+  },
   { thing: "Rain on the Gym", meaning: "The last test or build an agent ran there failed" },
   { thing: "An overgrown island", meaning: "Nobody has worked there for 30 days" },
   { thing: "“1 outside” on a sign", meaning: "A Claude session you started somewhere else" },

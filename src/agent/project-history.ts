@@ -14,21 +14,33 @@ export async function readProjectHistory(): Promise<ProjectRecord[]> {
 }
 
 export function projectsFromSessions(sessions: readonly PastSession[]): ProjectRecord[] {
-  const lastUsedByFolder = latestBy(
-    sessions.flatMap(({ cwd, lastModified }) => (cwd ? [[cwd, lastModified] as const] : [])),
+  const byFolder = merge(
+    sessions.flatMap(({ cwd, lastModified }) =>
+      cwd ? [{ path: cwd, lastUsed: lastModified, sessions: 1 }] : [],
+    ),
   );
-  const lastUsedByProject = latestBy(
-    [...lastUsedByFolder]
-      .filter(([folder]) => existsSync(folder))
-      .map(([folder, lastUsed]) => [projectRoot(folder), lastUsed] as const),
+  const byProject = merge(
+    byFolder
+      .filter(({ path }) => existsSync(path))
+      .map((record) => ({ ...record, path: projectRoot(record.path) })),
   );
-  return [...lastUsedByProject]
-    .map(([path, lastUsed]) => ({ path, lastUsed }))
-    .sort((a, b) => b.lastUsed - a.lastUsed);
+  return byProject.sort((a, b) => b.lastUsed - a.lastUsed);
 }
 
-function latestBy(entries: readonly (readonly [string, number])[]): Map<string, number> {
-  const latest = new Map<string, number>();
-  for (const [key, time] of entries) latest.set(key, Math.max(time, latest.get(key) ?? 0));
-  return latest;
+/** One record for each path. */
+function merge(records: readonly ProjectRecord[]): ProjectRecord[] {
+  const merged = new Map<string, ProjectRecord>();
+  for (const record of records) {
+    const { path, lastUsed, sessions } = merged.get(record.path) ?? {
+      path: record.path,
+      lastUsed: 0,
+      sessions: 0,
+    };
+    merged.set(path, {
+      path,
+      lastUsed: Math.max(lastUsed, record.lastUsed),
+      sessions: sessions + record.sessions,
+    });
+  }
+  return [...merged.values()];
 }

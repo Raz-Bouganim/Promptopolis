@@ -1,9 +1,9 @@
 import { drawIsland, type Island } from "./draw-island.ts";
+import type { IslandLook } from "./look.ts";
 
 export interface DrawRequest {
   readonly id: number;
-  readonly project: string;
-  readonly isOvergrown: boolean;
+  readonly look: IslandLook;
 }
 
 export interface DrawReply {
@@ -12,6 +12,6 @@ export interface DrawReply {
 }
 
 self.onmessage = ({ data }: MessageEvent<DrawRequest>): void => {
-  const reply: DrawReply = { id: data.id, island: drawIsland(data.project, data.isOvergrown) };
+  const reply: DrawReply = { id: data.id, island: drawIsland(data.look) };
   self.postMessage(reply);
 };

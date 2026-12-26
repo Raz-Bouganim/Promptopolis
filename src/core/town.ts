@@ -4,6 +4,7 @@
 import type { Berths } from "./berths.ts";
 import { mergeChecks, type CheckRun, type Checks } from "./checks.ts";
 import type { LinkChoices } from "./links.ts";
+import { projectSize, type ProjectSize } from "./project-size.ts";
 import { agentList } from "./selectors.ts";
 import { timeAgo } from "./text/duration.ts";
 import { toolTarget } from "./text/tool-labels.ts";
@@ -20,6 +21,8 @@ export interface ProjectRecord {
   readonly path: string;
   /** Epoch ms. */
   readonly lastUsed: number;
+  /** How many of its sessions are in the history. */
+  readonly sessions: number;
 }
 
 /** A Claude Code session running on this computer that Promptopolis didn't start. */
@@ -62,6 +65,7 @@ export interface TownPlace {
   readonly label: string;
   /** Epoch ms, or `null` when no session is known. */
   readonly lastUsed: number | null;
+  readonly size: ProjectSize;
 }
 
 export interface TownBuilding extends TownPlace {
@@ -126,13 +130,14 @@ export function layOutTown(
 
   const known = [...new Set([...history.map((p) => p.path), ...shown])];
   const labels = projectLabels(known);
-  const lastUsed = new Map(history.map((p) => [p.path, p.lastUsed]));
+  const records = new Map(history.map((p) => [p.path, p]));
   const lastChecks = mergeChecks(checks, world.checks);
 
   const place = (project: string): TownPlace => ({
     project,
     label: labels.get(project) ?? project,
-    lastUsed: latestUse(lastUsed.get(project), agentsByProject.get(project) ?? []),
+    lastUsed: latestUse(records.get(project)?.lastUsed, agentsByProject.get(project) ?? []),
+    size: projectSize(records.get(project)?.sessions ?? 0),
   });
   return {
     buildings: known
@@ -155,12 +160,13 @@ export function withOutsideUse(
   history: readonly ProjectRecord[],
   { sessions, readAt }: OutsideReading,
 ): ProjectRecord[] {
-  const lastUsed = new Map(history.map((p) => [p.path, p.lastUsed]));
+  const records = new Map(history.map((p) => [p.path, p]));
   for (const { project, status, startedAt } of sessions) {
     const used = status === "idle" ? startedAt : readAt;
-    lastUsed.set(project, Math.max(used, lastUsed.get(project) ?? 0));
+    const known = records.get(project) ?? { path: project, lastUsed: 0, sessions: 1 };
+    records.set(project, { ...known, lastUsed: Math.max(used, known.lastUsed) });
   }
-  return [...lastUsed].map(([path, time]) => ({ path, lastUsed: time }));
+  return [...records.values()];
 }
 
 export function isEmpty({ agents, outside }: TownBuilding): boolean {
@@ -171,6 +177,11 @@ export function isEmpty({ agents, outside }: TownBuilding): boolean {
 export function isUntouched(building: TownBuilding, now: number): boolean {
   const { lastUsed } = building;
   return isEmpty(building) && lastUsed !== null && now - lastUsed > UNTOUCHED_AFTER_MS;
+}
+
+/** Whether nobody has used a project with Claude Code yet, as far as its history tells. */
+export function isUnused(building: TownBuilding): boolean {
+  return isEmpty(building) && building.lastUsed === null && building.lastCheck === null;
 }
 
 /** What a building has to say in a few words, the most urgent thing first. */
