@@ -1,0 +1,24 @@
+.guide h3 {
+  margin: 12px 0 4px;
+  font: 400 22px/1.1 var(--font-pixel);
+}
+
+.guide dl {
+  margin: 0;
+}
+
+.guide dl > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.guide dt {
+  font-weight: 700;
+}
+
+.guide dd {
+  margin: 0;
+}

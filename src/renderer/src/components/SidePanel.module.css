@@ -1,0 +1,38 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  min-height: 0;
+  border-inline-start: 4px solid var(--ink);
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.panel h2 {
+  margin: 0;
+  font: 400 28px/1 var(--font-pixel);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+}
+
+/* Beside the map this would leave too little of it. */
+@media (max-width: 1180px) {
+  .panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    max-width: 100%;
+  }
+}

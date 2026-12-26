@@ -1,0 +1,39 @@
+.corner {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 60%;
+  pointer-events: none;
+}
+
+.corner h2 {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: #fffaea;
+  font: 400 34px/1 var(--font-pixel);
+  text-overflow: ellipsis;
+  text-shadow:
+    2px 0 var(--ink),
+    -2px 0 var(--ink),
+    0 2px var(--ink),
+    0 -2px var(--ink);
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.corner p {
+  margin: 0;
+  padding: 8px 12px;
+  background: #fffaea;
+  color: var(--ink);
+}

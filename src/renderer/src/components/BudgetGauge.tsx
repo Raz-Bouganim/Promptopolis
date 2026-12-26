@@ -42,7 +42,7 @@ export function BudgetGauge({ world }: BudgetGaugeProps): JSX.Element | null {
   if (!budget) return null;
 
   return (
-    <div className={cx("panel", styles.panel)}>
+    <div className={styles.panel}>
       <div className={styles.header}>
         <h2>Budget</h2>
         {budget.status !== "allowed" && (

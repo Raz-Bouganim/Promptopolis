@@ -8,6 +8,7 @@ import { lengthOf, type Point } from "./island/paths.ts";
 import type { Isle, IslandModel } from "./isle.ts";
 import { createLabels } from "./labels.ts";
 import { createChartView } from "./sea/chart-view.ts";
+import { createSmallMap } from "./sea/small-map.ts";
 import { createShipView } from "./sea/ship-view.ts";
 import { pointAlong, seaRoute } from "./sea/voyage.ts";
 import { createWater } from "./sea/water.ts";
@@ -41,6 +42,8 @@ export interface MapEvents {
 export interface MapView {
   show(state: MapState): void;
   resize(width: number, height: number): void;
+  /** CSS pixels at the bottom of the canvas that something else covers. */
+  cover(bottom: number): void;
   zoom(direction: 1 | -1, anchor?: Point): void;
   pinch(factor: number, anchor: Point): void;
   settle(): void;
@@ -48,6 +51,8 @@ export interface MapView {
   click(point: Point): void;
   /** Whether a click there would do something. */
   isClickable(point: Point): boolean;
+  /** @param share - a point of the small map, from 0 to 1 */
+  clickSmallMap(share: Point): void;
   destroy(): void;
 }
 
@@ -61,7 +66,16 @@ interface Voyage {
   isUnwatched: boolean;
 }
 
-export function createMapView(app: Application, isStill: boolean, events: MapEvents): MapView {
+export interface MapOptions {
+  readonly isStill: boolean;
+  readonly smallMap: HTMLCanvasElement;
+}
+
+export function createMapView(
+  app: Application,
+  { isStill, smallMap: canvas }: MapOptions,
+  events: MapEvents,
+): MapView {
   const density = app.renderer.resolution;
   const camera = createCamera();
   const shelf = createTextureShelf();
@@ -72,6 +86,7 @@ export function createMapView(app: Application, isStill: boolean, events: MapEve
   const world = new Container();
   world.addChild(openSea.mesh, sea.closeUps, chart.container, ship.container);
   const labels = createLabels(density);
+  const smallMap = createSmallMap(canvas);
   app.stage.addChild(world, labels.container);
 
   /** The island you are on. The ship stays at the last one while you look at the sea. */
@@ -233,12 +248,17 @@ export function createMapView(app: Application, isStill: boolean, events: MapEve
       }));
     }
     placeSigns(chartAlpha > 0.5);
+    if (here) {
+      const radius = { x: (end.x - corner.x) / 2, y: (end.y - corner.y) / 2 };
+      const center = { x: corner.x + radius.x, y: corner.y + radius.y };
+      smallMap.update({ center, radius }, sea.dots());
+    }
     app.ticker.maxFPS = voyage || isHeld || camera.isFlying() ? LIVELY_FPS : CALM_FPS;
   };
   app.ticker.add(tick);
 
   const showIslands = (models: readonly IslandModel[]): void => {
-    const isLandNew = sea.show(models);
+    const land = sea.show(models);
     const isGone = (isle: Isle | null): boolean => isle !== null && !sea.isles.includes(isle);
     if (voyage && isGone(voyage.to)) voyage = null;
     if (isGone(harbor)) harbor = null;
@@ -247,8 +267,9 @@ export function createMapView(app: Application, isStill: boolean, events: MapEve
       isFramed = true;
     }
     const extent = sea.extent();
-    if (!isLandNew || !extent) return;
+    if (!land || !extent) return;
     camera.setSea(extent);
+    smallMap.chart(land, extent);
     if (isFramed && !voyage) camera.place(restingView());
   };
 
@@ -283,6 +304,7 @@ export function createMapView(app: Application, isStill: boolean, events: MapEve
       camera.resize(width, height, density);
       if (isFramed && !voyage) camera.place(restingView());
     },
+    cover: (bottom) => camera.cover(bottom),
     zoom(direction, anchor) {
       if (direction === 1 && !anchor && !here && harbor) {
         events.onOpen(harbor.project);
@@ -319,6 +341,10 @@ export function createMapView(app: Application, isStill: boolean, events: MapEve
       if (isle) events.onOpen(isle.project);
     },
     isClickable: (point) => agentAt(point) !== null || targetAt(point) !== null,
+    clickSmallMap(share) {
+      const isle = sea.isleNear(smallMap.toSea(share));
+      if (isle && isle !== here) events.onOpen(isle.project);
+    },
     destroy() {
       app.ticker.remove(tick);
       sea.destroy();

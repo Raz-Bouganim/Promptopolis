@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { answerText, questionsIn, type Question } from "../../../core/questions.ts";
-import type { PermissionAskEnvelope } from "../../../shared/ipc.ts";
+import type { ToolInput } from "../../../core/events.ts";
 import type { AskReply } from "../../../shared/permissions.ts";
-import { Dialog } from "./Dialog.tsx";
-import styles from "./QuestionDialog.module.css";
+import styles from "./QuestionForm.module.css";
 
-interface QuestionDialogProps {
-  ask: PermissionAskEnvelope;
-  /** How many more asks are queued behind this one. */
-  waiting: number;
+interface QuestionFormProps {
+  input: ToolInput;
   onAnswer: (reply: AskReply) => void;
 }
 
@@ -20,9 +17,9 @@ interface Draft {
 const EMPTY: Draft = { picked: [], other: "" };
 
 /** An agent's questions, answered in one go. */
-export function QuestionDialog({ ask, waiting, onAnswer }: QuestionDialogProps): JSX.Element {
+export function QuestionForm({ input, onAnswer }: QuestionFormProps): JSX.Element {
   const [drafts, setDrafts] = useState<Readonly<Record<string, Draft>>>({});
-  const questions = questionsIn(ask.ask.input);
+  const questions = questionsIn(input);
 
   const answers = Object.fromEntries(
     questions.map((q) => {
@@ -33,34 +30,29 @@ export function QuestionDialog({ ask, waiting, onAnswer }: QuestionDialogProps):
   const isComplete = Object.values(answers).every((a) => a !== "");
 
   return (
-    <Dialog waiting={waiting}>
-      <h2>
-        {ask.ask.agentName} has {questions.length === 1 ? "a question" : "some questions"}
-      </h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (isComplete) onAnswer({ decision: "allow_once", answers });
-        }}
-      >
-        {questions.map((q) => (
-          <QuestionField
-            key={q.text}
-            question={q}
-            draft={drafts[q.text] ?? EMPTY}
-            onChange={(draft) => setDrafts((d) => ({ ...d, [q.text]: draft }))}
-          />
-        ))}
-        <div className={styles.actions}>
-          <button type="submit" disabled={!isComplete}>
-            Answer
-          </button>
-          <button type="button" onClick={() => onAnswer({ decision: "refuse" })}>
-            Skip
-          </button>
-        </div>
-      </form>
-    </Dialog>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (isComplete) onAnswer({ decision: "allow_once", answers });
+      }}
+    >
+      {questions.map((q) => (
+        <QuestionField
+          key={q.text}
+          question={q}
+          draft={drafts[q.text] ?? EMPTY}
+          onChange={(draft) => setDrafts((d) => ({ ...d, [q.text]: draft }))}
+        />
+      ))}
+      <div className={styles.actions}>
+        <button type="submit" className="primary" disabled={!isComplete}>
+          Answer
+        </button>
+        <button type="button" onClick={() => onAnswer({ decision: "refuse" })}>
+          Skip
+        </button>
+      </div>
+    </form>
   );
 }
 

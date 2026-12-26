@@ -44,7 +44,7 @@ export type ToolVerdict =
 export const COMMON_TOOLS: readonly string[] = ["AskUserQuestion", "Skill", "ToolSearch"];
 
 /** One agent class. `name` is the label used everywhere (roster files, the
- *  composer, event logs). */
+ *  new agent form, event logs). */
 export interface AgentClassPolicy {
   readonly name: string;
   /** What it is for, in a few words. */

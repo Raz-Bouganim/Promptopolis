@@ -1,27 +1,27 @@
 .add {
-  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 160px;
-  margin-top: 8px;
-  overflow-y: auto;
+.add h3 {
+  margin: 0;
+  font: 400 22px/1.1 var(--font-pixel);
 }
 
 .project {
   display: flex;
+  justify-content: space-between;
   gap: 8px;
-  background: var(--surface-bg);
-  border-color: var(--border);
+  text-align: start;
 }
 
 .label {
-  color: var(--fg-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .used {
   color: var(--fg-muted);
+  font: 500 14px/1.6 var(--font-text);
 }

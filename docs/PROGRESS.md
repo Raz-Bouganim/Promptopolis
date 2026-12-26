@@ -28,7 +28,7 @@ World plan Raz approved on 2026-12-23:
    code. **Under way**, in four PRs: (a) go inside a project and see its island, agents walking;
    (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
    list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
-   crates for commits to push. (a) and (b) are done, (c) is **next**.
+   crates for commits to push. (a), (b) and (c) are done, (d) is **next**.
 7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
@@ -42,13 +42,14 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   typecheck + lint (`--max-warnings 0`) + format:check + test; run before every commit.
   `npm run lint:fix` / `npm run format` autofix. `eslint.config.js` carries the import-boundary
   table and a few tuned rules (comments explain each).
-- The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
-  WorldMap + `world-map/` render helpers, IslandSigns, ProjectLinks, AddProject, StatusDot, AgentFocus,
-  Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, OutsideSessions, AgentDot — each `.tsx` with a
-  co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
-  use-town, use-map-gestures) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
-  **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
-  panel beside the text world view: `use-town.ts` holds the town and
+- The renderer is `src/renderer/src/`: `App.tsx` (thin shell: what is selected, what is
+  open) + `components/`, each `.tsx` with a co-located `*.module.css`, + `hooks/` +
+  `styles/global.css` (tokens, buttons and fields, `.room`/`.status-*`, imported **before** any
+  component module in `main.tsx` so modules can override). `Crew` is the column beside the map.
+  Over the map lie `MapActions` and one box: `DialogueBox` (with `AskForm`, `QuestionForm` or
+  `MessageForm`) or `NewAgentForm`. `SidePanel` holds the conversation (`AgentFocus`), `RawLog`,
+  the projects or `MapGuide`. `.paper` is the cream surface: it redefines the color tokens.
+  A new thing on the map needs its line in `MapGuide`. `use-town.ts` holds the town and
   which island is open (`null` = the whole sea). `WorldMap` shows both, on one canvas; `IslandSigns` puts a DOM
   button over each island, and is a plain list of projects when there is no WebGL.
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
@@ -57,6 +58,7 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   island from its path (layout, coast, ground, scenery), also without Pixi; beside them,
   `map-view.ts` ties the camera, the islands, the ship and the labels together, `archipelago.ts` keeps
   every `isle.ts`, `sea/water.ts` is the water shader, `sea/chart.ts` draws the whole sea small,
+  `sea/small-map.ts` draws the map in the corner,
   `sea/geography.ts` and `sea/voyage.ts` say where islands lie and how the ship sails (pure), `crew.ts` draws agents and `walk.ts` moves them (pure).
 - To see the map in the cloud, Chromium and Electron need software WebGL:
   `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
@@ -96,6 +98,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Island map, part 3, the frame: a crew list with whoever needs you first, a dialogue box
+  over the map to answer, message, interrupt or start agents, a small map, a map guide, and side
+  panels for the conversation, the event log and projects. Asks no longer open a modal dialog: closing one
+  leaves the agent waiting in the crew list. The composer bar and the two-column layout are gone.
 - **2026-12-24** — Island map, part 2: every project is an island in one sea, with a sign saying who needs
   you, what failed, or when it was last used. Click one to sail there, zoom out for the whole
   sea. It replaces the town cards; adding, hiding and linking projects stay below the map.

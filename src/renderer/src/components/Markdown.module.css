@@ -22,16 +22,16 @@
 }
 
 .h1 {
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .h2 {
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .h3,
 .h4 {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--fg-heading);
 }
 
@@ -49,7 +49,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: 3px;
   padding: 0 3px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .pre {
@@ -82,7 +82,7 @@
 }
 
 .link {
-  color: var(--status-idle);
+  color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
 }
@@ -94,7 +94,7 @@
 
 .table {
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .table th,

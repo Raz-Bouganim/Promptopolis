@@ -1,22 +1,8 @@
 .focusPanel {
-  flex: 0 1 auto;
-  max-height: 55%;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  border-color: var(--border-focus);
-  /* ties the whole detail view to the agent's identity colour */
-  border-left: 3px solid var(--agent-color, var(--border-focus));
-}
-
-.focusHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.focusHead button {
-  padding: 2px 8px;
+  min-height: 0;
 }
 
 .focusMeta {
@@ -40,9 +26,7 @@
 
 .focusTools strong {
   color: var(--fg-dim);
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 14px;
 }
 
 .toolTrail {
@@ -102,16 +86,13 @@
 }
 
 .focusTabs button {
-  padding: 3px 10px;
-  font-size: 11px;
   background: transparent;
-  border-color: var(--border-subtle);
+  box-shadow: none;
   color: var(--fg-dim);
 }
 
 .focusTabs button.tabActive {
-  background: var(--btn-bg);
-  border-color: var(--border-strong);
+  background: var(--selected-bg);
   color: inherit;
 }
 
@@ -128,9 +109,7 @@
 }
 
 .journalTurnHead {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 14px;
   color: var(--fg-dim);
   margin-bottom: 4px;
 }
@@ -180,9 +159,7 @@
 }
 
 .turnRole {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 14px;
   color: var(--fg-dim);
   margin-bottom: 2px;
 }
@@ -202,4 +179,9 @@
 
 .muted {
   color: var(--fg-muted);
+}
+
+.end {
+  align-self: start;
+  margin-top: 12px;
 }
