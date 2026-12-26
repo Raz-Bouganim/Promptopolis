@@ -20,7 +20,7 @@ export function createRain(gym: Point, shelf: TextureShelf): Rain {
   container.position.set(gym.x, gym.y);
   const drops = new Graphics();
   container.addChild(drops);
-  const cloud = shelf.textureOf(rainCloud());
+  const cloud = shelf.textureOf(rainCloud(64, 28));
   const clouds = [-74, 0].map((x, i) => {
     const sprite = new Sprite(cloud);
     sprite.position.set(x, -104 - i * 6);

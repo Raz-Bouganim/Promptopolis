@@ -19,6 +19,7 @@ import { findProjectLinks } from "../agent/project-links.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
+import { withBerths } from "../core/berths.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
 import {
   IPC,
@@ -178,6 +179,9 @@ void app.whenReady().then(() => {
     changeTown((choices) => addProject(choices, path)),
   );
   ipcMain.handle(IPC.chooseProjectFolder, chooseProjectFolder);
+  ipcMain.handle(IPC.placeProjects, (_evt, paths: string[]) =>
+    changeTown((choices) => ({ ...choices, berths: withBerths(choices.berths, paths) })),
+  );
   ipcMain.handle(IPC.findLinks, (_evt, projects: string[]) => findProjectLinks(projects));
   ipcMain.handle(IPC.joinProjects, (_evt, a: string, b: string) =>
     changeTown((choices) => joinProjects(choices, a, b)),

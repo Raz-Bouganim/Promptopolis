@@ -1,9 +1,9 @@
-import type { Pixels } from "../art/pixels.ts";
+import type { Bitmap, Pixels } from "../art/pixels.ts";
 import type { Point } from "./paths.ts";
 
 /** Something standing on the island. */
 export interface Thing extends Point {
-  readonly sprite: Pixels;
+  readonly sprite: Bitmap;
   readonly shadow: Shadow;
 }
 

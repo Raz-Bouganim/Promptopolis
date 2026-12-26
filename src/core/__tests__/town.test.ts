@@ -7,6 +7,7 @@ import {
   RECENT_PROJECT_LIMIT,
   UNTOUCHED_AFTER_MS,
   addProject,
+  buildingNews,
   hideProject,
   isUntouched,
   layOutTown,
@@ -161,6 +162,50 @@ describe("a building's last check", () => {
 
     const newer = check(true, "2026-09-08T10:00:00.000Z");
     expect(lastChecks({ ...initialWorld(), checks: { "/p1": newer } })).toEqual([newer, null]);
+  });
+});
+
+describe("buildingNews", () => {
+  const NOW = Date.parse("2026-09-10T10:00:00Z");
+  const building = layOutTown(
+    world(
+      spawn(1, "a", "/p"),
+      ev({ seq: 2, agentId: "a", kind: "tool.started", toolCallId: "t", tool: "Read", input: {} }),
+    ),
+    { history: [] },
+    NO_CHOICES,
+  ).buildings[0]!;
+  const agent = building.agents[0]!;
+  const failed: CheckRun = { command: "npm test", ok: false, at: "2026-09-10T09:00:00Z" };
+  const quiet = {
+    ...building,
+    agents: [],
+    busy: 0,
+    lastUsed: NOW - 3 * 24 * 60 * 60 * 1000,
+  };
+
+  it("puts an agent that needs you before everything else", () => {
+    const blocked = { ...agent, status: "blocked" as const };
+    const one = { ...building, agents: [blocked], needsAttention: 1, lastCheck: failed };
+    expect(buildingNews(one, NOW)).toEqual({ kind: "attention", text: "a needs you" });
+    const two = { ...one, agents: [blocked, blocked], needsAttention: 2 };
+    expect(buildingNews(two, NOW).text).toBe("2 need you");
+  });
+
+  it("puts a failed check before the agents at work", () => {
+    expect(buildingNews({ ...building, lastCheck: failed }, NOW)).toEqual({
+      kind: "failed",
+      text: "npm test failed",
+    });
+    expect(buildingNews({ ...building, lastCheck: { ...failed, ok: true } }, NOW).text).toBe(
+      "1 working",
+    );
+  });
+
+  it("says when an empty building was last used", () => {
+    expect(buildingNews(quiet, NOW).text).toBe("used 3d ago");
+    expect(buildingNews({ ...quiet, lastUsed: null }, NOW).text).toBe("no sessions yet");
+    expect(buildingNews({ ...quiet, idle: 2 }, NOW).text).toBe("2 idle");
   });
 });
 

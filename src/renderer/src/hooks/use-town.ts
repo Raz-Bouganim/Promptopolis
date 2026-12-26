@@ -77,6 +77,17 @@ export function useTown(world: WorldState): TownModel {
   const town = layOutTown(world, { history, outside: outside?.sessions ?? [], checks }, choices);
   const projects = town.buildings.map((b) => b.project);
 
+  const homeless = JSON.stringify(
+    town.buildings.filter((b) => b.berth === null).map((b) => b.project),
+  );
+  useEffect(() => {
+    if (isLoading || homeless === "[]") return;
+    window.promptopolis
+      .placeProjects(JSON.parse(homeless) as string[])
+      .then(setChoices)
+      .catch(() => setProblem("Some islands couldn't be given a place."));
+  }, [isLoading, homeless]);
+
   // The array is new on every render; the paths in it rarely change.
   const projectList = JSON.stringify(projects);
   useEffect(() => {

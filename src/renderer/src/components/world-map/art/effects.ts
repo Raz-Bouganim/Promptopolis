@@ -77,9 +77,7 @@ export function flag(frame: Frame, cloth: Ramp): Pixels {
   return p.outline();
 }
 
-export function rainCloud(): Pixels {
-  const width = 64;
-  const height = 28;
+export function rainCloud(width: number, height: number): Pixels {
   const [dark, shade, base, light] = RAMPS.storm;
   const p = new Pixels(width, height);
   const puffs = [

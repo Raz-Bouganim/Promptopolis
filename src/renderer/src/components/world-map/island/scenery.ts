@@ -5,7 +5,7 @@ import * as props from "../art/props.ts";
 import { pierPosts } from "./ground.ts";
 import type { IslandLayout } from "./layout.ts";
 import type { Point } from "./paths.ts";
-import { growPlants } from "./plants.ts";
+import { drawPlant, growPlants } from "./plants.ts";
 import type { Terrain } from "./terrain.ts";
 import { pictureBook, standing, type Picture, type Thing } from "./thing.ts";
 
@@ -21,7 +21,14 @@ export function placeScenery(
   const picture = pictureBook();
   return [
     ...placeBuildings(layout, terrain, isOvergrown, picture),
-    ...growPlants(layout, terrain, isOvergrown, picture),
+    ...growPlants(layout, terrain, isOvergrown).map((plant) => {
+      const { kind, leaves, variant, x, y } = plant;
+      return standing(
+        picture(`${kind}-${leaves}-${variant}`, () => drawPlant(plant)),
+        x,
+        y,
+      );
+    }),
   ];
 }
 

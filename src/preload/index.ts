@@ -54,6 +54,8 @@ const bridge: PromptopolisBridge = {
 
   chooseProjectFolder: () => ipcRenderer.invoke(IPC.chooseProjectFolder),
 
+  placeProjects: (paths) => ipcRenderer.invoke(IPC.placeProjects, paths),
+
   findLinks: (projects) => ipcRenderer.invoke(IPC.findLinks, projects),
   joinProjects: (a, b) => ipcRenderer.invoke(IPC.joinProjects, a, b),
   separateProjects: (a, b) => ipcRenderer.invoke(IPC.separateProjects, a, b),

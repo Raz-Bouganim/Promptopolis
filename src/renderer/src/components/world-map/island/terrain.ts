@@ -1,62 +1,64 @@
-import { drawCoast } from "./coast.ts";
-import { Grid } from "./grid.ts";
+import { drawCoast, steppedLand } from "./coast.ts";
+import { Grid, type Field } from "./grid.ts";
 import type { IslandLayout } from "./layout.ts";
 import { smoothNoise } from "./noise.ts";
 import { distanceToSegment, type Point } from "./paths.ts";
 
-const PATH_HALF_WIDTH = 5;
+export const PATH_HALF_WIDTH = 5;
 const OFF_PATH = 99;
 const PATH_REACH = 30;
 
 export interface Terrain {
   /** Pixels to the shore: positive on land. */
-  readonly shore: Grid;
+  readonly shore: Field;
   /** Pixels to the edge of the nearest path: negative on it, 99 far from any. */
-  readonly path: Grid;
+  readonly path: Field;
   /** The land end of the pier. */
   readonly pier: Point;
   isGrass(x: number, y: number): boolean;
 }
 
-export function shapeTerrain(layout: IslandLayout): Terrain {
+export function shapeTerrain(layout: IslandLayout): Terrain & { readonly shore: Grid } {
   const shore = drawCoast(layout);
-  const { center: harbor } = layout.places;
-  const landing = { x: harbor.x - 10, y: harbor.y + 10 };
-  const pier = findPier(shore, { x: harbor.x - 16, y: harbor.y + 8 });
-
+  const pier = pierOf(layout);
   const path = new Grid(layout.width, layout.height, OFF_PATH);
-  const middle = { x: pier.x, y: (landing.y + pier.y) / 2 };
-  for (const line of [...Object.values(layout.paths), [landing, middle, pier]]) {
-    drawPath(path, line);
-  }
-
-  const grass = drawGrass(shore, layout.seed % 9973);
-  return {
-    shore,
-    path,
-    pier,
-    isGrass: (x, y) => grass.at(x, y) > 0,
-  };
+  for (const line of pathLines(layout, pier)) drawPath(path, line);
+  const grass = drawGrass(shore, layout.seed);
+  return { shore, path, pier, isGrass: (x, y) => grass.at(x, y) > 0 };
 }
 
-/** Positive where grass grows: inland of a beach of uneven width. */
-function drawGrass(shore: Grid, shift: number): Grid {
+/** Where the land ends in front of the harbor. */
+export function pierOf(layout: IslandLayout): Point {
+  const land = steppedLand(layout);
+  const { center: harbor } = layout.places;
+  const x = harbor.x - 16;
+  let y = harbor.y + 8;
+  while (land(x, y) > 0 && y < layout.height - 50) y++;
+  return { x, y };
+}
+
+/** Every path on the island, the one to the pier included. */
+export function pathLines({ places, paths }: IslandLayout, pier: Point): (readonly Point[])[] {
+  const landing = { x: places.center.x - 10, y: places.center.y + 10 };
+  const middle = { x: pier.x, y: (landing.y + pier.y) / 2 };
+  return [...Object.values(paths), [landing, middle, pier]];
+}
+
+/** How far the beach reaches inland; it is uneven. */
+export function beachWidth(x: number, y: number, seed: number): number {
+  return 11 + (smoothNoise(x / 30 + (seed % 9973), y / 30, 21) - 0.5) * 12;
+}
+
+/** Positive where grass grows. */
+function drawGrass(shore: Grid, seed: number): Grid {
   const grass = new Grid(shore.width, shore.height);
   for (let y = 0; y < shore.height; y++) {
     for (let x = 0; x < shore.width; x++) {
       const inland = shore.at(x, y);
-      if (inland <= 0) continue;
-      const beach = 11 + (smoothNoise(x / 30 + shift, y / 30, 21) - 0.5) * 12;
-      grass.cells[y * shore.width + x] = inland - beach;
+      if (inland > 0) grass.cells[y * shore.width + x] = inland - beachWidth(x, y, seed);
     }
   }
   return grass;
-}
-
-function findPier(shore: Grid, { x, y }: Point): Point {
-  let row = y;
-  while (shore.at(x, row) > 0 && row < shore.height - 50) row++;
-  return { x, y: row };
 }
 
 function drawPath(path: Grid, line: readonly Point[]): void {

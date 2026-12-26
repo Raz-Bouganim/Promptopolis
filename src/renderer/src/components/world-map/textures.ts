@@ -1,14 +1,14 @@
 import { BufferImageSource, Texture } from "pixi.js";
-import type { Pixels } from "./art/pixels.ts";
+import type { Bitmap } from "./art/pixels.ts";
 
 /** Hands out one texture per picture and frees them all at once. */
 export interface TextureShelf {
-  textureOf(picture: Pixels): Texture;
+  textureOf(picture: Bitmap): Texture;
   destroy(): void;
 }
 
 export function createTextureShelf(): TextureShelf {
-  const textures = new Map<Pixels, Texture>();
+  const textures = new Map<Bitmap, Texture>();
   return {
     textureOf(picture) {
       const existing = textures.get(picture);
@@ -25,7 +25,7 @@ export function createTextureShelf(): TextureShelf {
 }
 
 export function pictureSource(
-  { width, height, data }: Pixels,
+  { width, height, data }: Bitmap,
   scaleMode: "nearest" | "linear",
 ): BufferImageSource {
   return new BufferImageSource({

@@ -1,19 +1,26 @@
 import type { Point } from "./island/paths.ts";
+import { CHART_SCALE } from "./sea/chart.ts";
 
-/** Whole-pixel zooms offered above the one that fits the island. */
+/** Close-up zooms, in CSS pixels to one art pixel. */
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 5];
 const MAX_ZOOM = 6;
+/** Zooms below this show the chart. */
+export const CHART_ZOOM = 0.8;
+/** The size of a chart pixel, in CSS pixels. It always covers whole screen pixels. */
+const SMALLEST_CHART_PIXEL = 1.5;
+const LARGEST_CHART_PIXEL = 5;
 /** Letting a bit of coast run off the canvas beats dropping to a much smaller zoom. */
 const FIT_TOLERANCE = 1.12;
-const GLIDE_SECONDS = 0.35;
+const STEP_SECONDS = 0.35;
 /** The share of the way covered each second grows with this. */
 const FOLLOW_RATE = 5;
 
-interface View extends Point {
+export interface View extends Point {
+  /** CSS pixels to one art pixel. */
   readonly zoom: number;
 }
 
-export interface Subject {
+export interface Extent {
   readonly center: Point;
   readonly radius: Point;
 }
@@ -21,8 +28,13 @@ export interface Subject {
 export interface Camera {
   /** Tells the camera the canvas size in CSS pixels, and how many screen pixels each one has. */
   resize(width: number, height: number, density: number): void;
-  /** Shows a whole island. */
-  frame(subject: Subject): void;
+  /** Tells the camera what there is to see. It never leaves this. */
+  setSea(sea: Extent): void;
+  /** All of the sea, or as much as fits around a point. */
+  seaView(around?: Point): View;
+  islandView(island: Extent): View;
+  place(view: View): void;
+  flyTo(view: View, seconds: number): void;
   /** One zoom level in (1) or out (-1), keeping the point at `anchor` still. */
   step(direction: 1 | -1, anchor?: Point): void;
   /** Zooms freely by a factor; `settle` then rests it on whole pixels. */
@@ -30,9 +42,10 @@ export interface Camera {
   settle(): void;
   /** Moves the picture by CSS pixels. */
   drag(dx: number, dy: number): void;
-  /** Drifts towards a point, as far as the zoom leaves room to move. */
-  follow(point: Point, seconds: number): void;
+  /** Drifts towards a point on an island, but no further than its shores. */
+  follow(point: Point, island: Extent, seconds: number): void;
   advance(seconds: number, isStill: boolean): void;
+  isFlying(): boolean;
   /** The view, moved to whole screen pixels so the art never shimmers. */
   current(): View & { readonly left: number; readonly top: number };
 }
@@ -40,32 +53,40 @@ export interface Camera {
 const clamp = (value: number, low: number, high: number): number =>
   low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value));
 
+/** Between two views, with the zoom changing evenly to the eye. */
+export function blendViews(from: View, to: View, share: number): View {
+  return {
+    x: from.x + (to.x - from.x) * share,
+    y: from.y + (to.y - from.y) * share,
+    zoom: from.zoom * (to.zoom / from.zoom) ** share,
+  };
+}
+
 export function createCamera(): Camera {
   let canvas = { width: 1, height: 1, density: 1 };
-  let subject: Subject = { center: { x: 0, y: 0 }, radius: { x: 1, y: 1 } };
+  let sea: Extent = { center: { x: 0, y: 0 }, radius: { x: 1, y: 1 } };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  let glide: { from: View; to: View; progress: number } | null = null;
+  let flight: { from: View; to: View; seconds: number; progress: number } | null = null;
 
   const onWholePixels = (zoom: number): number =>
     Math.max(1, Math.round(zoom * canvas.density)) / canvas.density;
 
-  const fitZoom = (): number => {
-    const room = Math.min(
-      canvas.width / (subject.radius.x * 2.05),
-      canvas.height / (subject.radius.y * 2.15),
-    );
-    return Math.max(1, Math.floor(room * FIT_TOLERANCE * canvas.density)) / canvas.density;
+  const seaZoom = (): number => {
+    const room = Math.min(canvas.width / sea.radius.x, canvas.height / sea.radius.y) / 2;
+    const pixel = Math.floor(room * CHART_SCALE * canvas.density + 0.04);
+    const largest = Math.floor(LARGEST_CHART_PIXEL * canvas.density);
+    const smallest = Math.ceil(SMALLEST_CHART_PIXEL * canvas.density);
+    return clamp(pixel, smallest, largest) / canvas.density / CHART_SCALE;
   };
 
-  const levels = (): number[] => {
-    const fit = fitZoom();
-    return [fit, ...new Set(ZOOM_LEVELS.map(onWholePixels).filter((z) => z > fit))];
-  };
+  const levels = (): [number, ...number[]] => [
+    seaZoom(),
+    ...new Set(ZOOM_LEVELS.map(onWholePixels)),
+  ];
 
-  const within = ({ x, y, zoom }: View): View => {
-    const { center, radius } = subject;
-    const roomX = Math.max(0, radius.x * 1.25 - canvas.width / zoom / 2);
-    const roomY = Math.max(0, radius.y * 1.35 - canvas.height / zoom / 2);
+  const within = ({ x, y, zoom }: View, { center, radius } = sea): View => {
+    const roomX = Math.max(0, radius.x - canvas.width / zoom / 2);
+    const roomY = Math.max(0, radius.y - canvas.height / zoom / 2);
     return {
       x: clamp(x, center.x - roomX, center.x + roomX),
       y: clamp(y, center.y - roomY, center.y + roomY),
@@ -85,68 +106,67 @@ export function createCamera(): Camera {
 
   const middle = (): Point => ({ x: canvas.width / 2, y: canvas.height / 2 });
 
-  const glideTo = (to: View): void => {
-    glide = { from: view, to, progress: 0 };
+  const flyTo = (to: View, seconds: number): void => {
+    flight = { from: view, to, seconds, progress: 0 };
   };
 
   const nearestLevel = (zoom: number): number => {
-    const all = levels();
-    const gaps = all.map((z) => Math.abs(Math.log(z / zoom)));
+    const gaps = levels().map((z) => Math.abs(Math.log(z / zoom)));
     return gaps.indexOf(Math.min(...gaps));
   };
 
   return {
     resize(width, height, density) {
-      const wasWhole = view.zoom <= fitZoom();
       canvas = { width, height, density };
-      glide = null;
-      view = within({ ...view, zoom: wasWhole ? fitZoom() : onWholePixels(view.zoom) });
+      flight = null;
+      const zoom = levels()[nearestLevel(view.zoom)] ?? view.zoom;
+      view = within({ ...view, zoom });
     },
-    frame(next) {
-      subject = next;
-      glide = null;
-      view = { ...next.center, zoom: fitZoom() };
+    setSea(next) {
+      sea = next;
     },
+    seaView: (around = sea.center) => within({ ...around, zoom: seaZoom() }),
+    islandView({ center, radius }) {
+      const room = Math.min(canvas.width / (radius.x * 2.05), canvas.height / (radius.y * 2.15));
+      const [, ...close] = levels();
+      const zoom = close.filter((z) => z <= room * FIT_TOLERANCE).at(-1) ?? close[0] ?? 1;
+      return within({ ...center, zoom });
+    },
+    place(next) {
+      flight = null;
+      view = next;
+    },
+    flyTo,
     step(direction, anchor = middle()) {
       const all = levels();
-      const index = nearestLevel(glide?.to.zoom ?? view.zoom) + direction;
+      const index = nearestLevel(flight?.to.zoom ?? view.zoom) + direction;
       const zoom = all[Math.max(0, Math.min(all.length - 1, index))];
-      if (zoom !== undefined) glideTo(zoomedAt(zoom, anchor));
+      if (zoom !== undefined) flyTo(zoomedAt(zoom, anchor), STEP_SECONDS);
     },
     pinch(factor, anchor) {
-      glide = null;
-      view = zoomedAt(clamp(view.zoom * factor, fitZoom(), MAX_ZOOM), anchor);
+      flight = null;
+      view = zoomedAt(clamp(view.zoom * factor, seaZoom(), MAX_ZOOM), anchor);
     },
     settle() {
       const zoom = levels()[nearestLevel(view.zoom)];
-      if (zoom !== undefined) glideTo(zoomedAt(zoom, middle()));
+      if (zoom !== undefined) flyTo(zoomedAt(zoom, middle()), STEP_SECONDS);
     },
     drag(dx, dy) {
-      glide = null;
+      flight = null;
       view = within({ ...view, x: view.x - dx / view.zoom, y: view.y - dy / view.zoom });
     },
-    follow(point, seconds) {
-      if (glide) return;
+    follow(point, island, seconds) {
+      if (flight) return;
       const share = 1 - Math.exp(-seconds * FOLLOW_RATE);
-      const to = within({ ...point, zoom: view.zoom });
-      view = {
-        x: view.x + (to.x - view.x) * share,
-        y: view.y + (to.y - view.y) * share,
-        zoom: view.zoom,
-      };
+      view = blendViews(view, within({ ...point, zoom: view.zoom }, island), share);
     },
     advance(seconds, isStill) {
-      if (!glide) return;
-      const progress = isStill ? 1 : Math.min(1, glide.progress + seconds / GLIDE_SECONDS);
-      const share = progress * progress * (3 - 2 * progress);
-      const { from, to } = glide;
-      view = {
-        x: from.x + (to.x - from.x) * share,
-        y: from.y + (to.y - from.y) * share,
-        zoom: from.zoom * (to.zoom / from.zoom) ** share,
-      };
-      glide = progress < 1 ? { from, to, progress } : null;
+      if (!flight) return;
+      const progress = isStill ? 1 : Math.min(1, flight.progress + seconds / flight.seconds);
+      view = blendViews(flight.from, flight.to, progress * progress * (3 - 2 * progress));
+      flight = progress < 1 ? { ...flight, progress } : null;
     },
+    isFlying: () => flight !== null,
     current() {
       const { width, height, density } = canvas;
       const snap = (value: number): number => Math.round(value * density) / density;

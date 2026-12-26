@@ -63,7 +63,7 @@ export function App(): JSX.Element {
         <MapPanel
           town={town}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={travelToAgent}
           onEnter={enterBuilding}
         />
         <AgentList

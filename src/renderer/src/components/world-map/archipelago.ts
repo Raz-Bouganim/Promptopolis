@@ -1,0 +1,134 @@
+// Every island in the sea: who comes and goes, which close-ups are kept, what lies at a point.
+
+import { Container } from "pixi.js";
+import type { Extent } from "./camera.ts";
+import { heightOf } from "./crew.ts";
+import type { IslandScene, SceneMoment } from "./island-scene.ts";
+import { openStudio } from "./island-studio.ts";
+import type { Point } from "./island/paths.ts";
+import { Isle, type IslandModel } from "./isle.ts";
+import type { ChartView } from "./sea/chart-view.ts";
+
+/** Close-ups kept in memory, about 4 MB each. */
+const SCENES_KEPT = 6;
+/** Sea around the outermost islands, with room for a name above them. */
+const SEA_MARGIN: Point = { x: 90, y: 170 };
+/** How far a click may miss an agent, in art pixels. */
+const CLICK_MARGIN = 4;
+/** On the chart everyone is drawn 8 by 10 chart pixels. In art pixels: */
+const CHART_FIGURE = { halfWidth: 36, height: 90, margin: 9 };
+
+export class Archipelago {
+  readonly closeUps = new Container();
+  isles: readonly Isle[] = [];
+  readonly #studio = openStudio();
+  readonly #chart: ChartView;
+  #charted = "";
+
+  constructor(chart: ChartView) {
+    this.#chart = chart;
+  }
+
+  /** @returns whether the land on the chart changed */
+  show(models: readonly IslandModel[]): boolean {
+    const known = new Map(this.isles.map((i) => [i.project, i]));
+    this.isles = models.map((model) => {
+      const isle = known.get(model.project) ?? new Isle(model);
+      known.delete(model.project);
+      isle.show(model);
+      return isle;
+    });
+    for (const gone of known.values()) gone.destroy();
+
+    const wanted = JSON.stringify(this.isles.map((i) => [i.project, i.isOvergrown]));
+    if (wanted === this.#charted) return false;
+    this.#charted = wanted;
+    this.#chart.chart(this.isles);
+    return true;
+  }
+
+  isleOf(project: string | null): Isle | undefined {
+    return this.isles.find((i) => i.project === project);
+  }
+
+  /** All the islands, or `null` when there are none. */
+  extent(): Extent | null {
+    if (this.isles.length === 0) return null;
+    const ends = (axis: "x" | "y", side: 1 | -1): number[] =>
+      this.isles.map((i) => i.center[axis] + side * i.radius[axis]);
+    const left = Math.min(...ends("x", -1)) - SEA_MARGIN.x;
+    const right = Math.max(...ends("x", 1)) + SEA_MARGIN.x;
+    const top = Math.min(...ends("y", -1)) - SEA_MARGIN.y;
+    const bottom = Math.max(...ends("y", 1)) + SEA_MARGIN.y / 2;
+    return {
+      center: { x: (left + right) / 2, y: (top + bottom) / 2 },
+      radius: { x: (right - left) / 2, y: (bottom - top) / 2 },
+    };
+  }
+
+  advance(seconds: number): void {
+    for (const { company } of this.isles) company.advance(seconds);
+  }
+
+  prepare(isle: Isle): void {
+    isle.prepare(this.#studio, (scene: IslandScene) => this.closeUps.addChild(scene.container));
+  }
+
+  /**
+   * Has the close-ups in view drawn, and lets go of the ones seen longest ago.
+   *
+   * @returns whether every one in view is there
+   */
+  prepareInView(isInView: (isle: Isle) => boolean, elapsed: number): boolean {
+    const inView = this.isles.filter(isInView);
+    for (const isle of inView) {
+      isle.lastSeen = elapsed;
+      this.prepare(isle);
+    }
+    const kept = this.isles.filter((i) => i.scene).sort((a, b) => b.lastSeen - a.lastSeen);
+    for (const isle of kept.slice(SCENES_KEPT)) if (!isInView(isle)) isle.dropScene();
+    return inView.every((i) => i.scene);
+  }
+
+  updateCloseUps(
+    isInView: (isle: Isle) => boolean,
+    moment: Omit<SceneMoment, "company" | "isStormy">,
+  ): void {
+    for (const isle of this.isles) {
+      if (!isle.scene) continue;
+      const { scene, company, isStormy } = isle;
+      scene.container.visible = isInView(isle);
+      if (scene.container.visible) scene.update({ ...moment, company, isStormy });
+    }
+  }
+
+  /** The agent drawn at a point in the sea, the front one first. */
+  agentAt(at: Point, isFar: boolean): string | null {
+    const hits = this.isles.flatMap(({ company, origin }) =>
+      company.members.flatMap((member) => {
+        const { x, y } = member.walker.position;
+        const feet = isFar
+          ? this.#chart.feetOf(member, origin)
+          : { x: x + origin.x, y: y + origin.y };
+        const { halfWidth, height, margin } = isFar
+          ? CHART_FIGURE
+          : { halfWidth: 8, height: heightOf(member.agent), margin: CLICK_MARGIN };
+        const isHit =
+          Math.abs(at.x - feet.x) < halfWidth + margin &&
+          at.y < feet.y + margin &&
+          at.y > feet.y - height - margin;
+        return isHit ? [{ id: member.agent.id, y: feet.y }] : [];
+      }),
+    );
+    return hits.sort((a, b) => b.y - a.y)[0]?.id ?? null;
+  }
+
+  isleAt(at: Point): Isle | undefined {
+    return this.isles.find((i) => i.covers(at));
+  }
+
+  destroy(): void {
+    this.#studio.close();
+    for (const isle of this.isles) isle.destroy();
+  }
+}

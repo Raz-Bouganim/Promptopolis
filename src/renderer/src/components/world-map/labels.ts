@@ -3,7 +3,8 @@
 import { Container, Text } from "pixi.js";
 import type { Location } from "../../../../core/events.ts";
 import { PLACE_NAMES } from "../../../../core/text/place-names.ts";
-import type { CrewMember } from "./crew.ts";
+import type { Member } from "./company.ts";
+import { heightOf } from "./crew.ts";
 import type { IslandLayout } from "./island/layout.ts";
 import type { Point } from "./island/paths.ts";
 
@@ -32,7 +33,7 @@ export interface Labels {
   readonly container: Container;
   update(
     layout: IslandLayout,
-    members: readonly CrewMember[],
+    members: readonly Member[],
     selectedId: string | null,
     toScreen: ToScreen,
   ): void;
@@ -69,7 +70,7 @@ export function createLabels(density: number): Labels {
   }));
   const names = new Map<string, Text>();
 
-  const nameOf = ({ agent }: CrewMember): Text => {
+  const nameOf = ({ agent }: Member): Text => {
     const existing = names.get(agent.id);
     if (existing) return existing;
     const size = agent.parentAgentId === null ? NAME_SIZE : HELPER_NAME_SIZE;
@@ -89,13 +90,13 @@ export function createLabels(density: number): Labels {
       }
 
       const taken: Box[] = [];
-      const byDepth = [...members].sort((a, b) => a.feet.y - b.feet.y);
+      const byDepth = [...members].sort((a, b) => a.walker.position.y - b.walker.position.y);
       for (const member of byDepth) {
         const label = nameOf(member);
         const color = member.agent.id === selectedId ? SELECTED : PAPER;
         // Setting a style redraws the text, even when nothing changed.
         if (label.style.fill !== color) label.style.fill = color;
-        const { x, y } = toScreen(member.feet);
+        const { x, y } = toScreen(member.walker.position);
         taken.push(settle(label, x, y + 3, taken));
       }
 
@@ -105,8 +106,9 @@ export function createLabels(density: number): Labels {
         const { x, y } = toScreen({ x: spot.x + offset.x, y: spot.y + offset.y });
         label.position.set(Math.round(x), Math.round(y - label.height));
         const box = boxOf(label);
-        const isHiding = members.some(({ feet, height }) => {
-          const person = toScreen({ x: feet.x, y: feet.y - height / 2 });
+        const isHiding = members.some(({ agent, walker }) => {
+          const { x: footX, y: footY } = walker.position;
+          const person = toScreen({ x: footX, y: footY - heightOf(agent) / 2 });
           return isInside(box, person);
         });
         label.visible = !isHiding && !taken.some((other) => overlaps(box, other));

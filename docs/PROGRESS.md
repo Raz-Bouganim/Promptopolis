@@ -28,7 +28,7 @@ World plan Raz approved on 2026-12-23:
    code. **Under way**, in four PRs: (a) go inside a project and see its island, agents walking;
    (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
    list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
-   crates for commits to push. (a) is done, (b) is **next**.
+   crates for commits to push. (a) and (b) are done, (c) is **next**.
 7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
@@ -43,19 +43,21 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `npm run lint:fix` / `npm run format` autofix. `eslint.config.js` carries the import-boundary
   table and a few tuned rules (comments explain each).
 - The renderer is `src/renderer/src/`: `App.tsx` (thin shell) + `components/` (MapPanel,
-  WorldMap + `world-map/` render helpers, TownView + BuildingCard + AddProject + StatusDot, AgentFocus,
+  WorldMap + `world-map/` render helpers, IslandSigns, ProjectLinks, AddProject, StatusDot, AgentFocus,
   Markdown, Composer, AgentList, RawLog, EncounterDialog, QuestionDialog, Dialog, OutsideSessions, AgentDot — each `.tsx` with a
   co-located `*.module.css`) + `hooks/` (use-world, use-composer, use-permission-queue,
   use-town, use-map-gestures) + `styles/global.css` (tokens + shared `.panel`/`.room`/`.status-*`, imported
   **before** any component module in `main.tsx` so modules can override). `MapPanel` is the map
   panel beside the text world view: `use-town.ts` holds the town and
-  which building is open, giving the "town" zoom (`TownView`, plain DOM) or the "building" zoom (`WorldMap`, Pixi, one project's island).
+  which island is open (`null` = the whole sea). `WorldMap` shows both, on one canvas; `IslandSigns` puts a DOM
+  button over each island, and is a plain list of projects when there is no WebGL.
   `cx.ts` joins class names (CSS Module lookups are `string | undefined`).
 - `WorldMap.tsx` is only the Pixi lifecycle; the drawing lives in `components/world-map/`:
   `art/` draws every picture in code, pixel by pixel, without Pixi; `island/` makes a project's
   island from its path (layout, coast, ground, scenery), also without Pixi; beside them,
-  `map-view.ts` ties the camera, the island scene and the labels together, `sea.ts` is the water
-  shader, `crew.ts` draws agents and `walk.ts` moves them (pure).
+  `map-view.ts` ties the camera, the islands, the ship and the labels together, `archipelago.ts` keeps
+  every `isle.ts`, `sea/water.ts` is the water shader, `sea/chart.ts` draws the whole sea small,
+  `sea/geography.ts` and `sea/voyage.ts` say where islands lie and how the ship sails (pure), `crew.ts` draws agents and `walk.ts` moves them (pure).
 - To see the map in the cloud, Chromium and Electron need software WebGL:
   `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - The town is laid out by `core/town.ts` `layOutTown()` (pure) from the world, the project history
@@ -94,6 +96,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-24** — Island map, part 2: every project is an island in one sea, with a sign saying who needs
+  you, what failed, or when it was last used. Click one to sail there, zoom out for the whole
+  sea. It replaces the town cards; adding, hiding and linking projects stay below the map.
 - **2026-12-24** — Island map, part 1: inside a project you see its island (`components/world-map/`),
   made from the project's path, with moving water, agents walking to their work, zoom, drag and
   following the selected agent. Rain on the Gym = the last test or build failed; overgrown = not
@@ -143,6 +148,13 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-24** — **An island's place in the sea is saved** (`berths` in `town.json`, `core/berths.ts`), because
+  islands must never move and the history's order changes daily. It is only a number per project;
+  losing the file just lays the sea out again.
+- **2026-12-24** — **The whole sea is its own drawing at a ninth of the size** (`sea/chart.ts`), not the
+  close-ups shrunk, so it stays crisp. Close-ups are drawn in a worker and the latest six are kept.
+- **2026-12-24** — **The open island changes only by clicking one, or by zooming in on it or out to the
+  sea.** Dragging past another island changes nothing, so a prompt can't go to the wrong project.
 - **2026-12-24** — **An island is a function of the project's path.** Its coast, arrangement, trees and
   roofs come from a hash of it, so a project looks the same every time with nothing saved.
 - **2026-12-24** — **All map art is drawn in code**, replacing the plan to recolor CC0 tiles: the
@@ -269,7 +281,7 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `pokehub.workspace.json` fence.** `cwd` is the only project signal an `agent.spawned` carries;
   compounds / fences / courtyards / pipes (VISION "Projects are compounds") are a later, bigger
   slice. A building is derived, throwaway (rule 2) — it exists because an agent works there.
-- **2026-09-08** — **`TownView` is plain DOM, not a second Pixi canvas.** The town is a
+- **2026-09-08** — **`TownView` is plain DOM, not a second Pixi canvas.** (Replaced 2026-12-24: one canvas shows both.) The town is a
   dashboard glance (same tier as the focus panel and raw log, both DOM), and two Pixi
   `Application`s mounting/unmounting on every zoom toggle is exactly the init/destroy fragility
   the gotchas warn about. `WorldMap` stays the single Pixi surface and never unmounts —

@@ -1,38 +1,38 @@
-// One project's island with its agents. Checked by eye, not by unit tests.
+// One island up close, with its agents. Checked by eye, not by unit tests.
 
 import { Container, Sprite } from "pixi.js";
-import type { AgentState } from "../../../../core/world.ts";
-import { createCrew, type CrewMember } from "./crew.ts";
-import { drawIsland } from "./island/draw-island.ts";
-import type { IslandLayout } from "./island/layout.ts";
+import type { Company } from "./company.ts";
+import { createCrew } from "./crew.ts";
+import type { Island } from "./island/draw-island.ts";
+import type { Point } from "./island/paths.ts";
 import { createPlaceLife } from "./place-life.ts";
 import { createRain } from "./rain.ts";
-import { createSea } from "./sea.ts";
+import { createWater } from "./sea/water.ts";
 import { createTextureShelf } from "./textures.ts";
 
-export interface IslandModel {
-  readonly project: string;
-  readonly agents: readonly AgentState[];
-  readonly isOvergrown: boolean;
+export interface SceneMoment {
+  readonly company: Company;
+  readonly selectedId: string | null;
   /** The last test or build an agent ran here failed. */
   readonly isStormy: boolean;
+  /** Seconds since the map opened. */
+  readonly elapsed: number;
+  readonly isStill: boolean;
+  /** Screen pixels to one art pixel. */
+  readonly zoom: number;
 }
 
 export interface IslandScene {
   readonly container: Container;
-  readonly layout: IslandLayout;
-  show(model: IslandModel, selectedId: string | null): void;
-  /** @param elapsed - seconds since the map opened */
-  update(seconds: number, elapsed: number, isStill: boolean, zoom: number): void;
-  members(): CrewMember[];
+  update(moment: SceneMoment): void;
   destroy(): void;
 }
 
-export function createIslandScene(project: string, isOvergrown: boolean): IslandScene {
-  const island = drawIsland(project, isOvergrown);
+/** @param origin - the top left corner of the island's picture in the sea */
+export function createIslandScene(island: Island, origin: Point): IslandScene {
   const { layout } = island;
   const shelf = createTextureShelf();
-  const sea = createSea(island);
+  const water = createWater({ origin, coast: island, scale: 1, band: 1 });
   const standing = new Container({ sortableChildren: true });
   for (const { sprite: picture, x, y } of island.things) {
     const sprite = new Sprite(shelf.textureOf(picture));
@@ -42,29 +42,27 @@ export function createIslandScene(project: string, isOvergrown: boolean): Island
   }
   const life = createPlaceLife(layout, shelf);
   standing.addChild(...life.parts);
-  const crew = createCrew(layout, shelf, standing);
+  const crew = createCrew(shelf, standing);
   const rain = createRain(layout.places.gym, shelf);
 
+  const land = new Container();
+  land.position.set(origin.x, origin.y);
+  land.addChild(crew.tethers, standing, rain.container, crew.marks);
   const container = new Container();
-  container.addChild(sea.mesh, crew.tethers, standing, rain.container, crew.marks);
+  container.addChild(water.mesh, land);
 
   return {
     container,
-    layout,
-    show(model, selectedId) {
-      rain.container.visible = model.isStormy;
-      crew.show(model.agents, selectedId);
-    },
-    update(seconds, elapsed, isStill, zoom) {
+    update({ company, selectedId, isStormy, elapsed, isStill, zoom }) {
       const time = isStill ? 0 : elapsed;
-      sea.update(time, zoom);
-      crew.update(seconds, time, isStill);
-      life.update(time, crew.busyPlaces());
-      if (rain.container.visible) rain.update(time);
+      water.update(time, zoom, 1);
+      crew.update(company.members, selectedId, time, isStill);
+      life.update(time, company.busyPlaces);
+      rain.container.visible = isStormy;
+      if (isStormy) rain.update(time);
     },
-    members: () => crew.members(),
     destroy() {
-      sea.destroy();
+      water.destroy();
       container.destroy({ children: true });
       shelf.destroy();
     },

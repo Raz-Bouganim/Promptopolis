@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawIsland } from "../island/draw-island.ts";
+import { shapeTerrain } from "../island/terrain.ts";
 import { islandLayout } from "../island/layout.ts";
 
 const PROJECTS = ["/code/storefront", "/code/api", "/code/mobile", "C:\\code\\docs", "/a"];
@@ -17,7 +18,8 @@ describe("islandLayout", () => {
 
 describe("drawIsland", () => {
   it.each(PROJECTS)("puts every place and path of %s on dry land", (project) => {
-    const { layout, shore } = drawIsland(project, false);
+    const layout = islandLayout(project);
+    const { shore } = shapeTerrain(layout);
     for (const { x, y } of Object.values(layout.places)) {
       expect(shore.at(x, y)).toBeGreaterThan(15);
     }
@@ -27,7 +29,7 @@ describe("drawIsland", () => {
   });
 
   it.each(PROJECTS)("ends the shallows of %s before the edge of the picture", (project) => {
-    const { shore } = drawIsland(project, false);
+    const { shore } = shapeTerrain(islandLayout(project));
     // The deepest band starts at 44 pixels, give or take 5.
     const columns = Array.from({ length: shore.width }, (_, x) => x);
     const rows = Array.from({ length: shore.height }, (_, y) => y);

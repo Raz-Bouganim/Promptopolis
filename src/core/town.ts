@@ -1,9 +1,12 @@
 // The town: one building per project, from Claude Code's own history plus the agents running
-// now. A building is derived, never stored; only the user's hide/add choices are kept.
+// now. A building is derived, never stored; only the user's choices and its place are kept.
 
+import type { Berths } from "./berths.ts";
 import { mergeChecks, type CheckRun, type Checks } from "./checks.ts";
 import type { LinkChoices } from "./links.ts";
 import { agentList } from "./selectors.ts";
+import { timeAgo } from "./text/duration.ts";
+import { toolTarget } from "./text/tool-labels.ts";
 import type { AgentState, AgentStatus, WorldState } from "./world.ts";
 
 /** How many recent projects the town opens with. */
@@ -37,13 +40,20 @@ export interface OutsideReading {
   readonly readAt: number;
 }
 
-/** What the user changed about the town, by project path. */
+/** What is saved about the town, by project path. */
 export interface TownChoices extends LinkChoices {
   readonly hidden: readonly string[];
   readonly added: readonly string[];
+  readonly berths: Berths;
 }
 
-export const NO_CHOICES: TownChoices = { hidden: [], added: [], joined: [], apart: [] };
+export const NO_CHOICES: TownChoices = {
+  hidden: [],
+  added: [],
+  berths: {},
+  joined: [],
+  apart: [],
+};
 
 export interface TownPlace {
   /** The project's folder, which identifies it. */
@@ -65,12 +75,19 @@ export interface TownBuilding extends TownPlace {
   readonly idle: number;
   /** The last test or build an agent ran here, or `null` when none is known. */
   readonly lastCheck: CheckRun | null;
+  /** Where its island lies, or `null` until it has been given a place. */
+  readonly berth: number | null;
 }
 
 export interface Town {
   readonly buildings: readonly TownBuilding[];
   /** Projects in the history that have no building, latest used first. */
   readonly elsewhere: readonly TownPlace[];
+}
+
+export interface BuildingNews {
+  readonly kind: "attention" | "failed" | "quiet";
+  readonly text: string;
 }
 
 /** What the town knows besides the agents running now. */
@@ -124,6 +141,7 @@ export function layOutTown(
         ...place(path),
         ...occupants(agentsByProject.get(path) ?? [], outsideByProject.get(path) ?? []),
         lastCheck: lastChecks[path] ?? null,
+        berth: choices.berths[path] ?? null,
       })),
     elsewhere: known.filter((path) => !shown.has(path)).map(place),
   };
@@ -155,6 +173,25 @@ export function isUntouched(building: TownBuilding, now: number): boolean {
   return isEmpty(building) && lastUsed !== null && now - lastUsed > UNTOUCHED_AFTER_MS;
 }
 
+/** What a building has to say in a few words, the most urgent thing first. */
+export function buildingNews(building: TownBuilding, now: number): BuildingNews {
+  const { agents, outside, needsAttention, busy, idle, lastCheck, lastUsed } = building;
+  if (needsAttention > 0) {
+    const [only] = [...agents, ...outside].filter((a) => isWaitingForYou(a.status));
+    const text =
+      needsAttention === 1 && only ? `${only.name} needs you` : `${needsAttention} need you`;
+    return { kind: "attention", text };
+  }
+  if (lastCheck?.ok === false) {
+    const command = toolTarget("Bash", { command: lastCheck.command });
+    return { kind: "failed", text: `${command} failed` };
+  }
+  if (busy > 0) return { kind: "quiet", text: `${busy} working` };
+  if (idle > 0) return { kind: "quiet", text: `${idle} idle` };
+  const text = lastUsed === null ? "no sessions yet" : `used ${timeAgo(now - lastUsed)}`;
+  return { kind: "quiet", text };
+}
+
 export function hideProject(choices: TownChoices, path: string): TownChoices {
   return {
     ...choices,
@@ -179,6 +216,10 @@ function isHere(agent: AgentState): boolean {
   return agent.status !== "exited";
 }
 
+export function isWaitingForYou(status: AgentStatus): boolean {
+  return status === "blocked" || status === "erroring";
+}
+
 function groupByProject<T extends { readonly project: string }>(
   items: readonly T[],
 ): Map<string, T[]> {
@@ -192,10 +233,10 @@ function groupByProject<T extends { readonly project: string }>(
 function occupants(
   all: readonly AgentState[],
   outside: readonly OutsideSession[],
-): Omit<TownBuilding, keyof TownPlace | "lastCheck"> {
+): Omit<TownBuilding, keyof TownPlace | "lastCheck" | "berth"> {
   const agents = all.filter(isHere);
   const statuses = [...agents, ...outside].map((a) => a.status);
-  const needsAttention = statuses.filter((s) => s === "blocked" || s === "erroring").length;
+  const needsAttention = statuses.filter(isWaitingForYou).length;
   const idle = statuses.filter((s) => s === "idle").length;
   return {
     agents,
