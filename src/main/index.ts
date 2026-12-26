@@ -38,6 +38,7 @@ import {
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
+import { adoptShellEnvironment } from "./shell-environment.ts";
 import { slug } from "./spawn-id.ts";
 import { readTownChoices, writeTownChoices } from "./town-choices.ts";
 import { lockToAppPage } from "./window-guards.ts";
@@ -159,10 +160,23 @@ function townFile(): string {
   return join(app.getPath("userData"), "town.json");
 }
 
-void app.whenReady().then(() => {
+function warnAboutTools(): void {
+  void dialog.showMessageBox({
+    type: "warning",
+    message: "Promptopolis couldn't read your terminal's settings",
+    detail:
+      "Agents may not find tools such as git or node. Check that a new terminal window opens without errors, then open Promptopolis again.",
+  });
+}
+
+void app.whenReady().then(async () => {
   // macOS takes the dock icon from the app bundle; in dev there is none yet.
   if (isDev) app.dock?.setIcon(ICON_PATH);
+
+  // Before the window, because all it asks for depends on this.
+  const hasShellEnvironment = await adoptShellEnvironment();
   createWindow();
+  if (!hasShellEnvironment) warnAboutTools();
 
   ipcMain.handle(IPC.spawnAgent, (_evt, req: SpawnRequest): SpawnResult => supervisor.spawn(req));
 

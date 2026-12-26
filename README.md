@@ -7,11 +7,28 @@ encounters you actually read.
 Promptopolis runs entirely on your machine. It launches your own installed, already-signed-in
 `claude` and never sees, stores or proxies a credential. There is no server and no account.
 
-> Status: early development (Phase 2 of 4 done). Not packaged yet. Run it from source.
+> Status: early development. There is no download yet: you build the Mac app yourself, with one
+> command.
+
+## Install on a Mac
+
+Prerequisites: Node 22.18+ (see `.nvmrc`), and Claude Code installed and logged in.
+
+```sh
+npm ci
+npm run install:mac   # builds the app and puts it in Applications
+```
+
+Open Promptopolis from Applications. To keep it in the Dock, right-click its icon there and choose
+Options > Keep in Dock.
+
+To update, quit the app, run `git pull` and then the same two commands. Your character, map and
+joined islands stay: they are in `~/Library/Application Support/Promptopolis`, which `npm run dev`
+uses too. macOS can ask again for access to your folders after an update, because the app isn't
+signed with an Apple developer account. For the same reason, a copy sent to another Mac is
+blocked there until its owner allows it in System Settings > Privacy & Security.
 
 ## Run from source
-
-Prerequisites: Node 22.6+ (see `.nvmrc`), and Claude Code installed and logged in.
 
 ```sh
 npm ci          # also downloads the Electron binary (postinstall)

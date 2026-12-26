@@ -6,7 +6,7 @@
   "type": "module",
   "main": "out/main/index.js",
   "engines": {
-    "node": ">=22.6"
+    "node": ">=22.18"
   },
   "description": "A desktop app that drives the Claude Code you already have and renders parallel agents as a living map you can read at a glance.",
   "license": "MIT",
@@ -14,6 +14,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "package": "electron-vite build && node scripts/package-app.ts",
+    "install:mac": "node scripts/install-mac.ts",
     "spike": "node scripts/spike-session.ts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -26,6 +28,7 @@
     "postinstall": "install-electron"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.31",
@@ -48,6 +51,7 @@
     "pixi.js": "^8.23.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

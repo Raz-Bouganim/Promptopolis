@@ -100,6 +100,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Installed Mac app: `npm run install:mac` packs it (`scripts/package-app.ts`, ad-hoc
+  signed) and moves it to Applications. Opened from the Dock it has no terminal environment, so
+  `main/shell-environment.ts` asks the user's shell for it. CI installs the app on a Mac and opens it
+  (`scripts/check-packaged-app.ts`). The packed app only gets `dependencies`, not peer dependencies, so
+  `zod`, which the Agent SDK imports, is listed there.
 - **2026-12-26** — Fixes from the second Mac check: island sizes further apart (land about 1, 2 and 3 to 1),
   HP measured against the smaller window Claude Code says comes next (`autoWindowAhead`, internal; replaces the
   second reading after 5 s, which didn't help), signs keep clear of the title and the small map, and
