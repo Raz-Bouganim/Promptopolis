@@ -35,7 +35,7 @@ export function agentActivity(agent: AgentState): string {
     case "waiting":
       return "Waiting for background work";
     case "idle":
-      return "Waiting for you";
+      return `${agent.wasInterrupted ? "Interrupted" : "Idle"}, ready for your next message`;
     case "exited":
       return "Session ended";
     case "working":

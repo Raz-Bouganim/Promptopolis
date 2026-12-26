@@ -90,8 +90,8 @@ export const IPC = {
   hideProject: "town:hide",
   /** renderer -> main, invoke: project path -> TownChoices */
   addProject: "town:add",
-  /** renderer -> main, invoke: opens the folder picker -> TownChoices */
-  chooseProjectFolder: "town:choose-folder",
+  /** renderer -> main, invoke: opens the folder picker -> its path, or null */
+  pickFolder: "folder:pick",
   /** renderer -> main, invoke: project paths -> TownChoices */
   placeProjects: "town:place",
   /** renderer -> main, invoke: project paths -> FoundLink[] */
@@ -120,9 +120,10 @@ export interface PromptopolisBridge {
   /** Rejects when Claude Code can't list them. */
   readOutsideSessions(): Promise<OutsideReading>;
   hideProject(path: string): Promise<TownChoices>;
-  addProject(path: string): Promise<TownChoices>;
-  /** Adds the folder the user picks; cancelling changes nothing. */
-  chooseProjectFolder(): Promise<TownChoices>;
+  /** Adds the project a folder belongs to. */
+  addProject(folder: string): Promise<TownChoices>;
+  /** Lets the user pick a folder; `null` when they cancel. */
+  pickFolder(): Promise<string | null>;
   /** Gives projects that have no place in the sea one, and saves it. */
   placeProjects(paths: string[]): Promise<TownChoices>;
   /** Signs that some of these projects belong together. */

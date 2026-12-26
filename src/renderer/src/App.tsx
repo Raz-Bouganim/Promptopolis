@@ -126,6 +126,7 @@ export function App(): JSX.Element {
               <NewAgentForm
                 newAgent={newAgent}
                 projects={town.buildings}
+                elsewhere={town.elsewhere}
                 onClose={() => setIsStartingAgent(false)}
               />
             ) : (
@@ -171,7 +172,7 @@ export function App(): JSX.Element {
           <AddProject
             projects={town.elsewhere}
             onAdd={town.add}
-            onChooseFolder={town.chooseFolder}
+            onChooseFolder={() => void town.addFolder()}
           />
         </SidePanel>
       )}

@@ -87,6 +87,7 @@ function blankAgent(id: string): AgentState {
     exitCode: null,
     exitReason: null,
     turnError: null,
+    wasInterrupted: false,
     promptCount: 0,
     transcript: [],
     transcriptDropped: 0,
@@ -212,6 +213,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         thought: null,
         exitReason: null,
         turnError: null,
+        wasInterrupted: false,
       };
     }
 
@@ -243,6 +245,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         ...base,
         status: "waiting",
         turnError: event.outcome === "failed" ? (event.reason ?? "unknown error") : null,
+        wasInterrupted: event.outcome === "interrupted",
         location: "hall",
         activeTools: [],
         pendingPermissions: [],

@@ -118,11 +118,9 @@ function changeTown(change: (choices: TownChoices) => TownChoices): TownChoices 
   return withoutMissingFolders(choices);
 }
 
-async function chooseProjectFolder(): Promise<TownChoices> {
+async function pickFolder(): Promise<string | null> {
   const { filePaths } = await dialog.showOpenDialog({ properties: ["openDirectory"] });
-  const [folder] = filePaths;
-  if (folder === undefined) return withoutMissingFolders(readTownChoices(townFile()));
-  return changeTown((choices) => addProject(choices, projectRoot(folder)));
+  return filePaths[0] ?? null;
 }
 
 /** Only for display: a folder on an unplugged drive comes back with the drive. */
@@ -176,9 +174,9 @@ void app.whenReady().then(() => {
     changeTown((choices) => hideProject(choices, path)),
   );
   ipcMain.handle(IPC.addProject, (_evt, path: string) =>
-    changeTown((choices) => addProject(choices, path)),
+    changeTown((choices) => addProject(choices, projectRoot(path))),
   );
-  ipcMain.handle(IPC.chooseProjectFolder, chooseProjectFolder);
+  ipcMain.handle(IPC.pickFolder, pickFolder);
   ipcMain.handle(IPC.placeProjects, (_evt, paths: string[]) =>
     changeTown((choices) => ({ ...choices, berths: withBerths(choices.berths, paths) })),
   );

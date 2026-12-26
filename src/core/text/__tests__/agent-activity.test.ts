@@ -36,6 +36,14 @@ describe("agentActivity", () => {
     expect(agentActivity(ask(QUESTION_TOOL, {}))).toBe("Has a question for you");
   });
 
+  it("tells an interrupted agent from one that finished", () => {
+    const idle = agent({ status: "idle" });
+    expect(agentActivity(idle)).toBe("Idle, ready for your next message");
+    expect(agentActivity({ ...idle, wasInterrupted: true })).toBe(
+      "Interrupted, ready for your next message",
+    );
+  });
+
   it("says what failed", () => {
     const failed = { toolCallId: "t", tool: "Bash", target: "npm test", ok: false };
     expect(agentActivity(agent({ status: "erroring", recentTools: [failed] }))).toBe(

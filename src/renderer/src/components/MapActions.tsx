@@ -1,8 +1,14 @@
 // What you can do where you are, over the map's top left corner.
 
-import { isEmpty } from "../../../core/town.ts";
+import { isEmpty, type OutsideSession } from "../../../core/town.ts";
 import type { TownModel } from "../hooks/use-town.ts";
 import styles from "./MapActions.module.css";
+
+const OUTSIDE_STATUS: Readonly<Record<OutsideSession["status"], string>> = {
+  blocked: "needs you there",
+  working: "working",
+  idle: "idle",
+};
 
 interface MapActionsProps {
   town: TownModel;
@@ -36,6 +42,12 @@ export function MapActions({ town, onNewAgent, onProjects }: MapActionsProps): J
           </button>
         )}
       </div>
+      {open && open.outside.length > 0 && (
+        <p>
+          Also here, outside Promptopolis:{" "}
+          {open.outside.map((s) => `${s.name} (${OUTSIDE_STATUS[s.status]})`).join(", ")}
+        </p>
+      )}
       {buildings.length === 0 && (
         <p>
           {isLoading ? "Looking for your projects…" : "No islands yet. Add a project to start."}
