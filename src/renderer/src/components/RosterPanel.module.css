@@ -1,0 +1,51 @@
+.section h3 {
+  margin: 12px 0 2px;
+  font: 400 22px/1.1 var(--font-pixel);
+}
+
+.section > p,
+.problem {
+  margin: 0 0 6px;
+  color: var(--fg-dim);
+}
+
+.problem {
+  color: var(--status-bad);
+}
+
+.section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 400 23px/1.15 var(--font-pixel);
+}
+
+.name small {
+  color: var(--fg-dim);
+  font-size: 18px;
+}
+
+.member p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--fg-dim);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectRoot } from "../agent/project-root.ts";
+import { readRoster } from "../agent/roster.ts";
 import { spawnAgent, type AgentHandle } from "../agent/session.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { parseLog } from "../core/log.ts";
@@ -39,6 +40,8 @@ export interface SupervisorHooks {
   rendererReady: () => boolean;
   /** Absolute directory for this session's NDJSON logs. */
   sessionsDir: string;
+  /** What to tell a new agent about the user, or `null`. */
+  introduction: () => string | null;
   /** IPC channel name for a streamed agent event. */
   agentEventChannel: string;
   /** IPC channel name for a permission ask envelope. */
@@ -68,19 +71,27 @@ export class AgentSupervisor {
   /**
    * Spawn a new agent from the new agent form.
    *
-   * @param req - the spawn request (name, class, cwd, prompt)
+   * @param req - a `rosterName` brings its own class, whatever the request says
    * @returns the new agent's id, log path and project
+   * @throws when the roster member is gone
    */
   spawn(req: SpawnRequest): SpawnResult {
     const agentId = `${slug(req.name)}-${randomUUID().slice(0, 8)}`;
     const logPath = join(this.hooks.sessionsDir, `${agentId}.ndjson`);
     const cwd = normalizeCwd(req.cwd);
     const project = projectRoot(cwd);
+    const { rosterName } = req;
+    const member =
+      rosterName === undefined ? null : readRoster(cwd).find((m) => m.name === rosterName);
+    if (member === undefined) throw new Error(`no agent file for ${rosterName}`);
+    const introduction = this.hooks.introduction();
 
     const handle = spawnAgent({
       agentId,
       name: req.name,
-      agentClass: req.agentClass,
+      agentClass: member?.agentClass ?? req.agentClass,
+      ...(member && { rosterName: member.name }),
+      ...(introduction !== null && { introduction }),
       cwd,
       project,
       prompt: req.prompt,

@@ -61,6 +61,8 @@ interface SeenOptions {
   abortController: AbortController;
   canUseTool: CanUseTool;
   settings?: object;
+  systemPrompt?: object;
+  agent?: string;
   hooks: { PreToolUse: [{ hooks: [Hook]; onFailure: string }] };
 }
 let seenOptions: SeenOptions | undefined;
@@ -140,6 +142,36 @@ async function settle(): Promise<void> {
   await vi.waitFor(() => expect(isStreamRead).toBe(true), { timeout: 4000, interval: 1 });
   await new Promise((r) => setImmediate(r));
 }
+
+describe("spawnAgent — who it runs as", () => {
+  const spawn = (who: { rosterName?: string; introduction?: string }): PromptopolisEvent[] => {
+    const events: PromptopolisEvent[] = [];
+    spawnAgent({
+      agentId: "root",
+      name: "root",
+      agentClass: "Scout",
+      cwd: "/repo",
+      prompt: "go",
+      logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
+      onEvent: (e) => events.push(e),
+      ...who,
+    }).stop();
+    return events;
+  };
+
+  it("gives a one-off Claude Code's own instructions", () => {
+    const [spawned] = spawn({});
+    expect(seenOptions?.systemPrompt).toEqual({ type: "preset", preset: "claude_code" });
+    expect(seenOptions).not.toHaveProperty("agent");
+    expect(spawned).not.toHaveProperty("rosterName");
+  });
+
+  it("runs a roster member by name and introduces the user", () => {
+    const [spawned] = spawn({ rosterName: "Rowan", introduction: "Raz" });
+    expect(seenOptions).toMatchObject({ agent: "Rowan", systemPrompt: { append: "Raz" } });
+    expect(spawned).toMatchObject({ kind: "agent.spawned", rosterName: "Rowan" });
+  });
+});
 
 describe("spawnAgent — background subagents", () => {
   it("logs the stream closing after the subagent reports", async () => {

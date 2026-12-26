@@ -18,20 +18,26 @@ import { readPastChecks } from "../agent/past-checks.ts";
 import { findProjectLinks } from "../agent/project-links.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
+import { readRoster, saveToRoster } from "../agent/roster.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
+import { introduction, youFrom, type You } from "../core/you.ts";
 import {
   IPC,
   type FollowUpRequest,
   type FollowUpResult,
   type PermissionAnswer,
+  type SaveToRosterRequest,
+  type SaveToRosterResult,
   type SpawnRequest,
   type SpawnResult,
   type StopAgentRequest,
   type TownData,
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
+import { readSavedJson, writeSavedJson } from "./saved-json.ts";
+import { slug } from "./spawn-id.ts";
 import { readTownChoices, writeTownChoices } from "./town-choices.ts";
 import { lockToAppPage } from "./window-guards.ts";
 
@@ -94,6 +100,7 @@ const supervisor = new AgentSupervisor({
   get sessionsDir() {
     return sessionsDir();
   },
+  introduction: () => introduction(loadYou()),
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
 });
@@ -126,6 +133,21 @@ async function pickFolder(): Promise<string | null> {
 /** Only for display: a folder on an unplugged drive comes back with the drive. */
 function withoutMissingFolders({ added, ...others }: TownChoices): TownChoices {
   return { ...others, added: added.filter((path) => existsSync(path)) };
+}
+
+function loadYou(): You | null {
+  return youFrom(readSavedJson(youFile()));
+}
+
+function saveYou(sent: unknown): You {
+  const you = youFrom(sent);
+  if (!you) throw new Error("a character needs a name");
+  writeSavedJson(youFile(), you);
+  return you;
+}
+
+function youFile(): string {
+  return join(app.getPath("userData"), "you.json");
 }
 
 function sessionsDir(): string {
@@ -186,6 +208,15 @@ void app.whenReady().then(() => {
   );
   ipcMain.handle(IPC.separateProjects, (_evt, a: string, b: string) =>
     changeTown((choices) => separateProjects(choices, a, b)),
+  );
+
+  ipcMain.handle(IPC.loadYou, loadYou);
+  ipcMain.handle(IPC.saveYou, (_evt, you: unknown) => saveYou(you));
+  ipcMain.handle(IPC.loadRoster, (_evt, folder: string | null) => readRoster(folder));
+  ipcMain.handle(
+    IPC.saveToRoster,
+    (_evt, { draft, project }: SaveToRosterRequest): SaveToRosterResult =>
+      saveToRoster(draft, project, slug(draft.name)),
   );
 
   app.on("activate", () => {

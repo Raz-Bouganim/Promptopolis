@@ -1,4 +1,6 @@
-import { agentHue } from "../../../../../core/text/agent-color.ts";
+import { agentHue, colorKey } from "../../../../../core/text/agent-color.ts";
+import type { AgentState } from "../../../../../core/world.ts";
+import type { YourLook } from "../../../../../core/you.ts";
 import { hash, seedFrom } from "../island/noise.ts";
 import { HEADS, BODIES, LEGS, type Facing, type Headwear } from "./people-rows.ts";
 import { hex, INK, RAMPS, RED, WHITE, type Color, type Ramp } from "./palette.ts";
@@ -7,7 +9,18 @@ import { fromRows, Pixels } from "./pixels.ts";
 export const PERSON_WIDTH = 16;
 export const PERSON_HEIGHT = 21;
 
-const SKIN = { base: hex("f6c79c"), shade: hex("c98060") };
+interface Tone {
+  readonly base: Color;
+  readonly shade: Color;
+}
+
+const SKIN_TONES: Readonly<Record<YourLook["skin"], Tone>> = {
+  porcelain: { base: hex("ffe0c8"), shade: hex("d99f86") },
+  peach: { base: hex("f6c79c"), shade: hex("c98060") },
+  tan: { base: hex("dba070"), shade: hex("a86c48") },
+  brown: { base: hex("a86e48"), shade: hex("7a4a34") },
+  deep: { base: hex("74493a"), shade: hex("4f3030") },
+};
 
 type HairColor = readonly [base: Color, shade: Color];
 
@@ -18,11 +31,30 @@ const HAIR_COLORS: readonly HairColor[] = [
   [hex("e3b45c"), hex("b5813a")],
 ];
 
+const YOUR_HAIR: Readonly<Record<YourLook["hair"], HairColor>> = {
+  black: [hex("4a3a48"), hex("352a38")],
+  brown: [hex("8a5a3c"), hex("65402f")],
+  auburn: [hex("c8743c"), hex("99502e")],
+  blond: [hex("e3b45c"), hex("b5813a")],
+  gray: [hex("c3c9d0"), hex("8d94a6")],
+  teal: [hex("48a39c"), hex("2b7480")],
+};
+
+const YOUR_COATS: Readonly<Record<YourLook["coat"], Tone>> = {
+  navy: { base: hex("41609f"), shade: hex("2c3a6b") },
+  red: { base: hex("d94b45"), shade: hex("a02f3a") },
+  green: { base: hex("55a550"), shade: hex("2f7a4b") },
+  gold: { base: hex("efb13c"), shade: hex("c97a2e") },
+  purple: { base: hex("9566b8"), shade: hex("694386") },
+  teal: { base: hex("48a39c"), shade: hex("2b7480") },
+};
+
 export interface Look {
+  readonly skin: Tone;
   readonly headwear: Headwear;
   readonly hat: Ramp;
   readonly hasGlasses: boolean;
-  readonly coat: { readonly base: Color; readonly shade: Color };
+  readonly coat: Tone;
   readonly hair: HairColor;
 }
 
@@ -40,13 +72,27 @@ const CLASS_LOOKS: Readonly<Record<string, ClassLook>> = {
 };
 
 /** The headgear follows the class; the coat is the agent's identity color. */
-export function lookOf(agentId: string, agentClass: string): Look {
-  const hue = agentHue(agentId);
-  const hair = Math.trunc(hash(seedFrom(agentId), 1) * HAIR_COLORS.length);
+export function lookOf(agent: Pick<AgentState, "id" | "rosterName" | "agentClass">): Look {
+  const key = colorKey(agent);
+  const hue = agentHue(key);
+  const hair = Math.trunc(hash(seedFrom(key), 1) * HAIR_COLORS.length);
   return {
-    ...(CLASS_LOOKS[agentClass] ?? PLAIN),
+    ...(CLASS_LOOKS[agent.agentClass] ?? PLAIN),
+    skin: SKIN_TONES.peach,
     coat: { base: fromHsl(hue, 0.65, 0.65), shade: fromHsl(hue, 0.5, 0.48) },
     hair: HAIR_COLORS[hair] ?? [INK, INK],
+  };
+}
+
+/** You wear the captain's cap, which no class has. */
+export function yourLook({ skin, hair, coat }: YourLook): Look {
+  return {
+    headwear: "captain",
+    hat: RAMPS.cream,
+    hasGlasses: false,
+    skin: SKIN_TONES[skin],
+    hair: YOUR_HAIR[hair],
+    coat: YOUR_COATS[coat],
   };
 }
 
@@ -91,14 +137,14 @@ export function helper(look: Look): Pixels {
   return fromRows(HELPER_ROWS, bareHead ? { ...colors, a: look.hair[0], A: look.hair[1] } : colors);
 }
 
-function personColors({ hat, coat, hair }: Look): Record<string, Color> {
+function personColors({ hat, coat, hair, skin }: Look): Record<string, Color> {
   return {
     o: INK,
     e: INK,
     h: hair[0],
     H: hair[1],
-    s: SKIN.base,
-    S: SKIN.shade,
+    s: skin.base,
+    S: skin.shade,
     c: coat.base,
     C: coat.shade,
     b: RAMPS.wood[0],
@@ -109,6 +155,7 @@ function personColors({ hat, coat, hair }: Look): Record<string, Color> {
     A: hat[1],
     t: WHITE,
     r: RED,
+    g: RAMPS.gold[2],
   };
 }
 

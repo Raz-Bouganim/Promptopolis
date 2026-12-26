@@ -11,7 +11,7 @@
 
 import { type CSSProperties, useState } from "react";
 import type { PromptopolisEvent } from "../../../core/events.ts";
-import { agentColor } from "../../../core/text/agent-color.ts";
+import { agentColor, colorKey } from "../../../core/text/agent-color.ts";
 import type { AgentState } from "../../../core/world.ts";
 import { AgentDot } from "./AgentDot.tsx";
 import styles from "./RawLog.module.css";
@@ -30,6 +30,11 @@ export function RawLog({ log, agents, selectedId, selectedName }: RawLogProps): 
   const rows = (filterOn && selectedId ? log.filter((e) => e.agentId === selectedId) : log).slice(
     -200,
   );
+
+  const colorOf = (id: string): string => {
+    const agent = agents[id];
+    return agent ? colorKey(agent) : id;
+  };
 
   return (
     <div className={styles.rawLog}>
@@ -53,9 +58,9 @@ export function RawLog({ log, agents, selectedId, selectedName }: RawLogProps): 
             <div
               className={styles.line}
               key={`${e.agentId}-${e.seq}`}
-              style={{ "--agent-color": agentColor(e.agentId) } as CSSProperties}
+              style={{ "--agent-color": agentColor(colorOf(e.agentId)) } as CSSProperties}
             >
-              <AgentDot agentId={e.agentId} />{" "}
+              <AgentDot colorKey={colorOf(e.agentId)} />{" "}
               <span className={styles.agent}>
                 {agents[e.agentId]?.name ?? e.agentId.slice(0, 6)}
               </span>{" "}

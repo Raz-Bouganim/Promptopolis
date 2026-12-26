@@ -18,6 +18,7 @@ const PLACES: readonly Entry[] = [
 const SIGNS: readonly Entry[] = [
   { thing: "An island", meaning: "A project you have used with Claude" },
   { thing: "A person", meaning: "An agent, at the place for the work it is doing" },
+  { thing: "You, in the captain’s cap", meaning: "The island you have open" },
   { thing: "A small person", meaning: "A helper another agent started" },
   { thing: "A lit place", meaning: "Somebody is working there now" },
   { thing: "“!” over an agent", meaning: "It needs your answer" },
@@ -31,6 +32,7 @@ const SIGNS: readonly Entry[] = [
 const CONTROLS: readonly Entry[] = [
   { thing: "Click an island", meaning: "Sail there" },
   { thing: "Click an agent", meaning: "Talk to it" },
+  { thing: "Click yourself", meaning: "Change your name, look or role" },
   { thing: "Drag or arrow keys", meaning: "Move the map" },
   { thing: "Scroll, pinch, + and −", meaning: "Zoom" },
   { thing: "Escape", meaning: "Close what is open, then show the whole sea" },

@@ -6,6 +6,7 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 import "pixi.js/unsafe-eval";
 import { Application } from "pixi.js";
 import { isUntouched, type TownBuilding } from "../../../core/town.ts";
+import type { You } from "../../../core/you.ts";
 import { cx } from "../cx.ts";
 import { useMapGestures } from "../hooks/use-map-gestures.ts";
 import { useNow } from "../hooks/use-now.ts";
@@ -35,9 +36,11 @@ interface WorldMapProps {
   /** The project whose island you are on, or `null` for the whole sea. */
   open: string | null;
   selectedId: string | null;
+  you: You | null;
   /** CSS pixels at the bottom that something else covers. */
   covered: number;
   onSelect: (id: string) => void;
+  onSelectYou: () => void;
   onEnter: (project: string) => void;
   onLeave: () => void;
 }
@@ -46,8 +49,10 @@ export function WorldMap({
   buildings,
   open,
   selectedId,
+  you,
   covered,
   onSelect,
+  onSelectYou,
   onEnter,
   onLeave,
 }: WorldMapProps): JSX.Element {
@@ -70,12 +75,12 @@ export function WorldMap({
           },
         ],
   );
-  const state: MapState = { islands, open, selectedId };
+  const state: MapState = { islands, open, selectedId, you };
 
   // Events stream in while init() runs, so the view opens on whatever is latest by then.
-  const latest = useRef({ state, covered, onSelect, onEnter, onLeave });
+  const latest = useRef({ state, covered, onSelect, onSelectYou, onEnter, onLeave });
   useEffect(() => {
-    latest.current = { state, covered, onSelect, onEnter, onLeave };
+    latest.current = { state, covered, onSelect, onSelectYou, onEnter, onLeave };
     viewRef.current?.cover(covered);
     viewRef.current?.show(state);
   });
@@ -119,6 +124,7 @@ export function WorldMap({
             onOpen: (project) => latest.current.onEnter(project),
             onLeave: () => latest.current.onLeave(),
             onSelect: (id) => latest.current.onSelect(id),
+            onSelectYou: () => latest.current.onSelectYou(),
             onFrame: (spots) => placeSigns(signs, spots),
           },
         );

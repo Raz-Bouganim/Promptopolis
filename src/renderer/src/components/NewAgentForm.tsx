@@ -1,7 +1,9 @@
 import type { TownPlace } from "../../../core/town.ts";
-import { knownClasses, policyForClass } from "../../../core/agent-class/registry.ts";
 import type { NewAgent } from "../hooks/use-new-agent.ts";
+import { BoxForm } from "./BoxForm.tsx";
 import { ClassGuide } from "./ClassGuide.tsx";
+import { ClassSelect } from "./ClassSelect.tsx";
+import { MemberSelect } from "./MemberSelect.tsx";
 import { submitOnEnter } from "./MessageForm.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
 import styles from "./NewAgentForm.module.css";
@@ -12,6 +14,8 @@ interface NewAgentFormProps {
   projects: readonly TownPlace[];
   /** Known projects without one. */
   elsewhere: readonly TownPlace[];
+  /** What the agent will be told about the user; `""` for nothing. */
+  role: string;
   onClose: () => void;
 }
 
@@ -19,44 +23,21 @@ export function NewAgentForm({
   newAgent,
   projects,
   elsewhere,
+  role,
   onClose,
 }: NewAgentFormProps): JSX.Element {
   const n = newAgent;
   return (
-    <form
-      className={styles.form}
-      aria-label="New agent"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void n.start();
-      }}
+    <BoxForm
+      title="New agent"
+      action={n.isStarting ? "Starting…" : "Start"}
+      isBusy={n.isStarting}
+      problem={n.problem}
+      onSubmit={() => void n.start()}
+      onClose={onClose}
     >
-      <header>
-        <h2>New agent</h2>
-        <button type="button" className="quiet" aria-label="Close" onClick={onClose}>
-          ✕
-        </button>
-      </header>
       <div className={styles.fields}>
         <label>
-          Name
-          <input
-            value={n.name}
-            placeholder={n.suggestion}
-            onChange={(e) => n.setName(e.target.value)}
-          />
-        </label>
-        <label>
-          Class
-          <select value={n.agentClass} onChange={(e) => n.setAgentClass(e.target.value)}>
-            {knownClasses().map((name) => (
-              <option key={name} value={name}>
-                {name}: {policyForClass(name)?.purpose}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.wide}>
           Project
           <ProjectSelect
             folder={n.folder}
@@ -66,8 +47,37 @@ export function NewAgentForm({
             onPickFolder={() => void n.pickFolder()}
           />
         </label>
+        <label>
+          Who
+          <MemberSelect
+            members={n.roster.members}
+            chosen={n.member?.name ?? null}
+            onChoose={n.setMember}
+          />
+        </label>
+        <label>
+          Name
+          <input
+            value={n.name}
+            placeholder={n.suggestion}
+            onChange={(e) => n.setName(e.target.value)}
+          />
+        </label>
+        <label title={n.member ? "Its agent file says so." : undefined}>
+          Class
+          <ClassSelect
+            value={n.agentClass}
+            isDisabled={n.member !== null}
+            onChoose={n.setAgentClass}
+          />
+        </label>
       </div>
-      <ClassGuide agentClass={n.agentClass} />
+      {n.member && (
+        <p className={styles.note} title={n.member.description}>
+          {n.member.description}
+        </p>
+      )}
+      <ClassGuide agentClass={n.agentClass} {...(n.member && { limits: n.member.limits })} />
       <label>
         Task
         <textarea
@@ -79,12 +89,11 @@ export function NewAgentForm({
           onKeyDown={submitOnEnter}
         />
       </label>
-      <div className={styles.actions}>
-        {n.problem && <p role="alert">{n.problem}</p>}
-        <button type="submit" className="primary" disabled={n.isStarting}>
-          {n.isStarting ? "Starting…" : "Start"}
-        </button>
-      </div>
-    </form>
+      {role && (
+        <p className={styles.note} title={role}>
+          It also knows your role: {role}
+        </p>
+      )}
+    </BoxForm>
   );
 }

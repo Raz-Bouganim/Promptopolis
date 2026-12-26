@@ -1,8 +1,15 @@
+import type { AgentState } from "../world.ts";
+
 /**
  * A stable colour per agent id — same agent, same colour everywhere it shows up
  * (raw-log rows, the agent list, the sprite accent ring), with no colour
  * registry to keep in sync. Pure hash of the id string.
  */
+
+/** What an agent's colors come from: a roster member looks the same every time it works. */
+export function colorKey({ id, rosterName }: Pick<AgentState, "id" | "rosterName">): string {
+  return rosterName ?? id;
+}
 
 /**
  * A stable hue (0-359) for an agent id.
