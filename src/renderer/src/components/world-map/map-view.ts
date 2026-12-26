@@ -36,7 +36,8 @@ export interface MapState {
 
 /** Where labels go on the canvas, in CSS pixels. What is missing here is out of view. */
 export interface SignSpots {
-  readonly projects: ReadonlyMap<string, Point>;
+  /** Over each island, then below it. */
+  readonly projects: ReadonlyMap<string, readonly Point[]>;
   /** Points along each suggestion's sandbar by `suggestionKey`, the best one first. */
   readonly suggestions: ReadonlyMap<string, readonly Point[]>;
 }
@@ -206,11 +207,13 @@ export function createMapView(
     });
     const isInView = ({ x, y }: Point): boolean => x > 0 && x < width && y > 0 && y < height;
 
-    const projects = new Map<string, Point>();
+    const projects = new Map<string, readonly Point[]>();
     for (const isle of sea.isles) {
-      const aboveIt = isle.center.y - isle.radius.y - (isFar ? 58 : 50);
-      const spot = onCanvas({ x: isle.center.x, y: aboveIt });
-      if (isInView(spot) && (isFar || isle !== here)) projects.set(isle.project, spot);
+      if (!isFar && isle === here) continue;
+      const { center, radius } = isle;
+      const over = onCanvas({ x: center.x, y: center.y - radius.y - (isFar ? 58 : 50) });
+      const below = onCanvas({ x: center.x, y: center.y + radius.y });
+      if (isInView(over)) projects.set(isle.project, [over, below]);
     }
     const suggestions = new Map<string, readonly Point[]>();
     for (const { from, to, line } of sea.crossings.sandbars) {

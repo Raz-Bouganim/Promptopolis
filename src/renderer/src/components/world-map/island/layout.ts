@@ -41,9 +41,9 @@ export interface IslandLayout extends IslandLinks {
 
 /** The largest just fits between its neighbors in the sea. */
 const RADII: Readonly<Record<ProjectSize, Point>> = {
-  small: { x: 200, y: 152 },
-  medium: { x: 226, y: 170 },
-  large: { x: 252, y: 188 },
+  small: { x: 172, y: 132 },
+  medium: { x: 232, y: 176 },
+  large: { x: 310, y: 232 },
 };
 
 /** Open water around the land, wide enough for every band of shallows to end. */

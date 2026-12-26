@@ -1,7 +1,7 @@
 // The app shell: the crew beside the map, and over the map whoever you are talking to.
 // It owns what is selected and what is open. Verified live via the stub.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { knownClasses } from "../../core/agent-class/registry.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
@@ -53,6 +53,7 @@ export function App(): JSX.Element {
   const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [boxRef, boxHeight] = useHeight();
+  const cornerRef = useRef<HTMLDivElement>(null);
   const newAgent = useNewAgent(world, (agentId, project) => {
     setSelectedId(agentId);
     setForm(null);
@@ -153,6 +154,7 @@ export function App(): JSX.Element {
           links={town.links}
           open={town.open?.project ?? null}
           selectedId={agent?.id ?? null}
+          cornerRef={cornerRef}
           covered={boxHeight > 0 ? boxHeight + BOX_MARGINS : 0}
           you={yourself.you}
           onSelect={talkTo}
@@ -162,7 +164,12 @@ export function App(): JSX.Element {
           onJoin={town.join}
           onSeparate={town.separate}
         />
-        <MapActions town={town} onNewAgent={startAgent} onProjects={() => toggle("projects")} />
+        <MapActions
+          cornerRef={cornerRef}
+          town={town}
+          onNewAgent={startAgent}
+          onProjects={() => toggle("projects")}
+        />
         {(form ?? agent) && (
           <div className={`paper ${styles.box}`} ref={boxRef}>
             {form?.kind === "you" && (

@@ -4,13 +4,11 @@ import { contextMeter, type ContextSource } from "../context-meter.ts";
 
 type Usage = Awaited<ReturnType<ContextSource["getContextUsage"]>>;
 
-const usage = (totalTokens: number, buffer = 33_000): Usage => ({
+const usage = (totalTokens: number, fields: Partial<Usage> = {}): Usage => ({
   totalTokens,
   maxTokens: 400_000,
-  categories: [
-    { tokens: totalTokens, kind: "used" },
-    { tokens: buffer, kind: "buffer" },
-  ],
+  autoCompactThreshold: 367_000,
+  ...fields,
 });
 
 function meter(next: () => Promise<Usage>): {
@@ -26,6 +24,32 @@ describe("contextMeter", () => {
     const { readings, measure } = meter(() => Promise.resolve(usage(50_000)));
     await measure();
     expect(readings).toEqual([{ usedTokens: 50_000, limitTokens: 367_000 }]);
+  });
+
+  it("counts the whole window when nothing compacts it", async () => {
+    const { readings, measure } = meter(() =>
+      Promise.resolve({ totalTokens: 10, maxTokens: 400_000 }),
+    );
+    await measure();
+    expect(readings).toEqual([{ usedTokens: 10, limitTokens: 400_000 }]);
+  });
+
+  it.each([
+    ["a smaller window ahead", 400_000, 367_000],
+    ["a larger one", 2_000_000, 967_000],
+    ["something it can't read", { tokens: 400_000 }, 967_000],
+  ])("with %s, measures against what the next request gets", async (_, ahead, limitTokens) => {
+    const { readings, measure } = meter(() =>
+      Promise.resolve(
+        usage(37_000, {
+          maxTokens: 1_000_000,
+          autoCompactThreshold: 967_000,
+          autoWindowAhead: ahead,
+        }),
+      ),
+    );
+    await measure();
+    expect(readings).toEqual([{ usedTokens: 37_000, limitTokens }]);
   });
 
   it("reports only changes", async () => {

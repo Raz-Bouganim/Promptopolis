@@ -1,5 +1,6 @@
 // What you can do where you are, over the map's top left corner.
 
+import type { RefObject } from "react";
 import { isEmpty, type OutsideSession } from "../../../core/town.ts";
 import type { TownModel } from "../hooks/use-town.ts";
 import styles from "./MapActions.module.css";
@@ -11,17 +12,23 @@ const OUTSIDE_STATUS: Readonly<Record<OutsideSession["status"], string>> = {
 };
 
 interface MapActionsProps {
+  cornerRef: RefObject<HTMLDivElement>;
   town: TownModel;
   onNewAgent: () => void;
   onProjects: () => void;
 }
 
-export function MapActions({ town, onNewAgent, onProjects }: MapActionsProps): JSX.Element {
+export function MapActions({
+  cornerRef,
+  town,
+  onNewAgent,
+  onProjects,
+}: MapActionsProps): JSX.Element {
   const { open, buildings, isLoading, problem, isOutsideKnown, links, unpushed } = town;
   const toPush = open ? (unpushed[open.project] ?? 0) : 0;
   const suggestions = links.suggested.length;
   return (
-    <div className={styles.corner}>
+    <div className={styles.corner} ref={cornerRef}>
       <h2 title={open?.project}>{open?.label ?? "The whole sea"}</h2>
       <div className={styles.actions}>
         {open ? (

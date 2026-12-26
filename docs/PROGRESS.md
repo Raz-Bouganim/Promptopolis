@@ -100,6 +100,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Fixes from the second Mac check: island sizes further apart (land about 1, 2 and 3 to 1),
+  HP measured against the smaller window Claude Code says comes next (`autoWindowAhead`, internal; replaces the
+  second reading after 5 s, which didn't help), signs keep clear of the title and the small map, and
+  commits count as unpushed before a remote's first push too.
 - **2026-12-26** — Island map, part 4, second half: joined neighbors share land with a road, other joined
   projects get a bridge (too far, a shared library, or land that would close a ring and shut ships
   in), and a suggested link is a dotted sandbar with Join and No on the map (`world-map/links/`).

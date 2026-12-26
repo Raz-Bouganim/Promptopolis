@@ -24,7 +24,7 @@ export interface CrossingEnd extends Obstacle {
 }
 
 export interface PlottedNeck extends Neck {
-  /** The part that neither island's picture shows. */
+  /** Holds every part that neither island's picture shows. */
   readonly gap: Rect;
 }
 

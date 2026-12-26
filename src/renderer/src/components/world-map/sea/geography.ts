@@ -4,8 +4,8 @@ import { hash } from "../island/noise.ts";
 import type { Point } from "../island/paths.ts";
 
 /** Wide enough apart that no island's shallows reach another island's picture. */
-const COLUMN_GAP = 850;
-const ROW_GAP = 710;
+const COLUMN_GAP = 970;
+const ROW_GAP = 800;
 /** How far an island may lie off the regular pattern. */
 const SCATTER: Point = { x: 40, y: 34 };
 /** The sea fills up wider than it is tall, like the panel it is shown in. */
