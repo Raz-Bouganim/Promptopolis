@@ -19,6 +19,7 @@ import { findProjectLinks } from "../agent/project-links.ts";
 import { readProjectHistory } from "../agent/project-history.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster, saveToRoster } from "../agent/roster.ts";
+import { canBeCopied, readCopies } from "../agent/task-copies.ts";
 import { readUnpushed } from "../agent/unpushed-commits.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
@@ -164,7 +165,9 @@ void app.whenReady().then(() => {
   if (isDev) app.dock?.setIcon(ICON_PATH);
   createWindow();
 
-  ipcMain.handle(IPC.spawnAgent, (_evt, req: SpawnRequest): SpawnResult => supervisor.spawn(req));
+  ipcMain.handle(IPC.spawnAgent, (_evt, req: SpawnRequest): Promise<SpawnResult> =>
+    supervisor.spawn(req),
+  );
 
   ipcMain.on(IPC.permissionAck, (_evt, { id }: { id: string }) => {
     supervisor.ackAsk(id);
@@ -211,6 +214,10 @@ void app.whenReady().then(() => {
   ipcMain.handle(IPC.separateProjects, (_evt, a: string, b: string) =>
     changeTown((choices) => separateProjects(choices, a, b)),
   );
+
+  ipcMain.handle(IPC.canBeCopied, (_evt, folder: string) => canBeCopied(folder));
+  ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));
+  ipcMain.handle(IPC.removeCopy, (_evt, path: string) => supervisor.removeCopy(path));
 
   ipcMain.handle(IPC.loadYou, loadYou);
   ipcMain.handle(IPC.saveYou, (_evt, you: unknown) => saveYou(you));

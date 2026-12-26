@@ -12,14 +12,16 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { hideCopiesFromGit, removeCopy } from "../agent/task-copies.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
 import { spawnAgent, type AgentHandle } from "../agent/session.ts";
+import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { parseLog } from "../core/log.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
-import { normalizeCwd, slug } from "./spawn-id.ts";
+import { copyName, normalizeCwd, slug } from "./spawn-id.ts";
 
 /** How long a permission ask waits for the renderer to confirm receipt before
  *  it is treated as undeliverable and failed closed. A healthy renderer acks in
@@ -63,6 +65,8 @@ export class AgentSupervisor {
   private readonly hooks: SupervisorHooks;
   private readonly agents = new Map<string, AgentHandle>();
   private readonly pendingAsks = new Map<string, PendingAsk>();
+  /** The folder of every running session, by its root agent. */
+  private readonly foldersInUse = new Map<string, string>();
 
   constructor(hooks: SupervisorHooks) {
     this.hooks = hooks;
@@ -75,7 +79,7 @@ export class AgentSupervisor {
    * @returns the new agent's id, log path and project
    * @throws when the roster member is gone
    */
-  spawn(req: SpawnRequest): SpawnResult {
+  async spawn(req: SpawnRequest): Promise<SpawnResult> {
     const agentId = `${slug(req.name)}-${randomUUID().slice(0, 8)}`;
     const logPath = join(this.hooks.sessionsDir, `${agentId}.ndjson`);
     const cwd = normalizeCwd(req.cwd);
@@ -85,6 +89,7 @@ export class AgentSupervisor {
       rosterName === undefined ? null : readRoster(cwd).find((m) => m.name === rosterName);
     if (member === undefined) throw new Error(`no agent file for ${rosterName}`);
     const introduction = this.hooks.introduction();
+    if (req.hasOwnCopy) await hideCopiesFromGit(project);
 
     const handle = spawnAgent({
       agentId,
@@ -93,12 +98,17 @@ export class AgentSupervisor {
       ...(member && { rosterName: member.name }),
       ...(introduction !== null && { introduction }),
       cwd,
+      ...(req.hasOwnCopy && { copyName: copyName(req.prompt, randomUUID().slice(0, 4)) }),
       project,
       prompt: req.prompt,
       logPath,
       onEvent: (event: PromptopolisEvent) => {
         this.hooks.send(this.hooks.agentEventChannel, event);
+        if (event.kind === "agent.session_started" && event.cwd !== undefined) {
+          this.foldersInUse.set(event.agentId, event.cwd);
+        }
         if (event.kind === "agent.exited") {
+          this.foldersInUse.delete(event.agentId);
           this.resolveAsksForAgent(event.agentId);
         }
       },
@@ -150,6 +160,14 @@ export class AgentSupervisor {
   /** Claude Code's session ids of every agent started here. */
   sessionIds(): ReadonlySet<string> {
     return new Set([...this.agents.values()].map((handle) => handle.sessionId()));
+  }
+
+  /** Removes a task's copy, unless an agent works in it or something in it would be lost. */
+  async removeCopy(path: string): Promise<RemoveCopyResult> {
+    if ([...this.foldersInUse.values()].includes(path)) {
+      return { ok: false, reason: "An agent still works in it. End its session first." };
+    }
+    return removeCopy(path);
   }
 
   /** End one agent's current turn, keeping its session. */

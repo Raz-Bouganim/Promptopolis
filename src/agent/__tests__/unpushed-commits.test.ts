@@ -36,6 +36,18 @@ it("counts the commits no remote has, also on a branch that was never pushed", a
   expect(await readUnpushed([shared])).toEqual({ [shared]: 2 });
 });
 
+it("counts the commits in tasks' copies, and no other branch", async () => {
+  const shop = repository("shop");
+  git(shop, "remote", "add", "origin", join(code, "nowhere.git"));
+  commit(shop);
+  git(shop, "update-ref", "refs/remotes/origin/main", "HEAD");
+  for (const branch of ["worktree-fix-1a2b", "old-idea"]) {
+    git(shop, "worktree", "add", "-b", branch, join(code, branch));
+    commit(join(code, branch));
+  }
+  expect(await readUnpushed([shop])).toEqual({ [shop]: 1 });
+});
+
 it("counts everything before the first push", async () => {
   const fresh = repository("fresh");
   git(fresh, "remote", "add", "origin", join(code, "nowhere.git"));

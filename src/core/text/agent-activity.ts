@@ -38,7 +38,7 @@ export function agentActivity(agent: AgentState): string {
     case "idle":
       return `${agent.wasInterrupted ? "Interrupted" : "Idle"}, ready for more`;
     case "exited":
-      return "Session ended";
+      return ending(agent);
     case "working":
       return currentWork(agent);
     case "blocked":
@@ -46,6 +46,13 @@ export function agentActivity(agent: AgentState): string {
     case "erroring":
       return failure(agent);
   }
+}
+
+/** A helper ends when its work is done, so only its task's agent can end too early. */
+function ending({ exitCode, exitReason, parentAgentId }: AgentState): string {
+  const isExpected = exitCode === 0 || exitReason === null || exitReason === "stopped";
+  if (isExpected || parentAgentId !== null) return "Session ended";
+  return `Ended: ${exitReason}`;
 }
 
 function currentWork({ activeTools, recentTools }: AgentState): string {

@@ -127,6 +127,7 @@ export function translate(
           source: "agent",
           agentId,
           sessionId: msg.session_id,
+          ...(msg.cwd !== undefined && { cwd: msg.cwd }),
         });
       }
       if (msg.subtype === "compact_boundary") {

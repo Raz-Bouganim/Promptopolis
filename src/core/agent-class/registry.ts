@@ -56,6 +56,14 @@ export function hasOpenShell(agentClass: string): boolean {
   return !policy || (policy.tools.includes("Bash") && !policy.bash);
 }
 
+const CHANGING_TOOLS: readonly string[] = ["Edit", "Write", "NotebookEdit", "Bash"];
+
+/** Whether a class can change files. True for an unknown class, which has no limits. */
+export function canChangeFiles(agentClass: string): boolean {
+  const policy = BY_NAME.get(agentClass);
+  return !policy || policy.tools.some((tool) => CHANGING_TOOLS.includes(tool));
+}
+
 /**
  * May this class run this shell command?
  *

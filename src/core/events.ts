@@ -98,6 +98,8 @@ export interface AgentSpawnedEvent extends EventBase {
 export interface SessionStartedEvent extends EventBase {
   readonly kind: "agent.session_started";
   readonly sessionId: string;
+  /** Where the session really runs: the task's own copy when it has one. Absent in older logs. */
+  readonly cwd?: string;
 }
 
 /** A user turn was handed to the session — the initial task, or a follow-up

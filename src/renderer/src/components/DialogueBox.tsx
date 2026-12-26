@@ -1,5 +1,6 @@
 // The agent you are talking to: what it says, what it asks, and a way to answer.
 
+import type { ReactNode } from "react";
 import type { AgentState } from "../../../core/world.ts";
 import { canInterrupt } from "../../../core/selectors.ts";
 import { agentActivity } from "../../../core/text/agent-activity.ts";
@@ -21,6 +22,8 @@ interface DialogueBoxProps {
   /** What this agent is stopped on, oldest first. */
   asks: readonly PermissionAskEnvelope[];
   messages: Messages;
+  /** About the copy it works in. */
+  copyNote: ReactNode;
   onAnswer: Asks["answer"];
   onDetails: () => void;
   /** Left out when it is in the roster already. */
@@ -33,6 +36,7 @@ export function DialogueBox({
   home,
   asks,
   messages,
+  copyNote,
   onAnswer,
   onDetails,
   onSaveToRoster,
@@ -77,6 +81,7 @@ export function DialogueBox({
         </div>
       )}
 
+      {copyNote}
       <footer className={styles.foot}>
         {canBeTold && !ask && <MessageForm key={id} agent={agent} messages={messages} />}
         <div className={styles.actions}>

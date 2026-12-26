@@ -9,6 +9,7 @@ import type { Point } from "./island/paths.ts";
 import { Isle, type IslandModel } from "./isle.ts";
 import type { Chart } from "./sea/chart.ts";
 import type { ChartView } from "./sea/chart-view.ts";
+import { chartedBoats } from "./sea/charted-boats.ts";
 import type { MapLinks } from "./links/crossings.ts";
 import { createCrossingsView } from "./links/crossings-view.ts";
 import { NO_CROSSINGS, plotCrossings, type Crossings } from "./links/plot-crossings.ts";
@@ -21,7 +22,9 @@ const SCENES_KEPT = 6;
 const SEA_MARGIN: Point = { x: 90, y: 170 };
 /** How far a click may miss an agent, in art pixels. */
 const CLICK_MARGIN = 4;
-/** On the chart everyone is drawn 8 by 10 chart pixels. In art pixels: */
+const BOAT = { halfWidth: 14, height: 28 };
+/** The boats and people of the chart, in art pixels. */
+const CHART_BOAT = { halfWidth: 34, height: 78 };
 const CHART_FIGURE = { halfWidth: 36, height: 90, margin: 9 };
 
 export class Archipelago {
@@ -130,13 +133,13 @@ export class Archipelago {
 
   updateCloseUps(
     isInView: (isle: Isle) => boolean,
-    moment: Omit<SceneMoment, "company" | "unpushed" | "isStormy">,
+    moment: Omit<SceneMoment, "company" | "boats" | "unpushed" | "isStormy">,
   ): void {
     for (const isle of this.isles) {
       if (!isle.scene) continue;
-      const { scene, company, unpushed, isStormy } = isle;
+      const { scene, company, mooredBoats: boats, unpushed, isStormy } = isle;
       scene.container.visible = isInView(isle);
-      if (scene.container.visible) scene.update({ ...moment, company, unpushed, isStormy });
+      if (scene.container.visible) scene.update({ ...moment, company, boats, unpushed, isStormy });
     }
   }
 
@@ -159,6 +162,21 @@ export class Archipelago {
       }),
     );
     return hits.sort((a, b) => b.y - a.y)[0]?.id ?? null;
+  }
+
+  /** The task whose boat is drawn at a point in the sea. */
+  boatAt(at: Point, isFar: boolean): string | null {
+    const { halfWidth, height } = isFar ? CHART_BOAT : BOAT;
+    for (const isle of this.isles) {
+      const boats = isFar ? chartedBoats(isle) : isle.mooredBoats;
+      const hit = boats.find(({ at: spot }) => {
+        const x = isle.origin.x + spot.x;
+        const y = isle.origin.y + spot.y;
+        return Math.abs(at.x - x) < halfWidth && at.y < y + CLICK_MARGIN && at.y > y - height;
+      });
+      if (hit) return hit.boat.agentId;
+    }
+    return null;
   }
 
   isleAt(at: Point): Isle | undefined {

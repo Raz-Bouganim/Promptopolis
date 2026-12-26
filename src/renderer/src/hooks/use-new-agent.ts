@@ -3,6 +3,7 @@ import { knownClasses } from "../../../core/agent-class/registry.ts";
 import { freeName, isNameTaken, suggestedName } from "../../../core/agent-names.ts";
 import type { RosterMember } from "../../../core/roster.ts";
 import type { WorldState } from "../../../core/world.ts";
+import { useWorkplace, type Workplace } from "./use-workplace.ts";
 import { useRoster, type Roster } from "./use-roster.ts";
 
 /** The form that starts an agent. What is typed stays while the form is closed. */
@@ -17,6 +18,7 @@ export interface NewAgent {
   /** `null` = someone new. */
   member: RosterMember | null;
   folder: string;
+  workplace: Workplace;
   task: string;
   setName: (name: string) => void;
   setAgentClass: (agentClass: string) => void;
@@ -48,6 +50,7 @@ export function useNewAgent(
   const isBusy = useRef(false);
   const member = roster.members.find((m) => m.name === memberName) ?? null;
   const agentClass = member?.agentClass ?? newClass;
+  const workplace = useWorkplace(folder, agentClass);
   const suggestion = member?.name ?? suggestedName(world);
   const name = typedName?.trim() ? typedName.trim() : suggestion;
 
@@ -88,6 +91,7 @@ export function useNewAgent(
         agentClass,
         cwd: folder,
         prompt: task,
+        hasOwnCopy: await workplace.hasOwnCopy(),
         ...(member && { rosterName: member.name }),
       });
       setTask("");
@@ -112,6 +116,7 @@ export function useNewAgent(
     roster,
     member,
     folder,
+    workplace,
     task,
     setName: setTypedName,
     setAgentClass: setNewClass,

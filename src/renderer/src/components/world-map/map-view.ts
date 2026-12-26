@@ -308,8 +308,11 @@ export function createMapView(
     if (isFramed && !voyage) camera.place(restingView());
   };
 
-  const agentAt = (point: Point): string | null =>
-    sea.agentAt(toSea(point), camera.current().zoom < CHART_ZOOM);
+  const agentAt = (point: Point): string | null => {
+    const isFar = camera.current().zoom < CHART_ZOOM;
+    const at = toSea(point);
+    return sea.agentAt(at, isFar) ?? sea.boatAt(at, isFar);
+  };
   /** An island to sail to, so not the one you are on. */
   const targetAt = (point: Point): Isle | null => {
     const isle = sea.isleAt(toSea(point));
