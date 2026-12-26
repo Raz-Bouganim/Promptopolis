@@ -37,7 +37,8 @@ export function LinkPrompts({
             role="group"
             aria-label={sentence}
           >
-            <span>{sentence}</span>
+            {/* The strip shows which two, and a full sentence would cover the islands. */}
+            <span title={sentence}>Join these two?</span>
             <button onClick={() => onJoin(from, to)}>Join</button>
             <button title="They aren't related" onClick={() => onSeparate(from, to)}>
               No
