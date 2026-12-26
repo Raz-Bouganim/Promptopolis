@@ -93,6 +93,8 @@ export interface AgentState {
   readonly id: string;
   readonly name: string;
   readonly agentClass: string;
+  /** The roster member it was started as, or `null` for a one-off. */
+  readonly rosterName: string | null;
   readonly cwd: string;
   /** The building this agent is in. `""` only before `agent.spawned`. */
   readonly project: string;

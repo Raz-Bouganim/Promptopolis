@@ -2,7 +2,10 @@
 // It owns what is selected and what is open. Verified live via the stub.
 
 import { useEffect, useState } from "react";
+import { knownClasses } from "../../core/agent-class/registry.ts";
+import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
+import type { AgentState } from "../../core/world.ts";
 import styles from "./App.module.css";
 import { AddProject } from "./components/AddProject.tsx";
 import { AgentFocus } from "./components/AgentFocus.tsx";
@@ -12,6 +15,10 @@ import { DialogueBox } from "./components/DialogueBox.tsx";
 import { MapActions } from "./components/MapActions.tsx";
 import { MapGuide } from "./components/MapGuide.tsx";
 import { NewAgentForm } from "./components/NewAgentForm.tsx";
+import { RosterPanel } from "./components/RosterPanel.tsx";
+import { SaveAgentForm } from "./components/SaveAgentForm.tsx";
+import { YouForm } from "./components/YouForm.tsx";
+import { YourRow } from "./components/YourRow.tsx";
 import { ProjectLinks } from "./components/ProjectLinks.tsx";
 import { RawLog } from "./components/RawLog.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
@@ -22,8 +29,14 @@ import { useMessages } from "./hooks/use-messages.ts";
 import { useNewAgent } from "./hooks/use-new-agent.ts";
 import { useTown } from "./hooks/use-town.ts";
 import { useWorld } from "./hooks/use-world.ts";
+import { useYou } from "./hooks/use-you.ts";
 
-type Panel = "agent" | "log" | "projects" | "guide";
+type Panel = "agent" | "log" | "projects" | "guide" | "roster";
+
+/** What is filled in over the map. */
+type Form =
+  | { readonly kind: "new-agent" | "you" }
+  | { readonly kind: "save-agent"; readonly start: Pick<RosterDraft, "name" | "agentClass"> };
 
 /** The space between the box over the map and the map's edge, twice. CSS pixels. */
 const BOX_MARGINS = 32;
@@ -31,17 +44,18 @@ const BOX_MARGINS = 32;
 export function App(): JSX.Element {
   const { world, log } = useWorld();
   const town = useTown(world);
+  const yourself = useYou();
   const asks = useAsks(world);
   const messages = useMessages();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Asks you closed without answering. They wait in the crew list. */
   const [putOff, setPutOff] = useState<readonly string[]>([]);
-  const [isStartingAgent, setIsStartingAgent] = useState(false);
+  const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [boxRef, boxHeight] = useHeight();
   const newAgent = useNewAgent(world, (agentId, project) => {
     setSelectedId(agentId);
-    setIsStartingAgent(false);
+    setForm(null);
     town.enter(project);
   });
 
@@ -53,21 +67,40 @@ export function App(): JSX.Element {
   const labelOf = (project: string): string =>
     town.buildings.find((b) => b.project === project)?.label ?? project;
 
-  const visit = (project: string): void => {
+  /** New agents and the roster follow the island you are on. */
+  const enter = (project: string): void => {
     town.enter(project);
     newAgent.setFolder(project);
+  };
+  const visit = (project: string): void => {
+    enter(project);
     if (agent?.project !== project) setSelectedId(null);
   };
   const talkTo = (id: string): void => {
     setSelectedId(id);
-    setIsStartingAgent(false);
+    setForm(null);
     const chosen = world.agents[id];
-    if (chosen && chosen.status !== "exited") town.enter(chosen.project);
+    if (chosen && chosen.status !== "exited") enter(chosen.project);
   };
   const startAgent = (): void => {
     if (town.open) newAgent.setFolder(town.open.project);
-    setIsStartingAgent(true);
+    setForm({ kind: "new-agent" });
   };
+  const closeForm = (): void => setForm(null);
+  const editYou = (): void => setForm({ kind: "you" });
+  const saveAgent = ({ name, agentClass, project }: AgentState): void => {
+    enter(project);
+    setForm({ kind: "save-agent", start: { name, agentClass } });
+  };
+  const { roster } = newAgent;
+  const isUnsaved = (a: AgentState): boolean =>
+    a.parentAgentId === null &&
+    a.rosterName === null &&
+    !roster.members.some((m) => m.name === a.name);
+  const rosterFolder = town.open || form?.kind === "new-agent" ? newAgent.folder : "";
+  const rosterProject = rosterFolder
+    ? { project: rosterFolder, label: labelOf(rosterFolder) }
+    : null;
   const stopTalking = (): void => {
     if (agent) setPutOff((ids) => [...ids, ...asksOf(agent.id).map((e) => e.id)]);
     setSelectedId(null);
@@ -79,7 +112,7 @@ export function App(): JSX.Element {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== "Escape" || e.isComposing) return;
       if (panel) closePanel();
-      else if (isStartingAgent) setIsStartingAgent(false);
+      else if (form) closeForm();
       else if (agent) stopTalking();
       else town.leave();
     };
@@ -97,9 +130,13 @@ export function App(): JSX.Element {
         onSelect={talkTo}
         onEnter={visit}
         onNewAgent={startAgent}
+        you={<YourRow model={yourself} onEdit={editYou} />}
       >
         <BudgetGauge world={world} />
         <div className={styles.tools}>
+          <button aria-pressed={panel === "roster"} onClick={() => toggle("roster")}>
+            Roster
+          </button>
           <button aria-pressed={panel === "guide"} onClick={() => toggle("guide")}>
             Map guide
           </button>
@@ -117,34 +154,52 @@ export function App(): JSX.Element {
           open={town.open?.project ?? null}
           selectedId={agent?.id ?? null}
           covered={boxHeight > 0 ? boxHeight + BOX_MARGINS : 0}
+          you={yourself.you}
           onSelect={talkTo}
+          onSelectYou={editYou}
           onEnter={visit}
           onLeave={town.leave}
           onJoin={town.join}
           onSeparate={town.separate}
         />
         <MapActions town={town} onNewAgent={startAgent} onProjects={() => toggle("projects")} />
-        {(isStartingAgent || agent) && (
+        {(form ?? agent) && (
           <div className={`paper ${styles.box}`} ref={boxRef}>
-            {isStartingAgent ? (
+            {form?.kind === "you" && (
+              <YouForm you={yourself.you} onSave={yourself.save} onClose={closeForm} />
+            )}
+            {form?.kind === "save-agent" && (
+              <SaveAgentForm
+                start={form.start}
+                project={rosterProject}
+                onSave={roster.save}
+                onSaved={() => {
+                  closeForm();
+                  setPanel("roster");
+                }}
+                onClose={closeForm}
+              />
+            )}
+            {form?.kind === "new-agent" && (
               <NewAgentForm
                 newAgent={newAgent}
                 projects={town.buildings}
                 elsewhere={town.elsewhere}
-                onClose={() => setIsStartingAgent(false)}
+                role={yourself.you?.role ?? ""}
+                onClose={closeForm}
               />
-            ) : (
-              agent && (
-                <DialogueBox
-                  agent={agent}
-                  home={labelOf(agent.project)}
-                  asks={asksOf(agent.id)}
-                  messages={messages}
-                  onAnswer={asks.answer}
-                  onDetails={() => toggle("agent")}
-                  onClose={stopTalking}
-                />
-              )
+            )}
+            {!form && agent && (
+              <DialogueBox
+                agent={agent}
+                home={labelOf(agent.project)}
+                asks={asksOf(agent.id)}
+                messages={messages}
+                onAnswer={asks.answer}
+                onDetails={() => toggle("agent")}
+                onSaveToRoster={isUnsaved(agent) ? () => saveAgent(agent) : undefined}
+                onClose={stopTalking}
+              />
             )}
           </div>
         )}
@@ -153,6 +208,31 @@ export function App(): JSX.Element {
       {panel === "agent" && agent && (
         <SidePanel title={agent.name} onClose={closePanel}>
           <AgentFocus key={agent.id} agent={agent} />
+        </SidePanel>
+      )}
+      {panel === "roster" && (
+        <SidePanel title="Roster" onClose={closePanel}>
+          <RosterPanel
+            roster={roster}
+            agents={agents}
+            project={rosterProject}
+            onStart={(member) => {
+              newAgent.setMember(member.name);
+              startAgent();
+              closePanel();
+            }}
+            onTalk={(id) => {
+              talkTo(id);
+              closePanel();
+            }}
+            onAdd={() => {
+              setForm({
+                kind: "save-agent",
+                start: { name: "", agentClass: knownClasses()[0] ?? "Builder" },
+              });
+              closePanel();
+            }}
+          />
         </SidePanel>
       )}
       {panel === "log" && (

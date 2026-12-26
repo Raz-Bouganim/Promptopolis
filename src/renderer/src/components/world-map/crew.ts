@@ -1,7 +1,7 @@
 // The agents on an island up close. Checked by eye.
 
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
-import { agentColor } from "../../../../core/text/agent-color.ts";
+import { agentColor, colorKey } from "../../../../core/text/agent-color.ts";
 import { isWaitingForYou } from "../../../../core/town.ts";
 import type { AgentState } from "../../../../core/world.ts";
 import { helper, lookOf, person, PERSON_HEIGHT, type Stride } from "./art/people.ts";
@@ -91,7 +91,7 @@ export function createCrew(shelf: TextureShelf, standing: Container): Crew {
       const parent = members.find((m) => m.agent.id === agent.parentAgentId);
       if (!parent) continue;
       dottedLine(tethers, walker.position, parent.walker.position);
-      tethers.fill(agentColor(agent.id));
+      tethers.fill(agentColor(colorKey(agent)));
     }
   };
 
@@ -131,14 +131,14 @@ export function createCrew(shelf: TextureShelf, standing: Container): Crew {
 }
 
 function personPictures(agent: AgentState, shelf: TextureShelf): Figure["pictures"] {
-  const look = lookOf(agent.id, agent.agentClass);
+  const look = lookOf(agent);
   const strides = (facing: Facing): Texture[] =>
     STRIDES.map((stride) => shelf.textureOf(person(look, facing, stride)));
   return { down: strides("down"), side: strides("side"), up: strides("up") };
 }
 
 function helperPictures(agent: AgentState, shelf: TextureShelf): Figure["pictures"] {
-  const picture = [shelf.textureOf(helper(lookOf(agent.id, agent.agentClass)))];
+  const picture = [shelf.textureOf(helper(lookOf(agent)))];
   return { down: picture, side: picture, up: picture };
 }
 

@@ -31,6 +31,10 @@ export interface SpawnAgentOptions {
   /** The project `cwd` belongs to, for it and its subagents. Defaults to `cwd`. */
   project?: string;
   prompt: string;
+  /** The `.claude/agents` name to run as. Claude Code runs a plain agent when it finds none. */
+  rosterName?: string;
+  /** Added to the system prompt. */
+  introduction?: string;
   /** Absolute path for this session's NDJSON log. */
   logPath: string;
   /** The encounter screen. Defaults to allow-once, which skips questions. */
@@ -126,6 +130,14 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
         cwd: opts.cwd,
         sessionId: firstSessionId,
         abortController: abort,
+        // Without the preset the SDK sends almost no instructions.
+        systemPrompt: {
+          type: "preset",
+          preset: "claude_code",
+          ...(opts.introduction !== undefined && { append: opts.introduction }),
+        },
+        // Its tools and the class's are both limits: only what is in both is left.
+        ...(opts.rosterName !== undefined && { agent: opts.rosterName }),
         // Replaces the whole environment, so it has to carry the user's.
         env: { ...process.env, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" },
         // Classes are permissions, not costumes: a hard cap on the built-in tool
@@ -177,6 +189,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     sessionId: null,
     name: opts.name,
     agentClass: opts.agentClass,
+    ...(opts.rosterName !== undefined && { rosterName: opts.rosterName }),
     cwd: opts.cwd,
   });
   send(opts.prompt);

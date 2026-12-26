@@ -1,0 +1,71 @@
+.columns {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.portrait {
+  display: block;
+  width: 96px;
+  height: 126px;
+  margin: 8px auto;
+  image-rendering: pixelated;
+}
+
+.fields {
+  display: grid;
+  gap: 12px;
+}
+
+.look {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatches legend {
+  padding: 0 0 4px;
+  font-weight: 700;
+}
+
+.fields .swatch {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  cursor: pointer;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch:has(input:checked) {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    0 0 0 3px #efb13c;
+}
+
+.swatch:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.hint {
+  color: var(--fg-dim);
+  font-weight: 500;
+}

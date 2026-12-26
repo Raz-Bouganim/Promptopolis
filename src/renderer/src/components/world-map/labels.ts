@@ -27,6 +27,13 @@ const PAPER = 0xfffaea;
 const INK = 0x2b2438;
 const SELECTED = 0xffe27a;
 
+/** A name for someone who isn't an agent. */
+export interface NameTag {
+  readonly name: string;
+  /** Where they stand, in the island's own art pixels. */
+  readonly at: Point;
+}
+
 export type ToScreen = (point: Point) => Point;
 
 export interface Labels {
@@ -36,6 +43,7 @@ export interface Labels {
     places: IslandLayout["places"] | null,
     members: readonly Member[],
     selectedId: string | null,
+    you: NameTag | null,
     toScreen: ToScreen,
   ): void;
 }
@@ -70,6 +78,7 @@ export function createLabels(density: number): Labels {
     label: makeText(name, PLACE_SIZE),
   }));
   const names = new Map<string, Text>();
+  const yourName = makeText("", NAME_SIZE);
 
   const nameOf = ({ agent }: Member): Text => {
     const existing = names.get(agent.id);
@@ -82,7 +91,7 @@ export function createLabels(density: number): Labels {
 
   return {
     container,
-    update(spots, members, selectedId, toScreen) {
+    update(spots, members, selectedId, you, toScreen) {
       const present = new Set(members.map((m) => m.agent.id));
       for (const [id, label] of names) {
         if (present.has(id)) continue;
@@ -91,6 +100,12 @@ export function createLabels(density: number): Labels {
       }
 
       const taken: Box[] = [];
+      yourName.visible = you !== null;
+      if (you) {
+        if (yourName.text !== you.name) yourName.text = you.name;
+        const { x, y } = toScreen(you.at);
+        taken.push(settle(yourName, x, y + 3, taken));
+      }
       const byDepth = [...members].sort((a, b) => a.walker.position.y - b.walker.position.y);
       for (const member of byDepth) {
         const label = nameOf(member);

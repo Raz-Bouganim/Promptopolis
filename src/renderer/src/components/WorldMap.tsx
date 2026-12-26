@@ -8,6 +8,7 @@ import { Application } from "pixi.js";
 import { SUGGESTIONS_SHOWN, type TownLinks } from "../../../core/links.ts";
 import { isUntouched, isUnused, type TownBuilding } from "../../../core/town.ts";
 import type { Unpushed } from "../../../core/unpushed.ts";
+import type { You } from "../../../core/you.ts";
 import { cx } from "../cx.ts";
 import { useMapGestures } from "../hooks/use-map-gestures.ts";
 import { useNow } from "../hooks/use-now.ts";
@@ -43,9 +44,11 @@ interface WorldMapProps {
   /** The project whose island you are on, or `null` for the whole sea. */
   open: string | null;
   selectedId: string | null;
+  you: You | null;
   /** CSS pixels at the bottom that something else covers. */
   covered: number;
   onSelect: (id: string) => void;
+  onSelectYou: () => void;
   onEnter: (project: string) => void;
   onLeave: () => void;
   onJoin: (a: string, b: string) => void;
@@ -58,8 +61,10 @@ export function WorldMap({
   links,
   open,
   selectedId,
+  you,
   covered,
   onSelect,
+  onSelectYou,
   onEnter,
   onLeave,
   onJoin,
@@ -85,12 +90,12 @@ export function WorldMap({
         ],
   );
   const suggested = links.suggested.slice(0, SUGGESTIONS_SHOWN);
-  const state: MapState = { islands, links: { ...links, suggested }, open, selectedId };
+  const state: MapState = { islands, links: { ...links, suggested }, open, selectedId, you };
 
   // Events stream in while init() runs, so the view opens on whatever is latest by then.
-  const latest = useRef({ state, covered, onSelect, onEnter, onLeave });
+  const latest = useRef({ state, covered, onSelect, onSelectYou, onEnter, onLeave });
   useEffect(() => {
-    latest.current = { state, covered, onSelect, onEnter, onLeave };
+    latest.current = { state, covered, onSelect, onSelectYou, onEnter, onLeave };
     viewRef.current?.cover(covered);
     viewRef.current?.show(state);
   });
@@ -134,6 +139,7 @@ export function WorldMap({
             onOpen: (project) => latest.current.onEnter(project),
             onLeave: () => latest.current.onLeave(),
             onSelect: (id) => latest.current.onSelect(id),
+            onSelectYou: () => latest.current.onSelectYou(),
             onFrame: (spots) => placeSigns(signs, spots),
           },
         );
