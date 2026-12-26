@@ -169,15 +169,15 @@ watching. Legible delegation is close to the whole point of this app.
 
 ## Projects are compounds, not buildings
 
-Cal is three repos. Unicargo is two. A map that can't say "these belong together" is
+Bakery is three repos. Bookclub is two. A map that can't say "these belong together" is
 missing the most useful fact on the screen.
 
 One building per repo was the wrong primitive. The right one is a **fenced compound with a
 gate**: the fence is the project, the buildings inside are its repos, the courtyard between
 them is where cross-repo work happens.
 
-    ┌ ── PROJECT · CAL ─────────────────────┐        ┌ ── UNICARGO ───────────┐
-    │  [yatzil-front]══[yatzil-back]══[cal- │        │  [unicargo-api]══[web] │
+    ┌ ── PROJECT · BAKERY ──────────────────┐        ┌ ── BOOKCLUB ───────────┐
+    │  [bakery-front]══[bakery-back]══[pay- │        │  [bookclub-api]══[web] │
     │                                connect]│  ┌───┐ │                        │
     │   courtyard — cross-repo agents here  │──┤lib├──│   courtyard            │
     └──────────────[GATE]───────────────────┘  └───┘ └──────────[GATE]────────┘
@@ -186,7 +186,7 @@ them is where cross-repo work happens.
 ### Why a fence beats floors
 Floors *hide*. You see one at a time, and the entire premise of this app is parallel state at
 a glance — an elevator is the same problem as a tab. Floors also imply a hierarchy that doesn't
-exist: `yatzil-front` isn't above or below `yatzil-back`. A fence groups without hiding and
+exist: `bakery-front` isn't above or below `bakery-back`. A fence groups without hiding and
 without ranking.
 
 ### What the compound encodes
