@@ -2,6 +2,9 @@ import { Grid } from "./grid.ts";
 
 const FAR = 1e9;
 
+/** Water further from the shore than this looks the same everywhere. */
+export const SHALLOWS_REACH = 64;
+
 /** Pixels to the shore: positive on land, negative in the water. */
 export function shoreDistance(land: Grid): Grid {
   const inland = distanceWhere(land, (value) => value > 0);

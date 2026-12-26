@@ -1,5 +1,5 @@
 import type { Point } from "./island/paths.ts";
-import { CHART_SCALE } from "./sea/chart.ts";
+import { CHART_SCALE } from "./sea/chart-soil.ts";
 
 /** Close-up zooms, in CSS pixels to one art pixel. */
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 5];

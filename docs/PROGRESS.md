@@ -25,12 +25,9 @@ World plan Raz approved on 2026-12-23:
 5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
    `claude agents --json`. Done.
 6. The island map, in the look approved on 2026-12-24: each project an island, all art drawn in
-   code. **Under way**, in four PRs: (a) go inside a project and see its island, agents walking;
-   (b) the whole sea with every island, replacing the town cards; (c) the frame around it: crew
-   list, dialogue box, small map, map guide; (d) joined land, bridges, island size by sessions,
-   crates for commits to push. (a), (b) and (c) are done. Of (d), sizes and crates
-   are done, and joined land with bridges is **next**, in its own PR.
-7. You and your roster — character creation, inherited role, `.claude/agents` read and save.
+   code: islands with agents walking, the whole sea, the frame around it, sizes and crates, joined
+   land and bridges. Done.
+7. You and your roster — character creation, inherited role, `.claude/agents` read and save. **Next.**
 8. After the first version — replay scrub, then levels and badges. Fences come later too.
 
 Backlog, in rough priority order:
@@ -60,6 +57,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `map-view.ts` ties the camera, the islands, the ship and the labels together, `archipelago.ts` keeps
   every `isle.ts`, `sea/water.ts` is the water shader, `sea/chart.ts` draws the whole sea small,
   `sea/small-map.ts` draws the map in the corner,
+  `links/` decides what ties two islands together (`crossings.ts`), where it goes (`plot-crossings.ts`,
+  pure) and draws it. An island's picture ends in open water, so joined land is drawn in three pieces
+  that agree because each pixel is worked out from its place in the sea (`island/neck.ts`).
   `sea/geography.ts` and `sea/voyage.ts` say where islands lie and how the ship sails (pure), `crew.ts` draws agents and `walk.ts` moves them (pure).
 - To see the map in the cloud, Chromium and Electron need software WebGL:
   `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
@@ -99,6 +99,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Island map, part 4, second half: joined neighbors share land with a road, other joined
+  projects get a bridge (too far, a shared library, or land that would close a ring and shut ships
+  in), and a suggested link is a dotted sandbar with Join and No on the map (`world-map/links/`).
 - **2026-12-26** — Island map, part 4, first half: an island grows with the project's sessions (small, 5,
   25), a project with none is bare land under clouds, and crates at the Harbor are commits no
   remote has (`agent/unpushed-commits.ts`, read every 10 s). `IslandLook` is all an island is drawn from.

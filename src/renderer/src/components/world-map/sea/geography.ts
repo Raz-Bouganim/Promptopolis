@@ -25,6 +25,15 @@ export function berthSpot(berth: number): Point {
   };
 }
 
+/** Whether nothing lies between two berths. */
+export function areBerthsAdjacent(a: number, b: number): boolean {
+  const from = cellAt(a);
+  const to = cellAt(b);
+  const rows = Math.abs(from.row - to.row);
+  const across = Math.abs(from.x - to.x);
+  return rows === 0 ? across === COLUMN_GAP : rows === 1 && across < COLUMN_GAP;
+}
+
 let cells: readonly Cell[] = [];
 
 function cellAt(berth: number): Cell {

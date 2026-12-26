@@ -2,6 +2,7 @@ import type { Location } from "../../../../../core/events.ts";
 import type { ProjectSize } from "../../../../../core/project-size.ts";
 import type { RampName } from "../art/palette.ts";
 import type { IslandLook } from "./look.ts";
+import type { Neck } from "./neck.ts";
 import { hash, seedFrom } from "./noise.ts";
 import { curveThrough, type Point } from "./paths.ts";
 
@@ -11,8 +12,20 @@ export const WORKPLACES: readonly Workplace[] = ["library", "forge", "gym", "cen
 
 export type Woodland = "leaf" | "pine" | "palm" | "bloom" | "gold";
 
+/** What ties an island to others. */
+export interface IslandLinks {
+  /** The top left corner of its picture in the sea. */
+  readonly origin: Point;
+  /** Land to other islands. */
+  readonly necks: readonly Neck[];
+  /** Roads from the camp to other islands, in sea pixels. */
+  readonly roads: readonly (readonly Point[])[];
+}
+
+export const NO_LINKS: IslandLinks = { origin: { x: 0, y: 0 }, necks: [], roads: [] };
+
 /** Everything about an island that is decided before drawing it, in its own pixels. */
-export interface IslandLayout {
+export interface IslandLayout extends IslandLinks {
   readonly seed: number;
   readonly width: number;
   readonly height: number;
@@ -150,6 +163,7 @@ export function islandLayout({
     woodland: pick(WOODLANDS, 2),
     roof: pick(ROOFS, 3),
     tent: pick(TENTS, 4),
+    ...NO_LINKS,
   };
 }
 

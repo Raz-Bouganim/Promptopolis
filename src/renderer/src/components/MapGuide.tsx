@@ -31,6 +31,15 @@ const SIGNS: readonly Entry[] = [
   { thing: "Rain on the Gym", meaning: "The last test or build an agent ran there failed" },
   { thing: "An overgrown island", meaning: "Nobody has worked there for 30 days" },
   { thing: "“1 outside” on a sign", meaning: "A Claude session you started somewhere else" },
+  { thing: "Joined land", meaning: "Projects you said belong together" },
+  {
+    thing: "A bridge",
+    meaning: "Also joined, where land doesn't fit or several projects share a library",
+  },
+  {
+    thing: "A dotted sandbar",
+    meaning: "One project uses or contains the other. Nothing is built until you join them",
+  },
   { thing: "Your ship", meaning: "The island you opened last" },
 ];
 

@@ -12,7 +12,9 @@ import type { IslandLayout } from "../island/layout.ts";
 import type { Point } from "../island/paths.ts";
 import { markTextures } from "../mark-textures.ts";
 import type { TextureShelf } from "../textures.ts";
-import { CHART_SCALE, drawChart, type Chart, type ChartIsland } from "./chart.ts";
+import type { ChartCrossings } from "./chart-crossings.ts";
+import { CHART_SCALE } from "./chart-soil.ts";
+import { drawChart, type Chart, type ChartIsland } from "./chart.ts";
 import { createWater, type Water } from "./water.ts";
 
 const EMBER = 0xf58b3c;
@@ -39,7 +41,7 @@ export interface ChartedIsland extends ChartIsland {
 export interface ChartView {
   readonly container: Container;
   /** Redraws the land. @returns the new chart, or `null` without islands */
-  chart(islands: readonly ChartedIsland[]): Chart | null;
+  chart(islands: readonly ChartedIsland[], crossings: ChartCrossings): Chart | null;
   update(islands: readonly ChartedIsland[], elapsed: number, zoom: number, alpha: number): void;
   /** Where an agent is drawn, in art pixels. */
   feetOf(member: Member, origin: Point): Point;
@@ -124,12 +126,12 @@ export function createChartView(shelf: TextureShelf): ChartView {
 
   return {
     container,
-    chart(islands) {
+    chart(islands, crossings) {
       land?.mesh.removeFromParent();
       land?.destroy();
       land = null;
       if (islands.length === 0) return null;
-      const chart = drawChart(islands);
+      const chart = drawChart(islands, crossings);
       const { origin, ground, shore } = chart;
       land = createWater({ origin, coast: { ground, shore }, scale: CHART_SCALE, band: BAND });
       container.addChildAt(land.mesh, 1);

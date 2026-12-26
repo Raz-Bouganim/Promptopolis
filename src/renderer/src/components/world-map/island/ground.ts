@@ -5,7 +5,7 @@ import type { IslandLayout } from "./layout.ts";
 import type { Stage } from "./look.ts";
 import { hash, smoothNoise } from "./noise.ts";
 import type { Point } from "./paths.ts";
-import type { Terrain } from "./terrain.ts";
+import type { Soil, Terrain } from "./terrain.ts";
 
 const { grass, oldGrass, sand, dirt, rock, wood } = RAMPS;
 
@@ -61,36 +61,51 @@ export function paintGround(layout: IslandLayout, terrain: Terrain, stage: Stage
   const picture = new Pixels(layout.width, layout.height);
   const shift = layout.seed % 9973;
   const greens = isOvergrown ? oldGrass : grass;
+  const isNeckOvergrown = layout.necks.every((neck) => neck.isOvergrown);
+  const greensAt = (x: number, y: number): Ramp =>
+    terrain.isNeck(x, y) && !isNeckOvergrown ? grass : greens;
   const isReclaimed = (x: number, y: number): boolean =>
-    isOvergrown && smoothNoise(x / 9 + shift, y / 9, 42) > 0.55;
+    isOvergrown && !terrain.isNeck(x, y) && smoothNoise(x / 9 + shift, y / 9, 42) > 0.55;
 
   for (let y = 0; y < layout.height; y++) {
     for (let x = 0; x < layout.width; x++) {
       if (terrain.shore.at(x, y) <= 0) continue;
-      const path = terrain.path.at(x, y) + (smoothNoise(x / 6 + shift, y / 6, 44) - 0.5) * 2.6;
-      let color = terrain.isGrass(x, y)
-        ? grassColor(terrain, greens, shift, x, y)
-        : sandColor(terrain, shift, x, y);
-      if (path < 0 && !isReclaimed(x, y)) {
-        color = dirt[path > -1.3 || speck(x, y, 47) > 0.955 ? 1 : 2];
-      }
-      picture.set(x, y, isReclaimed(x, y) ? color : (floorAt(x, y) ?? color));
+      const color = isReclaimed(x, y)
+        ? wildColor(terrain, greensAt(x, y), x, y)
+        : (floorAt(x, y) ?? soilColor(terrain, greensAt(x, y), x, y));
+      picture.set(x, y, color);
     }
   }
   sowMeadow(picture, layout, terrain, greens, floorAt);
   return picture;
 }
 
-function sandColor(terrain: Terrain, shift: number, x: number, y: number): Color {
-  if (terrain.shore.at(x, y) < 3 || speck(x, y, 43) > 0.985) return sand[1];
-  return sand[smoothNoise(x / 16 + shift, y / 9, 45) > 0.7 ? 3 : 2];
+/** The color of the ground, with its paths. */
+export function soilColor(soil: Soil, greens: Ramp, x: number, y: number): Color {
+  const grain = soil.grainAt(x, y);
+  const wear = smoothNoise((x + grain.x) / 6 + grain.shift, (y + grain.y) / 6, 44) - 0.5;
+  const path = soil.path.at(x, y) + wear * 2.6;
+  if (path >= 0) return wildColor(soil, greens, x, y);
+  return dirt[path > -1.3 || speck(x, y, 47) > 0.955 ? 1 : 2];
 }
 
-function grassColor(terrain: Terrain, greens: Ramp, shift: number, x: number, y: number): Color {
+function wildColor(soil: Soil, greens: Ramp, x: number, y: number): Color {
+  return soil.isGrass(x, y) ? grassColor(soil, greens, x, y) : sandColor(soil, x, y);
+}
+
+function sandColor(terrain: Soil, x: number, y: number): Color {
+  if (terrain.shore.at(x, y) < 3 || speck(x, y, 43) > 0.985) return sand[1];
+  const grain = terrain.grainAt(x, y);
+  const drift = smoothNoise((x + grain.x) / 16 + grain.shift, (y + grain.y) / 9, 45);
+  return sand[drift > 0.7 ? 3 : 2];
+}
+
+function grassColor(terrain: Soil, greens: Ramp, x: number, y: number): Color {
   const isGrass = (dx: number, dy: number): boolean => terrain.isGrass(x + dx, y + dy);
   if (!isGrass(0, 1) || !isGrass(0, 2)) return greens[0];
   if (!isGrass(-1, 0) || !isGrass(1, 0) || !isGrass(0, -1)) return greens[1];
-  const isBright = smoothNoise(x / 38 + shift, y / 26, 41) > 0.62;
+  const grain = terrain.grainAt(x, y);
+  const isBright = smoothNoise((x + grain.x) / 38 + grain.shift, (y + grain.y) / 26, 41) > 0.62;
   return isBright ? blend(greens[2], greens[3], 0.55) : greens[2];
 }
 

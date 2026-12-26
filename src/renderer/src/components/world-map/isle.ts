@@ -5,9 +5,9 @@ import type { Extent } from "./camera.ts";
 import { Company } from "./company.ts";
 import { createIslandScene, type IslandScene } from "./island-scene.ts";
 import type { IslandStudio } from "./island-studio.ts";
-import { islandLayout, type IslandLayout } from "./island/layout.ts";
+import { islandLayout, type IslandLayout, type IslandLinks, NO_LINKS } from "./island/layout.ts";
 import { isSameLook, type IslandLook } from "./island/look.ts";
-import type { Point } from "./island/paths.ts";
+import type { Point, Rect } from "./island/paths.ts";
 import { pierOf } from "./island/terrain.ts";
 import { berthSpot } from "./sea/geography.ts";
 
@@ -27,7 +27,8 @@ export interface IslandModel {
 
 export class Isle implements Extent {
   readonly project: string;
-  readonly layout: IslandLayout;
+  readonly berth: number;
+  layout: IslandLayout;
   readonly company: Company;
   /** The middle of the island in the sea. */
   readonly center: Point;
@@ -35,6 +36,8 @@ export class Isle implements Extent {
   /** The top left corner of its picture. */
   readonly origin: Point;
   readonly mooring: Point;
+  /** What its picture covers in the sea. */
+  readonly picture: Rect;
   /** What to show of it close up: the island and the ship at its pier. */
   readonly frame: Extent;
   look: IslandLook;
@@ -43,13 +46,16 @@ export class Isle implements Extent {
   scene: IslandScene | null = null;
   /** When it was last on screen up close, in seconds since the map opened. */
   lastSeen = 0;
+  links: IslandLinks = NO_LINKS;
   /** What the close-up was drawn from. */
-  #drawn: IslandLook | null = null;
+  #drawn: { readonly look: IslandLook; readonly links: string } | null = null;
+  #linkLook = "";
   #isBeingDrawn = false;
   #isGone = false;
 
   constructor({ look, berth }: IslandModel) {
     this.project = look.project;
+    this.berth = berth;
     this.look = look;
     this.layout = islandLayout(look);
     this.company = new Company(this.layout);
@@ -58,6 +64,12 @@ export class Isle implements Extent {
     this.origin = {
       x: this.center.x - this.layout.center.x,
       y: this.center.y - this.layout.center.y,
+    };
+    this.picture = {
+      left: this.origin.x,
+      top: this.origin.y,
+      right: this.origin.x + this.layout.width,
+      bottom: this.origin.y + this.layout.height,
     };
     this.frame = {
       center: { x: this.center.x, y: this.center.y + ROOM_FOR_SHIP },
@@ -77,18 +89,30 @@ export class Isle implements Extent {
     this.isStormy = isStormy;
   }
 
+  /** Raises land and lays roads to other islands. */
+  link(links: IslandLinks): void {
+    this.links = links;
+    this.layout = { ...this.layout, ...links };
+    this.#linkLook = JSON.stringify(links);
+  }
+
   /** Has the close-up drawn, unless it is there or on its way. */
   prepare(studio: IslandStudio, onReady: (scene: IslandScene) => void): void {
-    const { look } = this;
-    const isReady = this.scene !== null && this.#drawn !== null && isSameLook(this.#drawn, look);
+    const { look, links } = this;
+    const linkLook = this.#linkLook;
+    const isReady =
+      this.scene !== null &&
+      this.#drawn !== null &&
+      isSameLook(this.#drawn.look, look) &&
+      this.#drawn.links === linkLook;
     if (isReady || this.#isBeingDrawn) return;
     this.#isBeingDrawn = true;
-    studio.draw(look, (island) => {
+    studio.draw({ look, links }, (island) => {
       this.#isBeingDrawn = false;
       if (this.#isGone) return;
       this.scene?.destroy();
       this.scene = createIslandScene(island, look.stage, this.origin);
-      this.#drawn = look;
+      this.#drawn = { look, links: linkLook };
       onReady(this.scene);
     });
   }

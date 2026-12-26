@@ -22,11 +22,23 @@ export function curveThrough(points: readonly Point[]): Point[] {
 }
 
 export function distanceToSegment(x: number, y: number, a: Point, b: Point): number {
+  return Math.sqrt(squaredDistance(x, y, a, b));
+}
+
+export function distanceToLine(x: number, y: number, line: readonly Point[]): number {
+  let nearest = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    nearest = Math.min(nearest, squaredDistance(x, y, line[i - 1]!, line[i]!));
+  }
+  return Math.sqrt(nearest);
+}
+
+function squaredDistance(x: number, y: number, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t = ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1);
   const along = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - a.x - dx * along, y - a.y - dy * along);
+  return (x - a.x - dx * along) ** 2 + (y - a.y - dy * along) ** 2;
 }
 
 export function lengthOf(points: readonly Point[]): number {
@@ -44,4 +56,44 @@ function catmullRom(a: number, b: number, c: number, d: number, t: number): numb
       (2 * a - 5 * b + 4 * c - d) * t * t +
       (3 * b - a - 3 * c + d) * t * t * t)
   );
+}
+
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export function boundsOf(line: readonly Point[]): Rect {
+  const xs = line.map((p) => p.x);
+  const ys = line.map((p) => p.y);
+  return {
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
+
+export function widened({ left, top, right, bottom }: Rect, by: number): Rect {
+  return { left: left - by, top: top - by, right: right + by, bottom: bottom + by };
+}
+
+/** Points along a line at even distances. */
+export function resample(line: readonly Point[], spacing: number): Point[] {
+  const points: Point[] = [];
+  let next = 0;
+  let walked = 0;
+  line.forEach((b, i) => {
+    const a = line[i - 1];
+    if (!a) return;
+    const leg = Math.hypot(b.x - a.x, b.y - a.y);
+    for (; next <= walked + leg && leg > 0; next += spacing) {
+      const share = (next - walked) / leg;
+      points.push({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+    }
+    walked += leg;
+  });
+  return [...points, ...line.slice(-1)];
 }

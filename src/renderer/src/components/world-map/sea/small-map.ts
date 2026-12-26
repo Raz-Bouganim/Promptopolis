@@ -3,7 +3,8 @@
 import type { AgentStatus } from "../../../../../core/world.ts";
 import type { Extent } from "../camera.ts";
 import type { Point } from "../island/paths.ts";
-import { CHART_SCALE, type Chart } from "./chart.ts";
+import type { Chart } from "./chart.ts";
+import { CHART_SCALE } from "./chart-soil.ts";
 
 const LAND = [109, 180, 85];
 const BEACH = [242, 216, 152];

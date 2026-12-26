@@ -1,9 +1,8 @@
 import { Grid } from "./grid.ts";
 import type { IslandLayout } from "./layout.ts";
+import { neckLand, OPEN_WATER } from "./neck.ts";
 import { smoothNoise } from "./noise.ts";
-import { shoreDistance } from "./shore-distance.ts";
-
-const OPEN_WATER = -200;
+import { SHALLOWS_REACH, shoreDistance } from "./shore-distance.ts";
 
 /** Beyond this the coastline can't reach. */
 const COAST_REACH = 90;
@@ -11,13 +10,16 @@ const COAST_REACH = 90;
 /** How square the island is: 2 would be an ellipse. */
 const SQUARENESS = 2.6;
 
+/** How softly an island and the land to another one run into each other. */
+export const NECK_BLEND = 30;
+
 const FIRM_GROUND = { x: 80, y: 70 };
 
 /** Above 0 on land. Only the sign is exact: it isn't a distance. */
 export type Land = (x: number, y: number) => number;
 
-/** A wandering coast, with firm ground under each place. */
-export function landOf({ seed, center, radius, places }: IslandLayout): Land {
+/** A wandering coast, with firm ground under each place, without the land to other islands. */
+export function ownLandOf({ seed, center, radius, places }: IslandLayout): Land {
   // Whole steps, so that islands differ but noise stays aligned to pixels.
   const shift = seed % 9973;
 
@@ -48,31 +50,50 @@ export function landOf({ seed, center, radius, places }: IslandLayout): Land {
   };
 }
 
+/** The island with the land that joins it to others. */
+export function landOf(layout: IslandLayout): Land {
+  const own = ownLandOf(layout);
+  const { origin } = layout;
+  const necks = layout.necks.map(neckLand);
+  return (x, y) =>
+    necks.reduce(
+      (height, neck) => joinLand(height, neck(x + origin.x, y + origin.y), NECK_BLEND),
+      own(x, y),
+    );
+}
+
 /** Steps the coast on a 2-pixel grid, so its corners read as drawn and not as cut. */
 export function steppedLand(layout: IslandLayout): Land {
-  const land = landOf(layout);
+  const land = ownLandOf(layout);
   return (x, y) => land(x - (x % 2), y - (y % 2));
 }
 
 /** Distance to the shore for every pixel. */
 export function drawCoast(layout: IslandLayout): Grid {
-  const { width, height } = layout;
-  const land = landOf(layout);
-  const stepped = new Grid(width, height);
-  for (let y = 0; y < height; y += 2) {
-    for (let x = 0; x < width; x += 2) {
-      const value = land(x, y);
-      for (const i of [y * width + x, y * width + x + 1]) {
-        stepped.cells[i] = value;
-        stepped.cells[i + width] = value;
+  return shoreAround(landOf(layout), layout);
+}
+
+/** Looks past the picture's edge, because land may go on there. */
+export function shoreAround(
+  land: Land,
+  { width, height }: { readonly width: number; readonly height: number },
+): Grid {
+  const even = (size: number): number => size + (size % 2) + SHALLOWS_REACH * 2;
+  const wide = new Grid(even(width), even(height));
+  for (let y = 0; y < wide.height; y += 2) {
+    for (let x = 0; x < wide.width; x += 2) {
+      const value = land(x - SHALLOWS_REACH, y - SHALLOWS_REACH);
+      for (const i of [y * wide.width + x, y * wide.width + x + 1]) {
+        wide.cells[i] = value;
+        wide.cells[i + wide.width] = value;
       }
     }
   }
-  return shoreDistance(stepped);
+  return shoreDistance(wide).cut(SHALLOWS_REACH, SHALLOWS_REACH, width, height);
 }
 
 /** Blends two pieces of land where they meet instead of leaving a crease. */
-function joinLand(a: number, b: number, softness: number): number {
+export function joinLand(a: number, b: number, softness: number): number {
   const overlap = Math.max(softness - Math.abs(a - b), 0) / softness;
   return Math.max(a, b) + overlap * overlap * softness * 0.25;
 }
