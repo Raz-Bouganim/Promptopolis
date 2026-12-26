@@ -98,17 +98,26 @@
 
 .text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
+/* The project moves below a long name instead of being cut. */
 .name {
-  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 9px;
   font: 400 23px/1.15 var(--font-pixel);
+}
+
+.name > * {
+  max-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .name small {
-  margin-inline-start: 4px;
   color: var(--fg-dim);
   font: 500 14px/1.2 var(--font-text);
 }

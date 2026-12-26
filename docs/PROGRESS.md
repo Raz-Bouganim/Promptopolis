@@ -98,6 +98,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Fixes from the first Mac check of the frame: the New agent form offers the known
+  projects (or a folder picker) instead of a path to type; idle and interrupted agents say so;
+  an island names the terminal sessions running on it; context is measured again 5 s after a
+  turn, because Claude Code can first report the model's whole window as the limit.
 - **2026-12-26** — Island map, part 3, the frame: a crew list with whoever needs you first, a dialogue box
   over the map to answer, message, interrupt or start agents, a small map, a map guide, and side
   panels for the conversation, the event log and projects. Asks no longer open a modal dialog: closing one

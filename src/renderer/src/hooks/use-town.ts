@@ -30,7 +30,8 @@ export interface TownModel extends Town {
   leave: () => void;
   hide: (project: string) => void;
   add: (project: string) => void;
-  chooseFolder: () => void;
+  /** Lets the user pick a folder to add. */
+  addFolder: () => Promise<void>;
   join: (a: string, b: string) => void;
   separate: (a: string, b: string) => void;
 }
@@ -115,7 +116,10 @@ export function useTown(world: WorldState): TownModel {
     leave: () => setOpenProject(null),
     hide: (project) => save(window.promptopolis.hideProject(project)),
     add: (project) => save(window.promptopolis.addProject(project)),
-    chooseFolder: () => save(window.promptopolis.chooseProjectFolder()),
+    addFolder: async () => {
+      const folder = await window.promptopolis.pickFolder();
+      if (folder !== null) save(window.promptopolis.addProject(folder));
+    },
     join: (a, b) => save(window.promptopolis.joinProjects(a, b)),
     separate: (a, b) => save(window.promptopolis.separateProjects(a, b)),
   };

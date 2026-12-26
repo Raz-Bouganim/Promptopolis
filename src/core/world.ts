@@ -125,6 +125,8 @@ export interface AgentState {
   readonly exitReason: string | null;
   /** Why the last turn failed. `null` when it didn't, and once the user replies. */
   readonly turnError: string | null;
+  /** The user cut the last turn short, and hasn't replied since. */
+  readonly wasInterrupted: boolean;
   /** User turns handed to this agent so far (initial task + every follow-up).
    *  Honest flavour for the focus view; derived from the log, never a second
    *  source of truth. */

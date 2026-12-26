@@ -147,7 +147,7 @@ function RowText({ name, home, activity }: RowTextProps): JSX.Element {
   return (
     <span className={styles.text}>
       <span className={styles.name}>
-        {name} <small>{home}</small>
+        <span title={name}>{name}</span> <small>{home}</small>
       </span>
       <span className={styles.activity} title={activity}>
         {activity}

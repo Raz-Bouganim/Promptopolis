@@ -15,6 +15,8 @@ export interface NewAgent {
   setAgentClass: (agentClass: string) => void;
   setFolder: (folder: string) => void;
   setTask: (task: string) => void;
+  /** Lets the user pick any folder to work in. */
+  pickFolder: () => Promise<void>;
   isStarting: boolean;
   /** Why it couldn't start, or `null`. */
   problem: string | null;
@@ -38,12 +40,21 @@ export function useNewAgent(
   const name = typedName?.trim() ? typedName.trim() : suggestion;
 
   const problemBefore = (): string | null => {
-    if (!folder.trim()) return "Choose a project for the agent to work in.";
+    if (!folder) return "Choose a project for the agent to work in.";
     if (!task.trim()) return "Say what the agent should do.";
     if (isNameTaken(world, name)) {
       return `${name} is already working here. Pick another name, like ${suggestion}.`;
     }
     return null;
+  };
+
+  const chooseFolder = (chosen: string): void => {
+    setFolder(chosen);
+    setProblem(null);
+  };
+  const pickFolder = async (): Promise<void> => {
+    const picked = await window.promptopolis.pickFolder();
+    if (picked !== null) chooseFolder(picked);
   };
 
   const start = async (): Promise<void> => {
@@ -57,7 +68,7 @@ export function useNewAgent(
       const { agentId, project } = await window.promptopolis.spawnAgent({
         name,
         agentClass,
-        cwd: folder.trim(),
+        cwd: folder,
         prompt: task,
       });
       setTask("");
@@ -79,8 +90,9 @@ export function useNewAgent(
     task,
     setName: setTypedName,
     setAgentClass,
-    setFolder,
+    setFolder: chooseFolder,
     setTask,
+    pickFolder,
     isStarting,
     problem,
     start,

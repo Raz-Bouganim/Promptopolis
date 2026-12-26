@@ -3,16 +3,24 @@ import { knownClasses, policyForClass } from "../../../core/agent-class/registry
 import type { NewAgent } from "../hooks/use-new-agent.ts";
 import { ClassGuide } from "./ClassGuide.tsx";
 import { submitOnEnter } from "./MessageForm.tsx";
+import { ProjectSelect } from "./ProjectSelect.tsx";
 import styles from "./NewAgentForm.module.css";
 
 interface NewAgentFormProps {
   newAgent: NewAgent;
-  /** Offered as folders to work in. */
-  projects: readonly Pick<TownPlace, "project" | "label">[];
+  /** Projects with an island. */
+  projects: readonly TownPlace[];
+  /** Known projects without one. */
+  elsewhere: readonly TownPlace[];
   onClose: () => void;
 }
 
-export function NewAgentForm({ newAgent, projects, onClose }: NewAgentFormProps): JSX.Element {
+export function NewAgentForm({
+  newAgent,
+  projects,
+  elsewhere,
+  onClose,
+}: NewAgentFormProps): JSX.Element {
   const n = newAgent;
   return (
     <form
@@ -49,20 +57,14 @@ export function NewAgentForm({ newAgent, projects, onClose }: NewAgentFormProps)
           </select>
         </label>
         <label className={styles.wide}>
-          Project folder
-          <input
-            list="project-folders"
-            value={n.folder}
-            placeholder="/path/to/your/project"
-            onChange={(e) => n.setFolder(e.target.value)}
+          Project
+          <ProjectSelect
+            folder={n.folder}
+            projects={projects}
+            elsewhere={elsewhere}
+            onChoose={n.setFolder}
+            onPickFolder={() => void n.pickFolder()}
           />
-          <datalist id="project-folders">
-            {projects.map(({ project, label }) => (
-              <option key={project} value={project}>
-                {label}
-              </option>
-            ))}
-          </datalist>
         </label>
       </div>
       <ClassGuide agentClass={n.agentClass} />
@@ -70,7 +72,7 @@ export function NewAgentForm({ newAgent, projects, onClose }: NewAgentFormProps)
         Task
         <textarea
           rows={3}
-          autoFocus
+          autoFocus={n.folder !== ""}
           value={n.task}
           placeholder="What should it do?"
           onChange={(e) => n.setTask(e.target.value)}

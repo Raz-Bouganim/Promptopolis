@@ -37,7 +37,13 @@ describe("how a turn ends", () => {
   });
 
   it("goes idle after an interrupted turn", () => {
-    expect(agentAfter(interrupted, quiet)).toMatchObject({ status: "idle", turnError: null });
+    expect(agentAfter(interrupted, quiet)).toMatchObject({
+      status: "idle",
+      turnError: null,
+      wasInterrupted: true,
+    });
+    const reply = { kind: "agent.prompt", text: "go on" };
+    expect(agentAfter(interrupted, quiet, reply).wasInterrupted).toBe(false);
   });
 });
 
