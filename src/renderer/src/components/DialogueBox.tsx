@@ -23,6 +23,8 @@ interface DialogueBoxProps {
   messages: Messages;
   onAnswer: Asks["answer"];
   onDetails: () => void;
+  /** Left out when it is in the roster already. */
+  onSaveToRoster?: (() => void) | undefined;
   onClose: () => void;
 }
 
@@ -33,6 +35,7 @@ export function DialogueBox({
   messages,
   onAnswer,
   onDetails,
+  onSaveToRoster,
   onClose,
 }: DialogueBoxProps): JSX.Element {
   const { id, name, agentClass, status, location, thought, parentAgentId } = agent;
@@ -85,6 +88,7 @@ export function DialogueBox({
               Interrupt
             </button>
           )}
+          {onSaveToRoster && <button onClick={onSaveToRoster}>Add to roster</button>}
           <button onClick={onDetails}>Conversation</button>
         </div>
       </footer>

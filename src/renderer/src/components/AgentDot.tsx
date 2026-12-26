@@ -12,14 +12,14 @@ import { agentColor } from "../../../core/text/agent-color.ts";
 import styles from "./AgentDot.module.css";
 
 interface AgentDotProps {
-  agentId: string;
+  colorKey: string;
 }
 
-export function AgentDot({ agentId }: AgentDotProps): JSX.Element {
+export function AgentDot({ colorKey }: AgentDotProps): JSX.Element {
   return (
     <span
       className={styles.dot}
-      style={{ "--agent-color": agentColor(agentId) } as CSSProperties}
+      style={{ "--agent-color": agentColor(colorKey) } as CSSProperties}
       aria-hidden
     />
   );

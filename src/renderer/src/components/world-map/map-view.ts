@@ -1,6 +1,7 @@
 // The map on its canvas: the sea, its islands, the ship and the camera. Checked by eye.
 
 import { Container, type Application } from "pixi.js";
+import type { You } from "../../../../core/you.ts";
 import { Archipelago } from "./archipelago.ts";
 import { blendViews, CHART_ZOOM, createCamera, type View } from "./camera.ts";
 import type { Member } from "./company.ts";
@@ -13,6 +14,7 @@ import { createShipView } from "./sea/ship-view.ts";
 import { pointAlong, seaRoute } from "./sea/voyage.ts";
 import { createWater } from "./sea/water.ts";
 import { createTextureShelf } from "./textures.ts";
+import { createYourView } from "./your-view.ts";
 
 /** Longer gaps, such as after the window was hidden, count as this much. */
 const LONGEST_FRAME_SECONDS = 0.05;
@@ -26,6 +28,8 @@ export interface MapState {
   /** The island you are on, or `null` for the whole sea. */
   readonly open: string | null;
   readonly selectedId: string | null;
+  /** `null` until the user has a character. */
+  readonly you: You | null;
 }
 
 /** Where an island's name goes on the canvas; `null` hides it. */
@@ -36,6 +40,7 @@ export interface MapEvents {
   /** The user zoomed out to the whole sea. */
   onLeave(): void;
   onSelect(agentId: string): void;
+  onSelectYou(): void;
   onFrame(signs: SignSpots): void;
 }
 
@@ -83,8 +88,9 @@ export function createMapView(
   const chart = createChartView(shelf);
   const sea = new Archipelago(chart);
   const ship = createShipView(shelf);
+  const yourself = createYourView(shelf);
   const world = new Container();
-  world.addChild(openSea.mesh, sea.closeUps, chart.container, ship.container);
+  world.addChild(openSea.mesh, sea.closeUps, yourself.sprite, chart.container, ship.container);
   const labels = createLabels(density);
   const smallMap = createSmallMap(canvas);
   app.stage.addChild(world, labels.container);
@@ -225,7 +231,7 @@ export function createMapView(
     // The chart stands in for a close-up that is still being drawn.
     const isComplete = chartAlpha === 1 || sea.prepareInView(isInView, elapsed);
     const isChartBehind = chartAlpha === 0 && !isComplete;
-    world.setChildIndex(chart.container, isChartBehind ? 1 : 2);
+    world.setChildIndex(chart.container, isChartBehind ? 1 : 3);
     chart.container.visible = chartAlpha > 0 || isChartBehind;
     if (chart.container.visible) {
       chart.update(sea.isles, time, zoom * density, isChartBehind ? 1 : chartAlpha);
@@ -238,12 +244,15 @@ export function createMapView(
     }
     ship.update(shipAt, seconds, time, chartAlpha);
 
+    // Aboard while the ship sails, and on it over the whole sea.
+    yourself.stand(here && !voyage && chartAlpha < 1 ? here : null);
+
     const isNamed = here !== null && chartAlpha === 0;
     labels.container.visible = isNamed;
     if (here && isNamed) {
       const { origin, layout, look, company } = here;
       const places = look.stage === "bare" ? null : layout.places;
-      labels.update(places, company.members, selectedId, ({ x, y }) => ({
+      labels.update(places, company.members, selectedId, yourself.label(), ({ x, y }) => ({
         x: (x + origin.x) * zoom + left,
         y: (y + origin.y) * zoom + top,
       }));
@@ -291,6 +300,7 @@ export function createMapView(
   return {
     show(state) {
       showIslands(state.islands);
+      yourself.show(state.you);
       if (state.selectedId !== selectedId) {
         selectedId = state.selectedId;
         isFollowing = selectedId !== null;
@@ -338,10 +348,15 @@ export function createMapView(
         events.onSelect(agentId);
         return;
       }
+      if (yourself.isAt(toSea(point))) {
+        events.onSelectYou();
+        return;
+      }
       const isle = targetAt(point);
       if (isle) events.onOpen(isle.project);
     },
-    isClickable: (point) => agentAt(point) !== null || targetAt(point) !== null,
+    isClickable: (point) =>
+      agentAt(point) !== null || yourself.isAt(toSea(point)) || targetAt(point) !== null,
     clickSmallMap(share) {
       const isle = sea.isleNear(smallMap.toSea(share));
       if (isle && isle !== here) events.onOpen(isle.project);

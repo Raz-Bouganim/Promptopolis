@@ -1,0 +1,33 @@
+.you,
+.create {
+  margin: 0 16px 12px;
+}
+
+.you {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  background: var(--surface-bg);
+  box-shadow: none;
+  color: var(--fg);
+  text-align: start;
+}
+
+.name,
+.role {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font: 400 23px/1.15 var(--font-pixel);
+}
+
+.role {
+  color: var(--fg-dim);
+  font: 500 14px/1.3 var(--font-text);
+}
