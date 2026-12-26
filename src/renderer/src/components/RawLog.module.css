@@ -1,29 +1,38 @@
 .rawLog {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
 .head {
+  margin-bottom: 8px;
+}
+
+/* Reversed, so it stays at the newest line until you scroll up. */
+.scroller {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .filter {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--fg-dim);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .line {
+  font: 13px/1.45 var(--font-code);
   white-space: pre-wrap;
   word-break: break-all;
-  border-bottom: 1px solid #1e1f38;
+  border-bottom: 1px solid var(--border-subtle);
   border-left: 3px solid var(--agent-color, transparent);
   padding: 2px 0 2px 6px;
 }

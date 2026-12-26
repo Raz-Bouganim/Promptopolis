@@ -28,6 +28,8 @@ export interface Extent {
 export interface Camera {
   /** Tells the camera the canvas size in CSS pixels, and how many screen pixels each one has. */
   resize(width: number, height: number, density: number): void;
+  /** CSS pixels at the bottom that something else covers. The picture stays where it is. */
+  cover(bottom: number): void;
   /** Tells the camera what there is to see. It never leaves this. */
   setSea(sea: Extent): void;
   /** All of the sea, or as much as fits around a point. */
@@ -64,6 +66,7 @@ export function blendViews(from: View, to: View, share: number): View {
 
 export function createCamera(): Camera {
   let canvas = { width: 1, height: 1, density: 1 };
+  let covered = 0;
   let sea: Extent = { center: { x: 0, y: 0 }, radius: { x: 1, y: 1 } };
   let view: View = { x: 0, y: 0, zoom: 1 };
   let flight: { from: View; to: View; seconds: number; progress: number } | null = null;
@@ -79,6 +82,8 @@ export function createCamera(): Camera {
     return clamp(pixel, smallest, largest) / canvas.density / CHART_SCALE;
   };
 
+  const openHeight = (): number => Math.max(1, canvas.height - covered);
+
   const levels = (): [number, ...number[]] => [
     seaZoom(),
     ...new Set(ZOOM_LEVELS.map(onWholePixels)),
@@ -86,7 +91,7 @@ export function createCamera(): Camera {
 
   const within = ({ x, y, zoom }: View, { center, radius } = sea): View => {
     const roomX = Math.max(0, radius.x - canvas.width / zoom / 2);
-    const roomY = Math.max(0, radius.y - canvas.height / zoom / 2);
+    const roomY = Math.max(0, radius.y - openHeight() / zoom / 2);
     return {
       x: clamp(x, center.x - roomX, center.x + roomX),
       y: clamp(y, center.y - roomY, center.y + roomY),
@@ -96,7 +101,7 @@ export function createCamera(): Camera {
 
   const zoomedAt = (zoom: number, anchor: Point): View => {
     const dx = anchor.x - canvas.width / 2;
-    const dy = anchor.y - canvas.height / 2;
+    const dy = anchor.y - openHeight() / 2;
     return within({
       x: view.x + dx / view.zoom - dx / zoom,
       y: view.y + dy / view.zoom - dy / zoom,
@@ -104,7 +109,7 @@ export function createCamera(): Camera {
     });
   };
 
-  const middle = (): Point => ({ x: canvas.width / 2, y: canvas.height / 2 });
+  const middle = (): Point => ({ x: canvas.width / 2, y: openHeight() / 2 });
 
   const flyTo = (to: View, seconds: number): void => {
     flight = { from: view, to, seconds, progress: 0 };
@@ -121,6 +126,13 @@ export function createCamera(): Camera {
       flight = null;
       const zoom = levels()[nearestLevel(view.zoom)] ?? view.zoom;
       view = within({ ...view, zoom });
+    },
+    cover(bottom) {
+      const shift = (covered - bottom) / 2;
+      const moved = (v: View): View => ({ ...v, y: v.y + shift / v.zoom });
+      covered = bottom;
+      view = moved(view);
+      if (flight) flight = { ...flight, from: moved(flight.from) };
     },
     setSea(next) {
       sea = next;
@@ -168,12 +180,12 @@ export function createCamera(): Camera {
     },
     isFlying: () => flight !== null,
     current() {
-      const { width, height, density } = canvas;
+      const { width, density } = canvas;
       const snap = (value: number): number => Math.round(value * density) / density;
       return {
         ...view,
         left: snap(width / 2 - view.x * view.zoom),
-        top: snap(height / 2 - view.y * view.zoom),
+        top: snap(openHeight() / 2 - view.y * view.zoom),
       };
     },
   };

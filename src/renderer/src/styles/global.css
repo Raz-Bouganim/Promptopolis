@@ -3,9 +3,14 @@
  * base look of native form controls. Everything else is a co-located
  * `*.module.css` next to its component.
  *
- * Colors follow the Promptopolis palette (Harbor Teal, Postcard, Mustard, Brick,
- * Moss) on a dark ground. Phase 3 does the real visual pass as a token edit here.
+ * Two surfaces: night blue beside the map, and `.paper`, cream, for what lies over it.
  */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 200 800;
+  src: url("../assets/fonts/bricolage-grotesque.woff2") format("woff2");
+}
 
 @font-face {
   font-family: "Jersey 15";
@@ -14,40 +19,72 @@
 
 :root {
   color-scheme: dark;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font: 500 16px/1.4 var(--font-text);
 
-  --bg: #13201f;
-  --panel-bg: #182826;
-  --surface-bg: #1c2e2c;
-  --surface-sunken: #0e1918;
-  --selected-bg: #21363a;
+  --font-text: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-pixel: "Jersey 15", monospace;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --border-subtle: #2a3d3a;
-  --border: #34504c;
-  --border-strong: #3f8a83;
-  --border-focus: #3b5c58;
-  --accent: #4fa39a;
+  --ink: #2b2438;
+  --bg: #22304a;
+  --panel-bg: #22304a;
+  --surface-bg: #2b3c5b;
+  --surface-sunken: #182237;
+  --selected-bg: #3b4f77;
 
-  --fg: #e6e0d0;
-  --fg-bright: #efe8d6;
-  --fg-heading: #f6eedc;
-  --fg-dim: #a9a291;
-  --fg-muted: #7d776a;
-  --fg-quote: #d9cfb4;
+  --border-subtle: #3b4f77;
+  --border: #3b4f77;
+  --border-strong: #6e84ac;
+  --border-focus: #6e84ac;
+  --accent: #ffe27a;
 
-  --status-ok: #8cc46e;
-  --status-warn: #e3b23c;
-  --status-bad: #e0714a;
-  --status-idle: #8fb5b0;
-  --status-active: #a7cfc9;
+  --fg: #fffaea;
+  --fg-bright: #fffaea;
+  --fg-heading: #fffaea;
+  --fg-dim: #b9cbdd;
+  --fg-muted: #b9cbdd;
+  --fg-quote: #e4dcc4;
 
-  --journal-read: #7fb5b0;
-  --journal-write: #e3a05c;
+  --status-ok: #9fd67e;
+  --status-warn: #ffe27a;
+  --status-bad: #ff9c7e;
+  --status-idle: #b9cbdd;
+  --status-active: #a9dfe6;
 
-  --btn-bg: #24403c;
-  --btn-bg-hover: #2f6f6a;
-  --btn-border: #3f8a83;
+  --journal-read: #7fc3cc;
+  --journal-write: #efb13c;
+}
+
+.paper {
+  color-scheme: light;
+  background: #fffaea;
+  color: var(--fg);
+
+  --surface-bg: #fff;
+  --surface-sunken: #f1e5c6;
+  --selected-bg: #ecdcb2;
+
+  --border-subtle: #e6d9b6;
+  --border: #d8c39a;
+  --border-strong: #a58e63;
+  --border-focus: #a58e63;
+  --accent: #2b2438;
+
+  --fg: #2b2438;
+  --fg-bright: #2b2438;
+  --fg-heading: #2b2438;
+  --fg-dim: #63576d;
+  --fg-muted: #63576d;
+  --fg-quote: #4d4259;
+
+  --status-ok: #2f6f35;
+  --status-warn: #805000;
+  --status-bad: #a8323a;
+  --status-idle: #4b617a;
+  --status-active: #1f6680;
+
+  --journal-read: #2f86a8;
+  --journal-write: #c17a10;
 }
 
 * {
@@ -61,53 +98,68 @@ body {
 }
 
 button {
-  background: var(--btn-bg);
-  border: 1px solid var(--btn-border);
-  color: inherit;
-  padding: 6px 12px;
-  font: inherit;
-  border-radius: 4px;
+  padding: 6px 14px 9px;
+  border: 0;
+  background: #fffaea;
+  box-shadow: inset 0 -4px #d8c39a;
+  color: #2b2438;
+  font: 400 21px/1.1 var(--font-pixel);
   cursor: pointer;
 }
 
-button:hover {
-  background: var(--btn-bg-hover);
+.paper button {
+  background: #f1e5c6;
+  box-shadow: inset 0 -4px #cdb684;
+}
+
+button.primary {
+  background: #efb13c;
+  box-shadow: inset 0 -4px #b97d1c;
+}
+
+button.quiet,
+.paper button.quiet {
+  background: none;
+  box-shadow: none;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+button[aria-pressed="true"] {
+  background: #ffe27a;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:is(button, input, textarea, select, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input,
 textarea,
 select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
   background: var(--surface-bg);
-  border: 1px solid var(--border);
+  box-shadow: inset 0 0 0 2px var(--border);
   color: inherit;
-  padding: 6px 8px;
   font: inherit;
-  border-radius: 4px;
 }
 
-input:disabled,
-textarea:disabled,
-select:disabled {
-  opacity: 0.4;
+input:is([type="checkbox"], [type="radio"]) {
+  width: auto;
+  box-shadow: none;
 }
 
-/* App-wide primitives shared by more than one component. */
-
-.panel {
-  background: var(--panel-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 10px;
-  overflow: auto;
-}
-
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--fg-dim);
-}
+/* Utilities shared by more than one component. */
 
 /* A room name, wherever it is shown. */
 .room {
@@ -115,9 +167,7 @@ select:disabled {
 }
 
 /* Agent status label colour — the string is `status-${agent.status}`, built in
-   two components, so these stay global utilities. Matched to the map's sprite
-   tints (WorldMap `STATUS_TINT`) so a status reads the same in text and on the
-   map. */
+   several components, so these stay global utilities. */
 .status-spawning {
   color: var(--fg-dim);
 }

@@ -42,6 +42,27 @@ describe("createCamera", () => {
     expect(camera.islandView(ISLAND).zoom).toBeGreaterThan(CHART_ZOOM);
   });
 
+  it("keeps the picture still when something covers the bottom, and centers above it", () => {
+    const camera = cameraAt(1100, 730, 2);
+    camera.place({ x: 100, y: -50, zoom: 2 });
+    const before = camera.current().top;
+    camera.cover(300);
+    expect(camera.current().top).toBeCloseTo(before);
+    camera.place({ x: 100, y: -50, zoom: 2 });
+    const { top, y, zoom } = camera.current();
+    expect(top + y * zoom).toBeCloseTo((730 - 300) / 2);
+  });
+
+  it("starts a flight from what is on screen when the box opens during it", () => {
+    const camera = cameraAt(1100, 730, 2);
+    camera.place({ x: 100, y: -50, zoom: 2 });
+    camera.flyTo({ x: 300, y: 50, zoom: 2 }, 1);
+    const before = camera.current().top;
+    camera.cover(300);
+    camera.advance(0, false);
+    expect(camera.current().top).toBeCloseTo(before);
+  });
+
   it("shows the whole sea when there is room", () => {
     const { zoom } = cameraAt(1100, 730, 2).current();
     // A sliver of open water may run off the canvas rather than drop a whole zoom.

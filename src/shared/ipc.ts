@@ -39,8 +39,7 @@ export interface StopAgentRequest {
   agentId: string;
 }
 
-/** Another user turn for a live or idle agent — the composer targeting a
- *  selected sprite instead of spawning. */
+/** Another user turn for a live or idle agent. */
 export interface FollowUpRequest {
   agentId: string;
   text: string;

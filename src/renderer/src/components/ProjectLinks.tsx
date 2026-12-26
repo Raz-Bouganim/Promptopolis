@@ -37,8 +37,8 @@ export function ProjectLinks({
                 <strong>{labelOf(from)}</strong> {REASON[reason]} <strong>{labelOf(to)}</strong>.
                 Join them?
               </span>
-              <button onClick={() => onJoin(from, to)}>join</button>
-              <button onClick={() => onSeparate(from, to)}>not related</button>
+              <button onClick={() => onJoin(from, to)}>Join</button>
+              <button onClick={() => onSeparate(from, to)}>Not related</button>
             </li>
           ))}
         </ul>
@@ -52,13 +52,13 @@ export function ProjectLinks({
             {joined.map((pair) => (
               <li key={pair.join("\n")}>
                 <span>{pairName(pair)} are joined.</span>
-                <button onClick={() => onSeparate(...pair)}>separate</button>
+                <button onClick={() => onSeparate(...pair)}>Separate</button>
               </li>
             ))}
             {apart.map((pair) => (
               <li key={pair.join("\n")}>
                 <span>{pairName(pair)} aren&apos;t related.</span>
-                <button onClick={() => onJoin(...pair)}>join</button>
+                <button onClick={() => onJoin(...pair)}>Join</button>
               </li>
             ))}
           </ul>

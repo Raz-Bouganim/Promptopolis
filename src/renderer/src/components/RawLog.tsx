@@ -13,7 +13,6 @@ import { type CSSProperties, useState } from "react";
 import type { PromptopolisEvent } from "../../../core/events.ts";
 import { agentColor } from "../../../core/text/agent-color.ts";
 import type { AgentState } from "../../../core/world.ts";
-import { cx } from "../cx.ts";
 import { AgentDot } from "./AgentDot.tsx";
 import styles from "./RawLog.module.css";
 
@@ -33,9 +32,8 @@ export function RawLog({ log, agents, selectedId, selectedName }: RawLogProps): 
   );
 
   return (
-    <div className={cx("panel", styles.rawLog)}>
+    <div className={styles.rawLog}>
       <div className={styles.head}>
-        <h2>Raw event log</h2>
         {selectedId && (
           <label className={styles.filter}>
             <input
@@ -47,22 +45,28 @@ export function RawLog({ log, agents, selectedId, selectedName }: RawLogProps): 
           </label>
         )}
       </div>
-      {rows.map((e) => (
-        // (agentId, seq) is unique per agent and stable — no array index, or
-        // every row's key shifts once the log passes 200.
-        <div
-          className={styles.line}
-          key={`${e.agentId}-${e.seq}`}
-          style={{ "--agent-color": agentColor(e.agentId) } as CSSProperties}
-        >
-          <AgentDot agentId={e.agentId} />{" "}
-          <span className={styles.agent}>{agents[e.agentId]?.name ?? e.agentId.slice(0, 6)}</span>{" "}
-          <span className={styles.kind}>
-            {String(e.seq).padStart(3, "0")} {e.kind}
-          </span>{" "}
-          {summarize(e)}
+      <div className={styles.scroller}>
+        <div>
+          {rows.map((e) => (
+            // (agentId, seq) is unique per agent and stable — no array index, or
+            // every row's key shifts once the log passes 200.
+            <div
+              className={styles.line}
+              key={`${e.agentId}-${e.seq}`}
+              style={{ "--agent-color": agentColor(e.agentId) } as CSSProperties}
+            >
+              <AgentDot agentId={e.agentId} />{" "}
+              <span className={styles.agent}>
+                {agents[e.agentId]?.name ?? e.agentId.slice(0, 6)}
+              </span>{" "}
+              <span className={styles.kind}>
+                {String(e.seq).padStart(3, "0")} {e.kind}
+              </span>{" "}
+              {summarize(e)}
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </div>
   );
 }

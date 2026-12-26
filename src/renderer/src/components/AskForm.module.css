@@ -1,0 +1,30 @@
+.ask p {
+  margin: 0;
+}
+
+.ask pre {
+  max-height: 30vh;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  background: var(--surface-sunken);
+  font: 600 14px/1.5 var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask .title {
+  color: var(--fg-dim);
+}
+
+.caution {
+  color: var(--status-bad);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}

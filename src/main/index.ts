@@ -57,7 +57,7 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
-    backgroundColor: "#13201f",
+    backgroundColor: "#22304a",
     icon: ICON_PATH,
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),

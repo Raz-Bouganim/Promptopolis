@@ -1,18 +1,10 @@
-.hp {
-  margin-bottom: 10px;
-}
-
 .label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 13px;
   color: var(--fg-dim);
 }
 
 .track {
   height: 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
   margin: 4px 0 2px;
   background: var(--surface-sunken);
   overflow: hidden;
@@ -35,13 +27,13 @@
     -45deg,
     transparent,
     transparent 5px,
-    rgba(74, 77, 143, 0.18) 5px,
-    rgba(74, 77, 143, 0.18) 10px
+    rgb(43 36 56 / 15%) 5px,
+    rgb(43 36 56 / 15%) 10px
   );
 }
 
 .note {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--fg-muted);
 }
 

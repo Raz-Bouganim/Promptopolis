@@ -1,11 +1,7 @@
-/* A fixed aspect ratio, so the box keeps its height while Pixi starts or if it fails. */
 .host {
   position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  max-height: 62vh;
+  height: 100%;
   background: #2f86a8;
-  border-radius: 4px;
   overflow: hidden;
   cursor: grab;
   touch-action: none;
@@ -16,7 +12,12 @@
   cursor: grabbing;
 }
 
-.host canvas {
+.host:focus-visible {
+  outline: 3px solid #ffe27a;
+  outline-offset: -3px;
+}
+
+.host > canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -24,7 +25,7 @@
 
 .zoom {
   position: absolute;
-  right: 10px;
+  right: 14px;
   bottom: 10px;
   display: flex;
   flex-direction: column;
@@ -32,27 +33,37 @@
 }
 
 .zoom button {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: #fffaea;
-  box-shadow: inset 0 -3px #d8c39a;
-  color: #2b2438;
-  font:
-    24px/1 "Jersey 15",
-    monospace;
+  font-size: 28px;
 }
 
-.zoom button:hover {
-  background: #fff;
+/* On a narrow map the box would lie over the buttons. */
+@container (max-width: 800px) {
+  .zoom {
+    bottom: calc(10px + var(--covered));
+  }
+}
+
+.smallMap {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 0;
+  border: 4px solid #fffaea;
+  background: #2f86a8;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.smallMap canvas {
+  display: block;
+  image-rendering: pixelated;
 }
 
 .broken {
-  aspect-ratio: auto;
-  max-height: none;
-  padding: 24px 16px;
+  padding: 120px 16px 24px;
+  overflow-y: auto;
   cursor: default;
 }
 

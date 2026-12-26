@@ -86,7 +86,7 @@ export interface AgentSpawnedEvent extends EventBase {
   readonly project?: string;
   /** Set only when this agent is a subagent: the Promptopolis id of the agent that
    *  dispatched it. The renderer tethers the child sprite to this parent and
-   *  makes it follow. Absent for a composer-spawned roster agent. Deep nesting
+   *  makes it follow. Absent for a agent the user started. Deep nesting
    *  (a subagent spawning a subagent) tethers to the session root, not the
    *  intermediate agent — `translate` only knows the root. */
   readonly parentAgentId?: string;
@@ -99,7 +99,7 @@ export interface SessionStartedEvent extends EventBase {
 }
 
 /** A user turn was handed to the session — the initial task, or a follow-up
- *  typed into the composer for a live or idle agent. Recorded so the composer's
+ *  sent to a live or idle agent. Recorded so the conversation's
  *  full history and the journal are rebuildable from the log alone
  *  (VISION decision #3). `source` is `"user"`. */
 export interface AgentPromptEvent extends EventBase {

@@ -66,7 +66,7 @@ export class AgentSupervisor {
   }
 
   /**
-   * Spawn a new agent from a composer request.
+   * Spawn a new agent from the new agent form.
    *
    * @param req - the spawn request (name, class, cwd, prompt)
    * @returns the new agent's id, log path and project

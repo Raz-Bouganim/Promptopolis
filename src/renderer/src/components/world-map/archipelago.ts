@@ -7,7 +7,9 @@ import type { IslandScene, SceneMoment } from "./island-scene.ts";
 import { openStudio } from "./island-studio.ts";
 import type { Point } from "./island/paths.ts";
 import { Isle, type IslandModel } from "./isle.ts";
+import type { Chart } from "./sea/chart.ts";
 import type { ChartView } from "./sea/chart-view.ts";
+import type { Dot } from "./sea/small-map.ts";
 
 /** Close-ups kept in memory, about 4 MB each. */
 const SCENES_KEPT = 6;
@@ -29,8 +31,8 @@ export class Archipelago {
     this.#chart = chart;
   }
 
-  /** @returns whether the land on the chart changed */
-  show(models: readonly IslandModel[]): boolean {
+  /** @returns the new chart, or `null` when the land is as it was */
+  show(models: readonly IslandModel[]): Chart | null {
     const known = new Map(this.isles.map((i) => [i.project, i]));
     this.isles = models.map((model) => {
       const isle = known.get(model.project) ?? new Isle(model);
@@ -41,10 +43,9 @@ export class Archipelago {
     for (const gone of known.values()) gone.destroy();
 
     const wanted = JSON.stringify(this.isles.map((i) => [i.project, i.isOvergrown]));
-    if (wanted === this.#charted) return false;
+    if (wanted === this.#charted) return null;
     this.#charted = wanted;
-    this.#chart.chart(this.isles);
-    return true;
+    return this.#chart.chart(this.isles);
   }
 
   isleOf(project: string | null): Isle | undefined {
@@ -72,6 +73,16 @@ export class Archipelago {
 
   prepare(isle: Isle): void {
     isle.prepare(this.#studio, (scene: IslandScene) => this.closeUps.addChild(scene.container));
+  }
+
+  dots(): Dot[] {
+    return this.isles.flatMap(({ company, origin }) =>
+      company.members.map(({ agent, walker }) => ({
+        x: origin.x + walker.position.x,
+        y: origin.y + walker.position.y,
+        status: agent.status,
+      })),
+    );
   }
 
   /**
@@ -125,6 +136,13 @@ export class Archipelago {
 
   isleAt(at: Point): Isle | undefined {
     return this.isles.find((i) => i.covers(at));
+  }
+
+  /** The island nearest to a point, unless that is open sea. */
+  isleNear({ x, y }: Point): Isle | undefined {
+    const distance = ({ center, radius }: Isle): number =>
+      Math.hypot((x - center.x) / radius.x, (y - center.y) / radius.y);
+    return this.isles.filter((i) => distance(i) < 1.6).sort((a, b) => distance(a) - distance(b))[0];
   }
 
   destroy(): void {

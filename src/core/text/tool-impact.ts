@@ -24,7 +24,7 @@ const REDIRECT_TO_FILE = />>?\s*(?!&|\/dev\/null\b)[^\s|&;<>]/;
 const EXPANDS = /[*?[\]{}$`]/;
 
 /**
- * The encounter dialog's honest quantification of a tool call, in place of
+ * The permission ask's honest quantification of a tool call, in place of
  * raw JSON — never an estimate.
  *
  * @returns the verb, target, and (when derivable) count to render
@@ -84,7 +84,7 @@ export function toolImpact(toolName: string, rawInput: ToolInput): ToolImpact {
   }
 }
 
-/** Renders a `ToolImpact` as the dialog's sentence. */
+/** Renders a `ToolImpact` as the ask's sentence. */
 export function describeImpact(impact: ToolImpact): string {
   if (impact.count === undefined || !impact.unit) return `wants to ${impact.verb}`;
   const noun = impact.count === 1 ? impact.unit : `${impact.unit}s`;

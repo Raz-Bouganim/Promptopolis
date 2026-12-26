@@ -1,0 +1,6 @@
+.face {
+  display: block;
+  width: 48px;
+  height: 42px;
+  image-rendering: pixelated;
+}
