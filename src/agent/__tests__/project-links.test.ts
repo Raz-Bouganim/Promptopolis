@@ -62,6 +62,13 @@ describe("findProjectLinks", () => {
     ]);
   });
 
+  it("links the parts of one product by their folders' names", async () => {
+    const at = disk({ "shop-web/readme.md": "", "shop-api/readme.md": "" });
+    expect(await findProjectLinks([at("shop-web"), at("shop-api")])).toEqual([
+      { from: at("shop-api"), to: at("shop-web"), reason: "named" },
+    ]);
+  });
+
   it("carries on past a broken manifest or a missing folder", async () => {
     const at = disk({ "web/package.json": "{ nope", "api/package.json": "null" });
     expect(await findProjectLinks([at("web"), at("api"), at("gone")])).toEqual([]);

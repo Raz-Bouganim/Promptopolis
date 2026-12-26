@@ -100,6 +100,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Join any two projects: a "Join islands" button on the map opens a panel with a form,
+  the suggestions and what is joined. Folder names that are parts of one product (`shop-web`, `shop-api`)
+  are suggested too (`core/related-names.ts`).
 - **2026-12-26** — Island map, part 4, second half: joined neighbors share land with a road, other joined
   projects get a bridge (too far, a shared library, or land that would close a ring and shut ships
   in), and a suggested link is a dotted sandbar with Join and No on the map (`world-map/links/`).

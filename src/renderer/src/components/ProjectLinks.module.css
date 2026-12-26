@@ -26,3 +26,13 @@
   color: var(--fg-muted);
   cursor: pointer;
 }
+
+.note {
+  margin: 0 0 12px;
+  color: var(--fg-muted);
+}
+
+.title {
+  margin: 20px 0 0;
+  font: 400 22px/1.1 var(--font-pixel);
+}
