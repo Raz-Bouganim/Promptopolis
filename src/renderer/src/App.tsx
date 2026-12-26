@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { knownClasses } from "../../core/agent-class/registry.ts";
+import { nextNeed } from "../../core/needs.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
 import type { AgentState } from "../../core/world.ts";
@@ -15,6 +16,7 @@ import { DialogueBox } from "./components/DialogueBox.tsx";
 import { MapActions } from "./components/MapActions.tsx";
 import { MapGuide } from "./components/MapGuide.tsx";
 import { NewAgentForm } from "./components/NewAgentForm.tsx";
+import { NextUp } from "./components/NextUp.tsx";
 import { RosterPanel } from "./components/RosterPanel.tsx";
 import { SaveAgentForm } from "./components/SaveAgentForm.tsx";
 import { YouForm } from "./components/YouForm.tsx";
@@ -26,10 +28,12 @@ import { WorldMap } from "./components/WorldMap.tsx";
 import { useAsks } from "./hooks/use-asks.ts";
 import { useHeight } from "./hooks/use-height.ts";
 import { useMessages } from "./hooks/use-messages.ts";
+import { useNeeds } from "./hooks/use-needs.ts";
 import { useNewAgent } from "./hooks/use-new-agent.ts";
 import { useTown } from "./hooks/use-town.ts";
 import { useWorld } from "./hooks/use-world.ts";
 import { useYou } from "./hooks/use-you.ts";
+import { isField, isNextKey } from "./next-key.ts";
 
 type Panel = "agent" | "log" | "projects" | "links" | "guide" | "roster";
 
@@ -53,6 +57,9 @@ export function App(): JSX.Element {
   const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [boxRef, boxHeight] = useHeight();
+  const speakerRef = useRef<HTMLDivElement>(null);
+  /** How often you were brought to an agent, by the next key or a notification. */
+  const [jumps, setJumps] = useState(0);
   const cornerRef = useRef<HTMLDivElement>(null);
   const newAgent = useNewAgent(world, (agentId, project) => {
     setSelectedId(agentId);
@@ -64,6 +71,9 @@ export function App(): JSX.Element {
   const nextAsk = asks.open.find((e) => !putOff.includes(e.id));
   const talkingId = selectedId ?? nextAsk?.ask.agentId;
   const agent = talkingId === undefined ? undefined : world.agents[talkingId];
+  const needs = useNeeds(world, form ? null : (agent?.id ?? null));
+  const next = nextNeed(needs.open, selectedId);
+  const nextAgent = next ? world.agents[next.agentId] : undefined;
   const asksOf = (id: string): typeof asks.open => asks.open.filter((e) => e.ask.agentId === id);
   const labelOf = (project: string): string =>
     town.buildings.find((b) => b.project === project)?.label ?? project;
@@ -82,6 +92,10 @@ export function App(): JSX.Element {
     setForm(null);
     const chosen = world.agents[id];
     if (chosen && chosen.status !== "exited") enter(chosen.project);
+  };
+  const jumpTo = (id: string): void => {
+    talkTo(id);
+    setJumps((n) => n + 1);
   };
   const startAgent = (): void => {
     if (town.open) newAgent.setFolder(town.open.project);
@@ -111,6 +125,11 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (next && isNextKey(e, isField(e.target))) {
+        e.preventDefault();
+        jumpTo(next.agentId);
+        return;
+      }
       if (e.key !== "Escape" || e.isComposing) return;
       if (panel) closePanel();
       else if (form) closeForm();
@@ -120,6 +139,13 @@ export function App(): JSX.Element {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  useEffect(() => window.promptopolis?.onShowAgent(jumpTo));
+
+  // The box itself, not a button in it: a second press of the key must not allow anything.
+  useEffect(() => {
+    if (jumps > 0) speakerRef.current?.focus();
+  }, [jumps]);
 
   return (
     <div className={styles.app}>
@@ -154,6 +180,7 @@ export function App(): JSX.Element {
           links={town.links}
           open={town.open?.project ?? null}
           selectedId={agent?.id ?? null}
+          jumps={jumps}
           cornerRef={cornerRef}
           covered={boxHeight > 0 ? boxHeight + BOX_MARGINS : 0}
           you={yourself.you}
@@ -170,7 +197,17 @@ export function App(): JSX.Element {
           onNewAgent={startAgent}
           onProjects={() => toggle("projects")}
           onJoinIslands={() => toggle("links")}
-        />
+        >
+          {next && nextAgent && next.agentId !== selectedId && (
+            <NextUp
+              agent={nextAgent}
+              kind={next.kind}
+              home={labelOf(nextAgent.project)}
+              others={needs.open.filter((n) => n.agentId !== selectedId).length - 1}
+              onGo={() => jumpTo(next.agentId)}
+            />
+          )}
+        </MapActions>
         {(form ?? agent) && (
           <div className={`paper ${styles.box}`} ref={boxRef}>
             {form?.kind === "you" && (
@@ -199,6 +236,7 @@ export function App(): JSX.Element {
             )}
             {!form && agent && (
               <DialogueBox
+                boxRef={speakerRef}
                 agent={agent}
                 home={labelOf(agent.project)}
                 asks={asksOf(agent.id)}

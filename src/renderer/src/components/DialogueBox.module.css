@@ -71,3 +71,8 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+.box:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}

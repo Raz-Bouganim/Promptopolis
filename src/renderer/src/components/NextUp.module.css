@@ -1,0 +1,20 @@
+.next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  background: #ffe27a;
+  text-align: start;
+  pointer-events: auto;
+}
+
+.next kbd {
+  padding: 1px 7px 3px;
+  background: var(--ink);
+  color: #fffaea;
+  font: 400 19px/1.1 var(--font-pixel);
+}
+
+.next small {
+  font: 500 14px/1.2 var(--font-text);
+}

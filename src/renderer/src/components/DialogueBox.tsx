@@ -1,5 +1,6 @@
 // The agent you are talking to: what it says, what it asks, and a way to answer.
 
+import type { RefObject } from "react";
 import type { AgentState } from "../../../core/world.ts";
 import { canInterrupt } from "../../../core/selectors.ts";
 import { agentActivity } from "../../../core/text/agent-activity.ts";
@@ -15,6 +16,7 @@ import { Markdown } from "./Markdown.tsx";
 import { MessageForm } from "./MessageForm.tsx";
 
 interface DialogueBoxProps {
+  boxRef: RefObject<HTMLDivElement>;
   agent: AgentState;
   /** The project's name on the map. */
   home: string;
@@ -29,6 +31,7 @@ interface DialogueBoxProps {
 }
 
 export function DialogueBox({
+  boxRef,
   agent,
   home,
   asks,
@@ -44,7 +47,7 @@ export function DialogueBox({
   const canBeTold = status !== "exited" && parentAgentId === null;
   const place = status === "exited" ? home : `${PLACE_NAMES[location]}, ${home}`;
   return (
-    <section className={styles.box} aria-label={`Talking to ${name}`}>
+    <section className={styles.box} ref={boxRef} tabIndex={-1} aria-label={`Talking to ${name}`}>
       <header className={styles.head}>
         <AgentFace agent={agent} />
         <div className={styles.who}>
