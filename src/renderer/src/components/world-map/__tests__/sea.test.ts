@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { islandLayout } from "../island/layout.ts";
 import { lengthOf, type Point } from "../island/paths.ts";
 import { berthSpot } from "../sea/geography.ts";
 import { pointAlong, seaRoute } from "../sea/voyage.ts";
 
-/** The picture of one island, in art pixels. */
-const PICTURE = { width: 764, height: 636 };
+/** The picture of the largest island. */
+const PICTURE = islandLayout({ project: "/code/api", size: "large" });
 
 describe("berthSpot", () => {
   it("never lets two islands touch", () => {

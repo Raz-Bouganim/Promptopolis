@@ -36,6 +36,13 @@ it("counts the commits no remote has, also on a branch that was never pushed", a
   expect(await readUnpushed([shared])).toEqual({ [shared]: 2 });
 });
 
+it("counts everything before the first push", async () => {
+  const fresh = repository("fresh");
+  git(fresh, "remote", "add", "origin", join(code, "nowhere.git"));
+  commit(fresh);
+  expect(await readUnpushed([fresh])).toEqual({ [fresh]: 1 });
+});
+
 it("leaves out projects with nowhere to push or nothing to count", async () => {
   const local = repository("local");
   commit(local);

@@ -48,7 +48,6 @@ let staysOpen = true;
 /** Whether everything in `streamed` has been read. */
 let isStreamRead = false;
 const sent: string[] = [];
-let contextWindow = 400_000;
 const interrupt = vi.fn(() => Promise.resolve());
 
 type CanUseTool = (
@@ -97,8 +96,8 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
       getContextUsage: () =>
         Promise.resolve({
           totalTokens: 50_000,
-          maxTokens: contextWindow,
-          categories: [{ tokens: 33_000, kind: "buffer" }],
+          maxTokens: 400_000,
+          autoCompactThreshold: 367_000,
         }),
     });
   },
@@ -133,7 +132,6 @@ function start(
 beforeEach(() => {
   streamed = backgroundRun;
   staysOpen = true;
-  contextWindow = 400_000;
   interrupt.mockClear();
 });
 
@@ -305,23 +303,6 @@ describe("spawnAgent — context", () => {
     ]);
     handle.stop();
     await handle.done;
-  });
-
-  it("looks again after a turn, when the limit may only have settled", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    try {
-      contextWindow = 1_000_000;
-      const { events, handle } = start();
-      await vi.waitUntil(() => events.some((e) => e.kind === "agent.stream_closed"));
-      contextWindow = 400_000;
-      await vi.advanceTimersByTimeAsync(5_000);
-      const limits = events.flatMap((e) => (e.kind === "context.measured" ? [e.limitTokens] : []));
-      expect(limits).toEqual([967_000, 367_000]);
-      handle.stop();
-      await handle.done;
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 

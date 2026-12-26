@@ -20,9 +20,6 @@ import { toolCallOwners } from "./tool-call-owners.ts";
 import { toolGate } from "./tool-gate.ts";
 import { translate, type EventDraft } from "./translate.ts";
 
-/** Claude Code can report a larger limit until it has loaded the account's settings. */
-const SECOND_LOOK_MS = 5_000;
-
 export interface SpawnAgentOptions {
   agentId: string;
   name: string;
@@ -176,7 +173,6 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       if (change) isQuiet = change === "quiet";
       if (change === "quiet") {
         emit({ kind: "agent.stream_closed", source: "system", agentId: opts.agentId, sessionId });
-        setTimeout(() => void measureContext(), SECOND_LOOK_MS).unref();
       }
     }
     exit(null, sessionId === null ? "ended before the session started" : "ended unexpectedly");

@@ -1,4 +1,4 @@
-// The land between two islands' pictures, so the gap shows one unbroken strip.
+// The land between two islands' pictures, so one unbroken strip shows between them.
 
 import { RAMPS } from "../art/palette.ts";
 import { Pixels, type Bitmap } from "../art/pixels.ts";
@@ -46,19 +46,20 @@ export function drawNeckPiece(neck: Neck, { left, top, right, bottom }: Rect): N
   return { origin, ground, shore };
 }
 
-/** The sea between two islands' pictures that the neck and its shallows cross. */
+/** What the neck and its shallows cover outside two islands' pictures, and a bit under them. */
 export function gapBetween(a: Rect, b: Rect, { road }: Neck): Rect {
-  const left = Math.min(a.right, b.right);
-  const right = Math.max(a.left, b.left);
-  const top = Math.min(a.bottom, b.bottom);
-  const bottom = Math.max(a.top, b.top);
-  const isSideways = right - left >= bottom - top;
-  // Close enough together that the narrowest gap has some.
-  const inGap = resample(road, 2).filter(({ x, y }) =>
-    isSideways ? x >= left && x <= right : y >= top && y <= bottom,
-  );
-  const across = widened(boundsOf(inGap), NECK_REACH + SHALLOWS_REACH);
-  return isSideways
-    ? { left, right, top: Math.floor(across.top), bottom: Math.ceil(across.bottom) }
-    : { top, bottom, left: Math.floor(across.left), right: Math.ceil(across.right) };
+  const reach = NECK_REACH + SHALLOWS_REACH;
+  // Around a point deeper inside a picture than this, that picture shows everything.
+  const isShown = (p: Point): boolean => [a, b].some((r) => isWithin(p, widened(r, -reach)));
+  const area = widened(boundsOf(resample(road, 8).filter((p) => !isShown(p))), reach);
+  return {
+    left: Math.floor(area.left),
+    top: Math.floor(area.top),
+    right: Math.ceil(area.right),
+    bottom: Math.ceil(area.bottom),
+  };
+}
+
+function isWithin({ x, y }: Point, { left, top, right, bottom }: Rect): boolean {
+  return x >= left && x <= right && y >= top && y <= bottom;
 }

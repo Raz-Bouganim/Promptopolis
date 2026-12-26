@@ -1,7 +1,14 @@
 // A PixiJS canvas showing every project as an island in one sea, with a sign over each. It
 // draws what it is given and reports what the user points at. Verified live via the stub.
 
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 // The page forbids `unsafe-eval`, so this must load before `Application.init()`.
 import "pixi.js/unsafe-eval";
 import { Application } from "pixi.js";
@@ -45,6 +52,8 @@ interface WorldMapProps {
   open: string | null;
   selectedId: string | null;
   you: You | null;
+  /** What lies over the map's corner, for the signs to keep clear of. */
+  cornerRef: RefObject<HTMLElement>;
   /** CSS pixels at the bottom that something else covers. */
   covered: number;
   onSelect: (id: string) => void;
@@ -62,6 +71,7 @@ export function WorldMap({
   open,
   selectedId,
   you,
+  cornerRef,
   covered,
   onSelect,
   onSelectYou,
@@ -140,7 +150,12 @@ export function WorldMap({
             onLeave: () => latest.current.onLeave(),
             onSelect: (id) => latest.current.onSelect(id),
             onSelectYou: () => latest.current.onSelectYou(),
-            onFrame: (spots) => placeSigns(signs, spots),
+            onFrame: (spots) => {
+              const inTheWay = [...Array.from(cornerRef.current?.children ?? []), smallMap].flatMap(
+                (e) => boxIn(host, e),
+              );
+              placeSigns(signs, spots, inTheWay);
+            },
           },
         );
         fit(app, host, viewRef.current);
@@ -160,7 +175,7 @@ export function WorldMap({
       viewRef.current = null;
       if (isInitialised) app.destroy(true, { children: true });
     };
-  }, [signs]);
+  }, [signs, cornerRef]);
 
   useMapGestures(hostRef, viewRef);
 
@@ -248,12 +263,31 @@ function fit(app: Application, host: HTMLElement, view: MapView | null): void {
   app.ticker.start();
 }
 
+/** Where an element lies in the map, or nothing while it isn't shown. */
+function boxIn(host: HTMLElement, element: Element): Rect[] {
+  const box = element.getBoundingClientRect();
+  if (box.width === 0) return [];
+  const { left, top } = host.getBoundingClientRect();
+  return [
+    {
+      left: box.left - left,
+      top: box.top - top,
+      right: box.right - left,
+      bottom: box.bottom - top,
+    },
+  ];
+}
+
 /**
- * Runs every frame, so it moves the signs without rendering React. A suggestion with no free place
- * waits until the user zooms in; the Projects list has it too.
+ * Runs every frame, so it moves the signs without rendering React. A sign with no free place
+ * waits until the user moves the map or zooms in; the Projects list has the suggestions too.
  */
-function placeSigns(elements: ReadonlyMap<string, HTMLElement>, spots: SignSpots): void {
-  const taken: Rect[] = [];
+function placeSigns(
+  elements: ReadonlyMap<string, HTMLElement>,
+  spots: SignSpots,
+  inTheWay: readonly Rect[],
+): void {
+  const taken = [...inTheWay];
   const place = (element: HTMLElement, spot: Point | null): void => {
     if (spot) taken.push(boxAbove(spot, sizeOf(element)));
     const transform = spot ? `translate(${spot.x}px, ${spot.y}px) translate(-50%, -100%)` : "";
@@ -262,7 +296,8 @@ function placeSigns(elements: ReadonlyMap<string, HTMLElement>, spots: SignSpots
     element.style.visibility = spot ? "visible" : "hidden";
   };
   for (const [key, element] of elements) {
-    if (!spots.suggestions.has(key)) place(element, spots.projects.get(key) ?? null);
+    if (spots.suggestions.has(key)) continue;
+    place(element, clearSpot(spots.projects.get(key) ?? [], sizeOf(element), inTheWay));
   }
   for (const [key, points] of spots.suggestions) {
     const element = elements.get(key);

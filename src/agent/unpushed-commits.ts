@@ -19,8 +19,7 @@ async function countUnpushed(project: string): Promise<number> {
   if (!existsSync(join(project, ".git"))) return 0;
   try {
     // Without a remote there is nowhere to push, and every commit would count.
-    const remoteBranch = await git(project, "for-each-ref", "--count=1", "refs/remotes");
-    if (remoteBranch === "") return 0;
+    if ((await git(project, "remote")) === "") return 0;
     return Number(await git(project, "rev-list", "--count", "HEAD", "--not", "--remotes"));
   } catch {
     return 0;

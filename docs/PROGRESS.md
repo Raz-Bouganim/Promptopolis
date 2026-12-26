@@ -100,6 +100,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Fixes from the second Mac check: island sizes further apart (land about 1, 2 and 3 to 1),
+  HP measured against the smaller window Claude Code says comes next (`autoWindowAhead`, internal; replaces the
+  second reading after 5 s, which didn't help), signs keep clear of the title and the small map, and
+  commits count as unpushed before a remote's first push too.
 - **2026-12-26** — Join any two projects: a "Join islands" button on the map opens a panel with a form,
   the suggestions and what is joined. Folder names that are parts of one product (`shop-web`, `shop-api`)
   are suggested too (`core/related-names.ts`).
