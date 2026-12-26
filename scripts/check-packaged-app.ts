@@ -124,9 +124,17 @@ const app = spawn(resolve(program), [`--remote-debugging-port=${PORT}`, ...flags
 const ended = new Promise((done) => app.once("exit", done));
 
 try {
-  const map = "[aria-label='Map'] > canvas";
-  await until("the map", () => inPage<boolean>(`document.querySelector("${map}") !== null`));
-  console.log("✓ the window opens and draws the map");
+  const isShown = (selector: string): Promise<boolean> =>
+    inPage(`document.querySelector("${selector}") !== null`);
+  await until("the window", () => isShown("[aria-label='Map']"));
+  console.log("✓ the window opens");
+
+  if (await inPage<boolean>("document.createElement('canvas').getContext('webgl2') !== null")) {
+    await until("the map", () => isShown("[aria-label='Map'] > canvas"));
+    console.log("✓ it draws the map");
+  } else {
+    console.log("- the map was not checked: this computer has no graphics");
+  }
 
   assert.equal((await ask("loadYou"))?.name, "Sam");
   assert.deepEqual((await ask("loadTown")).choices.added, [project]);
