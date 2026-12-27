@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { normalizeCwd, slug } from "../spawn-id.ts";
+import { copyName, normalizeCwd, slug } from "../spawn-id.ts";
 
 describe("slug", () => {
   it("lowercases and collapses non-alphanumerics to a single dash", () => {
@@ -17,6 +17,22 @@ describe("slug", () => {
     expect(slug("")).toBe("agent");
     expect(slug("---")).toBe("agent");
     expect(slug("🙂")).toBe("agent");
+  });
+});
+
+describe("copyName", () => {
+  it("names a copy after the first words of its task", () => {
+    expect(copyName("Fix the cart's total, please", "1a2b")).toBe(
+      "fix-the-cart-s-total-please-1a2b",
+    );
+    expect(copyName("Fix the cart total when a discount applies", "1a2b")).toBe(
+      "fix-the-cart-total-when-a-1a2b",
+    );
+  });
+
+  it("copes with a task without usable words", () => {
+    expect(copyName("תקן את הסל", "1a2b")).toBe("task-1a2b");
+    expect(copyName("x".repeat(90), "1a2b")).toBe("task-1a2b");
   });
 });
 

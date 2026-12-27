@@ -1,14 +1,12 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import type { Unpushed } from "../core/unpushed.ts";
+import { git } from "./git.ts";
 
-const TIMEOUT_MS = 5_000;
+/** The branches Claude Code makes for copies. */
+const COPY_BRANCHES = "--branches=worktree-*";
 
-const run = promisify(execFile);
-
-/** Counts what each project has left to push. Only projects with something to push are listed. */
+/** Counts what each project has left to push, its tasks' copies included. Only projects with something to push are listed. */
 export async function readUnpushed(projects: readonly string[]): Promise<Unpushed> {
   const counts = await Promise.all(projects.map(async (p) => [p, await countUnpushed(p)] as const));
   return Object.fromEntries(counts.filter(([, count]) => count > 0));
@@ -20,13 +18,12 @@ async function countUnpushed(project: string): Promise<number> {
   try {
     // Without a remote there is nowhere to push, and every commit would count.
     if ((await git(project, "remote")) === "") return 0;
-    return Number(await git(project, "rev-list", "--count", "HEAD", "--not", "--remotes"));
+    const found = await git(
+      project,
+      ...["rev-list", "--count", "HEAD", COPY_BRANCHES, "--not", "--remotes"],
+    );
+    return Number(found);
   } catch {
     return 0;
   }
-}
-
-async function git(folder: string, ...args: string[]): Promise<string> {
-  const { stdout } = await run("git", ["-C", folder, ...args], { timeout: TIMEOUT_MS });
-  return stdout.trim();
 }

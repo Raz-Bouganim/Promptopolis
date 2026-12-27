@@ -40,10 +40,11 @@ describe("projectsFromSessions", () => {
       { cwd: join(code, "notes"), lastModified: 20 },
       { cwd: join(code, "api-fix"), lastModified: 30 },
       { cwd: join(code, "deleted"), lastModified: 40 },
+      { cwd: join(code, "api/.claude/worktrees/removed-copy"), lastModified: 25 },
       { lastModified: 50 },
     ];
     expect(projectsFromSessions(sessions)).toEqual([
-      { path: join(code, "api"), lastUsed: 30, sessions: 2 },
+      { path: join(code, "api"), lastUsed: 30, sessions: 3 },
       { path: join(code, "notes"), lastUsed: 20, sessions: 1 },
     ]);
   });

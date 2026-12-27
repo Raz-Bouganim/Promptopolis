@@ -24,6 +24,25 @@ export function slug(name: string): string {
   );
 }
 
+/** Long enough to recognize a task by, short enough for a branch name. */
+const TASK_SLUG_LIMIT = 32;
+
+/**
+ * What to call a task's copy. Its branch is named after it.
+ *
+ * @param suffix - makes it unique: Claude Code would reopen a copy whose name is taken
+ */
+export function copyName(task: string, suffix: string): string {
+  const words = task.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  let name = "";
+  for (const word of words) {
+    const longer = name === "" ? word : `${name}-${word}`;
+    if (longer.length > TASK_SLUG_LIMIT) break;
+    name = longer;
+  }
+  return `${name || "task"}-${suffix}`;
+}
+
 /**
  * Normalize the user's free-typed, often copy-pasted cwd: trim stray
  * whitespace and expand a leading `~` / `~/` (Node does not do this itself).

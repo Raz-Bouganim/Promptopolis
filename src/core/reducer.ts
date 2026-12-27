@@ -74,6 +74,7 @@ function blankAgent(id: string): AgentState {
     agentClass: "unknown",
     rosterName: null,
     cwd: "",
+    task: null,
     project: "",
     sessionId: null,
     parentAgentId: null,
@@ -191,7 +192,8 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         name: event.name,
         agentClass: event.agentClass,
         rosterName: event.rosterName ?? null,
-        cwd: event.cwd,
+        // A replay that starts late can already know the copy.
+        cwd: fresh ? event.cwd : base.cwd || event.cwd,
         project: event.project ?? event.cwd,
         parentAgentId: event.parentAgentId ?? prev.parentAgentId,
         status: fresh ? "spawning" : prev.status,
@@ -200,7 +202,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     }
 
     case "agent.session_started":
-      return { ...base, sessionId: event.sessionId };
+      return { ...base, sessionId: event.sessionId, cwd: event.cwd ?? base.cwd };
 
     case "agent.prompt": {
       // A follow-up turn: revive an idle sprite and count the turn. The `exited`
@@ -211,6 +213,7 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       return {
         ...base,
         ...recordTurn(base, { seq: event.seq, role: "user", text: event.text }),
+        task: base.task ?? event.text,
         promptCount: base.promptCount + 1,
         status: midTurn || prev.status === "spawning" ? prev.status : "thinking",
         thought: null,

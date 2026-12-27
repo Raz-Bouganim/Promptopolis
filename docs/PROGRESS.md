@@ -101,6 +101,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Each task gets its own copy (git worktree) and branch. Claude Code makes the copy (`--worktree`),
+  so its own rules for copies apply; agents and settings are read from the original, because a copy lacks files that
+  aren't committed. The crew list is now a task list, and each open task is a boat. Promptopolis only removes a copy
+  when asked, and never one with unsaved work.
 - **2026-12-26** — Installed Mac app: `npm run install:mac` packs it (`scripts/package-app.ts`, ad-hoc
   signed) and moves it to Applications. Opened from the Dock it has no terminal environment, so
   `main/shell-environment.ts` asks the user's shell for it. CI installs the app on a Mac and opens it

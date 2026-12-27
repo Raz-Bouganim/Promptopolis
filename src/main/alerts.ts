@@ -8,13 +8,14 @@ import type { PromptopolisEvent } from "../core/events.ts";
 import { openNeeds } from "../core/needs.ts";
 import { reduce } from "../core/reducer.ts";
 import { agentList } from "../core/selectors.ts";
-import { needDetail, needHeadline } from "../core/text/need-text.ts";
+import { needContext, needDetail, needHeadline } from "../core/text/need-text.ts";
 import { initialWorld, type WorldState } from "../core/world.ts";
 
 export interface Alert {
   agentId: string;
   title: string;
-  project: string;
+  /** Which task, and where. */
+  context: string;
   body: string;
 }
 
@@ -51,7 +52,7 @@ export class Alerts {
       const takeBack = this.hooks.notify({
         agentId,
         title: needHeadline(agent, kind),
-        project: basename(agent.project),
+        context: needContext(agent, basename(agent.project)),
         body: needDetail(agent, kind),
       });
       this.shown.set(key, takeBack);

@@ -5,6 +5,7 @@
 
 import type { PromptopolisEvent } from "../core/events.ts";
 import type { Checks } from "../core/checks.ts";
+import type { Copies, RemoveCopyResult } from "../core/copies.ts";
 import type { FoundLink } from "../core/links.ts";
 import type { RosterDraft, RosterMember } from "../core/roster.ts";
 import type { Unpushed } from "../core/unpushed.ts";
@@ -19,6 +20,8 @@ export interface SpawnRequest {
   agentClass: string;
   cwd: string;
   prompt: string;
+  /** Works in its own copy of the project instead of the folder itself. */
+  hasOwnCopy: boolean;
   /** Starts this roster member instead of a one-off. */
   rosterName?: string;
 }
@@ -117,6 +120,12 @@ export const IPC = {
   joinProjects: "town:join",
   /** renderer -> main, invoke: two project paths -> TownChoices */
   separateProjects: "town:separate",
+  /** renderer -> main, invoke: folder -> boolean */
+  canBeCopied: "copy:possible",
+  /** renderer -> main, invoke: copy paths -> Copies */
+  readCopies: "copy:read",
+  /** renderer -> main, invoke: copy path -> RemoveCopyResult */
+  removeCopy: "copy:remove",
   /** renderer -> main, invoke: You, or null before the user made a character */
   loadYou: "you:load",
   /** renderer -> main, invoke: You -> what was saved */
@@ -159,6 +168,11 @@ export interface PromptopolisBridge {
   joinProjects(a: string, b: string): Promise<TownChoices>;
   /** Also how the user turns a suggestion down. */
   separateProjects(a: string, b: string): Promise<TownChoices>;
+  /** Whether a task in this folder can get its own copy. */
+  canBeCopied(folder: string): Promise<boolean>;
+  readCopies(paths: readonly string[]): Promise<Copies>;
+  /** Refuses while the copy holds unsaved work or an agent uses it. */
+  removeCopy(path: string): Promise<RemoveCopyResult>;
   /** `null` until the user makes a character. */
   loadYou(): Promise<You | null>;
   saveYou(you: You): Promise<You>;
