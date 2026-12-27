@@ -5,7 +5,8 @@
   display: grid;
   justify-items: start;
   gap: 8px;
-  max-width: 60%;
+  /* Clear of the small map in the other corner. */
+  max-width: min(60%, calc(100% - 268px));
   pointer-events: none;
 }
 

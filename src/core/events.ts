@@ -21,6 +21,7 @@
  */
 
 import type { Answers } from "./questions.ts";
+import type { Trust } from "./trust.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -75,11 +76,8 @@ interface EventBase {
 export interface AgentSpawnedEvent extends EventBase {
   readonly kind: "agent.spawned";
   readonly name: string;
-  /** Class from the agent definition. A hard tool restriction, enforced before
-   *  the model sees the option (see `agent-class/` + `session.ts`), not a
-   *  costume. For a subagent this is its `subagent_type` (e.g.
-   *  `general-purpose`) — descriptive only, since a subagent shares the
-   *  parent's process and is not separately gated. */
+  /** The role, a hard cap on tools. For a subagent its `subagent_type`, such as
+   *  `general-purpose`, which limits nothing: it shares its parent's cap. */
   readonly agentClass: string;
   readonly cwd: string;
   /** The folder of the project `cwd` belongs to. Absent in older logs, where it is `cwd`. */
@@ -100,6 +98,12 @@ export interface SessionStartedEvent extends EventBase {
   readonly sessionId: string;
   /** Where the session really runs: the task's own copy when it has one. Absent in older logs. */
   readonly cwd?: string;
+}
+
+/** How the session's calls are decided from now on, as Claude Code reports it. */
+export interface PermissionModeSetEvent extends EventBase {
+  readonly kind: "permission.mode_set";
+  readonly mode: Trust;
 }
 
 /** A user turn was handed to the session — the initial task, or a follow-up
@@ -199,11 +203,13 @@ export interface PermissionRequestedEvent extends EventBase {
   readonly input: ToolInput;
 }
 
-/** The user answered a `canUseTool` request. */
+/** A call was decided: by the user, or with source `system` by auto mode or an interrupt. */
 export interface PermissionResolvedEvent extends EventBase {
   readonly kind: "permission.resolved";
   readonly toolCallId: string;
   readonly decision: "allow_once" | "allow_always" | "refuse";
+  /** Why auto mode refused it. */
+  readonly reason?: string;
   /** What the user answered, when the call was a question. */
   readonly answers?: Answers;
 }
@@ -236,6 +242,7 @@ export interface AgentExitedEvent extends EventBase {
 export type PromptopolisEvent =
   | AgentSpawnedEvent
   | SessionStartedEvent
+  | PermissionModeSetEvent
   | AgentPromptEvent
   | AgentTurnFinishedEvent
   | AgentStreamClosedEvent

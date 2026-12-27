@@ -8,9 +8,10 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { query, type Query } from "@anthropic-ai/claude-agent-sdk";
+import { query, type Query, type Settings } from "@anthropic-ai/claude-agent-sdk";
 import type { PromptopolisEvent } from "../core/events.ts";
-import { hasOpenShell, toolsForClass } from "../core/agent-class/registry.ts";
+import { canRunCommands, toolsForClass } from "../core/agent-class/registry.ts";
+import type { Trust } from "../core/trust.ts";
 import type { AskReply, PermissionAsk } from "../shared/permissions.ts";
 import { contextMeter } from "./context-meter.ts";
 import { EventLog } from "./event-log.ts";
@@ -19,6 +20,14 @@ import { quietWatch } from "./quiet-watch.ts";
 import { toolCallOwners } from "./tool-call-owners.ts";
 import { toolGate } from "./tool-gate.ts";
 import { translate, type EventDraft } from "./translate.ts";
+
+/** Auto mode reads other projects without asking, so its file tools are kept inside this one. */
+const AUTO_MODE_LIMITS = {
+  permissions: {
+    blockReadsOutsideWorkingDirectories: true,
+    blockWritesOutsideWorkingDirectories: true,
+  },
+} satisfies Settings;
 
 export interface SpawnAgentOptions {
   agentId: string;
@@ -34,6 +43,8 @@ export interface SpawnAgentOptions {
   prompt: string;
   /** The `.claude/agents` name to run as. Claude Code runs a plain agent when it finds none. */
   rosterName?: string;
+  /** Defaults to `ask`. */
+  trust?: Trust;
   /** Added to the system prompt. */
   introduction?: string;
   /** Absolute path for this session's NDJSON log. */
@@ -53,6 +64,7 @@ export interface FollowUpResult {
 export interface AgentHandle {
   agentId: string;
   logPath: string;
+  project: string;
   /** Claude Code's id for the session, known before it starts. */
   sessionId: () => string;
   /** Whether a process still runs the session. */
@@ -63,6 +75,8 @@ export interface AgentHandle {
   /** Hand the session another message. Mid-turn, the agent reads it at its next step.
    *  Rejected only once the process is done. */
   followUp: (text: string) => FollowUpResult;
+  /** Change how its calls are decided, also in the middle of a turn. */
+  setTrust: (trust: Trust) => void;
   /** End the current turn and its background work, keeping the session. */
   interrupt: () => Promise<void>;
   /** End the session: writes a clean `agent.exited`, then flushes and closes the log. */
@@ -85,6 +99,9 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const firstSessionId = opts.resume ?? randomUUID();
   /** `null` until the session starts. */
   let sessionId: string | null = null;
+  const project = opts.project ?? opts.cwd;
+  let trust: Trust = opts.trust ?? "ask";
+  let mode: Trust | null = null;
   /** Changes when the session starts in its own copy. */
   let workFolder = opts.cwd;
   let isQuiet = false;
@@ -100,9 +117,9 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     if (isOver) return;
     // Each turn announces the same session again.
     if (draft.kind === "agent.session_started" && draft.sessionId === sessionId) return;
-    const event = log.append(
-      draft.kind === "agent.spawned" ? { ...draft, project: opts.project ?? opts.cwd } : draft,
-    );
+    if (draft.kind === "permission.mode_set" && draft.mode === mode) return;
+    const event = log.append(draft.kind === "agent.spawned" ? { ...draft, project } : draft);
+    if (event.kind === "permission.mode_set") mode = event.mode;
     if (event.kind === "agent.session_started") {
       sessionId = event.sessionId;
       workFolder = event.cwd ?? workFolder;
@@ -153,7 +170,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     prompts.push(text);
   };
 
-  const { enforceClass, canUseTool } = toolGate({
+  const { askFirst, canUseTool } = toolGate({
     agentClass: opts.agentClass,
     owners,
     emit,
@@ -161,6 +178,12 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     requestPermission:
       opts.requestPermission ?? (() => Promise.resolve({ decision: "allow_once" })),
   });
+
+  const enterAutoMode = async (session: Query): Promise<void> => {
+    await session.applyFlagSettings(AUTO_MODE_LIMITS);
+    // The user may have changed their mind meanwhile.
+    if (trust === "auto") await session.setPermissionMode("auto");
+  };
 
   const run = async (): Promise<void> => {
     const classTools = toolsForClass(opts.agentClass);
@@ -186,17 +209,20 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
         ...(opts.rosterName !== undefined && { agent: opts.rosterName }),
         // Replaces the whole environment, so it has to carry the user's.
         env: { ...process.env, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" },
-        // Classes are permissions, not costumes: a hard cap on the built-in tool
-        // set, applied before the model sees it.
         ...(classTools ? { tools: classTools } : {}),
         // Commands embedded in a skill run without passing the `PreToolUse` hook.
-        ...(hasOpenShell(opts.agentClass)
-          ? {}
-          : { settings: { disableSkillShellExecution: true } }),
+        settings: {
+          ...(!canRunCommands(opts.agentClass) && { disableSkillShellExecution: true }),
+          ...(trust === "auto" && AUTO_MODE_LIMITS),
+        },
+        // Named even for `ask`, or the user's settings could start it in another mode.
+        permissionMode: trust === "auto" ? "auto" : "default",
+        // Without someone to ask, such a call stays refused.
+        askWhenAutoModeCannotCheck: opts.requestPermission !== undefined,
         // A subagent's prose too, not just its tool calls, so it gets a thought bubble.
         forwardSubagentText: true,
         canUseTool,
-        hooks: { PreToolUse: [{ hooks: [enforceClass], onFailure: "block" }] },
+        hooks: { PreToolUse: [{ hooks: [askFirst], onFailure: "block" }] },
       },
     });
 
@@ -214,6 +240,17 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     for await (const msg of stream) {
       if (isOver) return;
       for (const draft of translate(msg, opts.agentId, sessionId, workFolder)) emit(draft);
+      if (msg.type === "system" && msg.subtype === "permission_denied") {
+        emit({
+          kind: "permission.resolved",
+          source: "system",
+          agentId: owners.resolve(msg.tool_use_id).id,
+          sessionId,
+          toolCallId: msg.tool_use_id,
+          decision: "refuse",
+          reason: `Blocked: ${msg.decision_reason ?? msg.message}`,
+        });
+      }
 
       const isMainReply = msg.type === "assistant" && msg.parent_tool_use_id === null;
       if (isMainReply || msg.type === "result") void measureContext();
@@ -256,6 +293,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   return {
     agentId: opts.agentId,
     logPath: opts.logPath,
+    project,
     sessionId: () => sessionId ?? firstSessionId,
     isRunning: () => !isOver,
     done,
@@ -264,6 +302,15 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       if (isOver) return { ok: false, reason: "the agent has finished" };
       send(text);
       return { ok: true };
+    },
+
+    setTrust(wanted) {
+      trust = wanted;
+      if (isOver || !stream) return;
+      const change = trust === "auto" ? enterAutoMode(stream) : stream.setPermissionMode("default");
+      change.catch((error: unknown) => {
+        if (!isOver) console.warn(`[agent] ${opts.agentId} kept its permission mode`, error);
+      });
     },
 
     async interrupt() {

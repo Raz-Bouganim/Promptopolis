@@ -9,7 +9,7 @@ type Fields = Record<string, unknown>;
 
 function agentAfter(...events: Fields[]): AgentState {
   const all = [
-    { kind: "agent.spawned", name: "Ada", agentClass: "Builder", cwd: "/work/shop" },
+    { kind: "agent.spawned", name: "Ada", agentClass: "Worker", cwd: "/work/shop" },
     { kind: "agent.session_started", sessionId: "s" },
     { kind: "agent.prompt", text: "Fix the cart total" },
     ...events,

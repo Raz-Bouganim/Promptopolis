@@ -6,6 +6,7 @@ import { knownClasses } from "../../core/agent-class/registry.ts";
 import { nextNeed } from "../../core/needs.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
+import { trustIn } from "../../core/trust.ts";
 import type { AgentState } from "../../core/world.ts";
 import styles from "./App.module.css";
 import { AddProject } from "./components/AddProject.tsx";
@@ -26,6 +27,7 @@ import { RawLog } from "./components/RawLog.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
 import { TaskList } from "./components/TaskList.tsx";
 import { WorldMap } from "./components/WorldMap.tsx";
+import { TrustPanel } from "./components/TrustPanel.tsx";
 import { useAsks } from "./hooks/use-asks.ts";
 import { useCopies } from "./hooks/use-copies.ts";
 import { useHeight } from "./hooks/use-height.ts";
@@ -37,7 +39,7 @@ import { useWorld } from "./hooks/use-world.ts";
 import { useYou } from "./hooks/use-you.ts";
 import { isField, isNextKey } from "./next-key.ts";
 
-type Panel = "agent" | "log" | "projects" | "links" | "guide" | "roster";
+type Panel = "agent" | "log" | "projects" | "links" | "guide" | "roster" | "permissions";
 
 /** What is filled in over the map. */
 type Form =
@@ -202,6 +204,7 @@ export function App(): JSX.Element {
           onNewTask={startTask}
           onProjects={() => toggle("projects")}
           onJoinIslands={() => toggle("links")}
+          onPermissions={() => toggle("permissions")}
         >
           {next && nextAgent && next.agentId !== selectedId && (
             <NextUp
@@ -236,6 +239,8 @@ export function App(): JSX.Element {
                 projects={town.buildings}
                 elsewhere={town.elsewhere}
                 role={yourself.you?.role ?? ""}
+                trust={town.trust}
+                onTrust={town.setTrust}
                 onClose={closeForm}
               />
             )}
@@ -246,6 +251,7 @@ export function App(): JSX.Element {
                 home={labelOf(agent.project)}
                 asks={asksOf(agent.id)}
                 messages={messages}
+                trust={trustIn(town.trust, agent.project)}
                 copyNote={<CopyNote key={agent.id} agent={agent} copies={copies} />}
                 onAnswer={asks.answer}
                 onDetails={() => toggle("agent")}
@@ -280,7 +286,7 @@ export function App(): JSX.Element {
             onAdd={() => {
               setForm({
                 kind: "save-agent",
-                start: { name: "", agentClass: knownClasses()[0] ?? "Builder" },
+                start: { name: "", agentClass: knownClasses()[0] ?? "Worker" },
               });
               closePanel();
             }}
@@ -316,6 +322,11 @@ export function App(): JSX.Element {
             onJoin={town.join}
             onSeparate={town.separate}
           />
+        </SidePanel>
+      )}
+      {panel === "permissions" && (
+        <SidePanel title="Permissions" onClose={closePanel}>
+          <TrustPanel projects={town.buildings} trust={town.trust} onChoose={town.setTrust} />
         </SidePanel>
       )}
       {panel === "guide" && (

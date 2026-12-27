@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { AgentState } from "../../../core/world.ts";
 import { canInterrupt } from "../../../core/selectors.ts";
+import { trustNote, type Trust } from "../../../core/trust.ts";
 import { agentActivity } from "../../../core/text/agent-activity.ts";
 import { PLACE_NAMES } from "../../../core/text/place-names.ts";
 import type { PermissionAskEnvelope } from "../../../shared/ipc.ts";
@@ -23,6 +24,8 @@ interface DialogueBoxProps {
   /** What this agent is stopped on, oldest first. */
   asks: readonly PermissionAskEnvelope[];
   messages: Messages;
+  /** What the user chose for its project. */
+  trust: Trust;
   /** About the copy it works in. */
   copyNote: ReactNode;
   onAnswer: Asks["answer"];
@@ -38,6 +41,7 @@ export function DialogueBox({
   home,
   asks,
   messages,
+  trust,
   copyNote,
   onAnswer,
   onDetails,
@@ -49,6 +53,7 @@ export function DialogueBox({
   const lastTurn = agent.transcript.at(-1);
   const canBeTold = status !== "exited" && parentAgentId === null;
   const place = status === "exited" ? home : `${PLACE_NAMES[location]}, ${home}`;
+  const permissions = status === "exited" ? null : trustNote(agent.permissionMode, trust);
   return (
     <section className={styles.box} ref={boxRef} tabIndex={-1} aria-label={`Talking to ${name}`}>
       <header className={styles.head}>
@@ -57,7 +62,10 @@ export function DialogueBox({
           <h2>
             {name} <small>{agentClass}</small>
           </h2>
-          <p>{place}</p>
+          <p>
+            {place}
+            {permissions && ` · ${permissions}`}
+          </p>
         </div>
         <div className={styles.hp}>
           <HpBar agent={agent} />

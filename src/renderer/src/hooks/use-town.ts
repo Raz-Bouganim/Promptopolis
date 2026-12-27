@@ -14,6 +14,7 @@ import {
   type TownBuilding,
   type TownChoices,
 } from "../../../core/town.ts";
+import type { Trust, TrustChoices } from "../../../core/trust.ts";
 import type { WorldState } from "../../../core/world.ts";
 import type { Unpushed } from "../../../core/unpushed.ts";
 import { pollWhileVisible } from "../poll-while-visible.ts";
@@ -34,6 +35,8 @@ export interface TownModel extends Town {
   open: TownBuilding | null;
   links: TownLinks;
   unpushed: Unpushed;
+  trust: TrustChoices;
+  setTrust: (project: string, trust: Trust) => void;
   enter: (project: string) => void;
   leave: () => void;
   hide: (project: string) => void;
@@ -135,13 +138,15 @@ export function useTown(world: WorldState): TownModel {
     open: town.buildings.find((b) => b.project === openProject) ?? null,
     links: townLinks(foundLinks, choices, new Set(projects)),
     unpushed,
+    trust: choices.trust,
+    setTrust: (project, trust) => save(window.promptopolis.setTrust({ project, trust })),
     enter: setOpenProject,
     leave: () => setOpenProject(null),
     hide: (project) => save(window.promptopolis.hideProject(project)),
     add: (project) => save(window.promptopolis.addProject(project)),
     addFolder: async () => {
-      const folder = await window.promptopolis.pickFolder();
-      if (folder !== null) save(window.promptopolis.addProject(folder));
+      const picked = await window.promptopolis.pickFolder();
+      if (picked) save(window.promptopolis.addProject(picked.path));
     },
     join: (a, b) => save(window.promptopolis.joinProjects(a, b)),
     separate: (a, b) => save(window.promptopolis.separateProjects(a, b)),

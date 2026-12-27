@@ -148,7 +148,7 @@ try {
 
   await ask("spawnAgent", {
     name: "Check",
-    agentClass: "Builder",
+    agentClass: "Worker",
     cwd: project,
     prompt: "Say hello.",
   });

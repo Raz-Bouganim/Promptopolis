@@ -1,10 +1,10 @@
 /** `count` is set only when the input alone proves it — an ambiguous rm target
  *  or a chained non-`rm` command leaves it out rather than guess. */
 
-import { WRITE_SMELLS } from "../agent-class/bash-guard.ts";
 import { shellSegments, type ShellSegment } from "../agent-class/shell-segments.ts";
 import type { ToolInput } from "../events.ts";
 import { toolTarget } from "./tool-labels.ts";
+import { WRITE_SMELLS } from "./write-smells.ts";
 
 export interface ToolImpact {
   /** Reads after "wants to", on its own or before `count`. */

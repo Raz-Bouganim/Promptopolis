@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptopolisEvent } from "../../core/events.ts";
 import { parseLog } from "../../core/log.ts";
-import { replay } from "../../core/reducer.ts";
+import { reduce, replay } from "../../core/reducer.ts";
 import { initialWorld } from "../../core/world.ts";
+import type { Trust } from "../../core/trust.ts";
 import type { AskReply } from "../../shared/permissions.ts";
 
 const state = (s: "running" | "idle"): object => ({
@@ -52,6 +53,8 @@ let staysOpen = true;
 let isStreamRead = false;
 const sent: string[] = [];
 const interrupt = vi.fn(() => Promise.resolve());
+/** What the session was told after it started, in order. */
+const changes: unknown[] = [];
 
 type CanUseTool = (
   tool: string,
@@ -65,6 +68,8 @@ interface SeenOptions {
   abortController: AbortController;
   canUseTool: CanUseTool;
   settings?: object;
+  permissionMode?: string;
+  askWhenAutoModeCannotCheck?: boolean;
   systemPrompt?: object;
   agent?: string;
   cwd?: string;
@@ -101,6 +106,8 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     })();
     return Object.assign(stream, {
       interrupt,
+      applyFlagSettings: (settings: object) => Promise.resolve(void changes.push(settings)),
+      setPermissionMode: (mode: string) => Promise.resolve(void changes.push(mode)),
       getContextUsage: () =>
         Promise.resolve({
           totalTokens: 50_000,
@@ -114,9 +121,10 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
 const { spawnAgent } = await import("../session.ts");
 
 function start(
-  agentClass = "Builder",
+  agentClass = "Worker",
   project?: string,
   reply?: AskReply,
+  trust?: Trust,
   copyName?: string,
 ): {
   events: PromptopolisEvent[];
@@ -130,6 +138,7 @@ function start(
     agentClass,
     cwd: "/repo",
     ...(project !== undefined && { project }),
+    ...(trust && { trust }),
     ...(copyName !== undefined && { copyName }),
     ...(reply && { requestPermission: () => Promise.resolve(reply) }),
     prompt: "go",
@@ -143,6 +152,7 @@ beforeEach(() => {
   streamed = backgroundRun;
   staysOpen = true;
   interrupt.mockClear();
+  changes.length = 0;
 });
 
 /** Waits until the session has read the whole stream and handled what follows from it. */
@@ -157,7 +167,7 @@ describe("spawnAgent — who it runs as", () => {
     spawnAgent({
       agentId: "root",
       name: "root",
-      agentClass: "Scout",
+      agentClass: "Lookout",
       cwd: "/repo",
       prompt: "go",
       logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
@@ -187,7 +197,7 @@ describe("spawnAgent — its own copy", () => {
   it("has Claude Code make the copy and logs where the session and its helpers work", async () => {
     const [init, ...rest] = backgroundRun;
     streamed = [{ ...init, cwd: COPY }, ...rest];
-    const { events, handle } = start("Builder", undefined, undefined, "fix-1a2b");
+    const { events, handle } = start("Worker", undefined, undefined, undefined, "fix-1a2b");
     await settle();
     handle.stop();
     expect(seenOptions).toMatchObject({
@@ -212,7 +222,7 @@ describe("spawnAgent — closing and continuing", () => {
   const options = {
     agentId: "root",
     name: "root",
-    agentClass: "Builder",
+    agentClass: "Worker",
     cwd: "/repo",
     copyName: "fix-1a2b",
     logPath: "",
@@ -220,7 +230,7 @@ describe("spawnAgent — closing and continuing", () => {
   beforeEach(() => {
     options.logPath = join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson");
     const [init, ...rest] = backgroundRun;
-    streamed = [{ ...init, cwd: COPY }, ...rest];
+    streamed = [{ ...init, cwd: COPY, permissionMode: "default" }, ...rest];
   });
   const saved = (): PromptopolisEvent[] => parseLog(readFileSync(options.logPath, "utf8"));
 
@@ -246,6 +256,7 @@ describe("spawnAgent — closing and continuing", () => {
     const events = saved();
     expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
     expect(events.filter((e) => e.kind === "agent.spawned" && !e.parentAgentId)).toHaveLength(1);
+    expect(events.filter((e) => e.kind === "permission.mode_set")).toHaveLength(2);
     expect(replay(events, initialWorld()).agents["root"]).toMatchObject({
       task: "go",
       promptCount: 2,
@@ -290,7 +301,7 @@ describe("spawnAgent — background subagents", () => {
   });
 
   it("puts the agent and its subagents in the same project", async () => {
-    const { events, handle } = start("Builder", "/main-checkout");
+    const { events, handle } = start("Worker", "/main-checkout");
     await settle();
     const spawned = events.filter((e) => e.kind === "agent.spawned");
     expect(spawned.map((e) => e.project)).toEqual(["/main-checkout", "/main-checkout"]);
@@ -372,7 +383,7 @@ describe("spawnAgent — questions", () => {
 
   it("hands the user's answers to the agent and logs them", async () => {
     const answers = { "Which color?": "Blue" };
-    const { events, handle } = start("Scout", undefined, { decision: "allow_once", answers });
+    const { events, handle } = start("Lookout", undefined, { decision: "allow_once", answers });
     await settle();
     expect(await ask()).toEqual({ behavior: "allow", updatedInput: { ...input, answers } });
     expect(events.at(-1)).toMatchObject({ kind: "permission.resolved", answers });
@@ -381,7 +392,7 @@ describe("spawnAgent — questions", () => {
   });
 
   it("withdraws a question whose turn was interrupted", async () => {
-    const { events, handle } = start("Scout", undefined, { decision: "allow_once" });
+    const { events, handle } = start("Lookout", undefined, { decision: "allow_once" });
     await settle();
     expect(await ask(AbortSignal.abort())).toMatchObject({ behavior: "deny" });
     expect(events.at(-1)).toMatchObject({ source: "system", decision: "refuse" });
@@ -390,7 +401,7 @@ describe("spawnAgent — questions", () => {
   });
 
   it("skips a question allowed without an answer", async () => {
-    const { handle } = start("Scout", undefined, { decision: "allow_once" });
+    const { handle } = start("Lookout", undefined, { decision: "allow_once" });
     await settle();
     expect(await ask()).toMatchObject({ behavior: "deny" });
     handle.stop();
@@ -410,41 +421,107 @@ describe("spawnAgent — context", () => {
   });
 });
 
-describe("spawnAgent — class limits", () => {
-  const bash = (command: string): object => ({
-    hook_event_name: "PreToolUse",
-    tool_name: "Bash",
-    tool_input: { command },
-    tool_use_id: "toolu_9",
-  });
-
-  it("denies in a hook that fails closed, and logs the refusal as the class's", async () => {
-    const { events, handle } = start("Runner");
-    await settle();
-    const [{ hooks, onFailure }] = seenOptions!.hooks.PreToolUse;
-    expect(onFailure).toBe("block");
-    expect(await hooks[0](bash("npm test"))).toEqual({});
-    expect(await hooks[0](bash("rm -rf src"))).toMatchObject({
-      hookSpecificOutput: { permissionDecision: "deny" },
-    });
-    expect(events.filter((e) => e.kind.startsWith("permission."))).toMatchObject([
-      { kind: "permission.requested", toolCallId: "toolu_9" },
-      { kind: "permission.resolved", source: "system", decision: "refuse" },
-    ]);
+describe("spawnAgent — permissions", () => {
+  const limits = {
+    permissions: {
+      blockReadsOutsideWorkingDirectories: true,
+      blockWritesOutsideWorkingDirectories: true,
+    },
+  };
+  const end = async (handle: ReturnType<typeof spawnAgent>): Promise<void> => {
     handle.stop();
     await handle.done;
+  };
+
+  it("asks by default, whatever mode the user's settings name", async () => {
+    const { handle } = start();
+    expect(seenOptions).toMatchObject({ permissionMode: "default", settings: {} });
+    expect(seenOptions?.askWhenAutoModeCannotCheck).toBe(false);
+    await end(handle);
   });
 
-  it("turns off commands embedded in skills unless the class has an open shell", async () => {
-    for (const [agentClass, settings] of [
-      ["Runner", { disableSkillShellExecution: true }],
-      ["Builder", undefined],
-    ] as const) {
-      const { handle } = start(agentClass);
-      await settle();
-      expect(seenOptions!.settings).toEqual(settings);
-      handle.stop();
-      await handle.done;
-    }
+  it("keeps an agent in auto mode inside its project", async () => {
+    const { handle } = start("Worker", undefined, { decision: "refuse" }, "auto");
+    expect(seenOptions).toMatchObject({
+      permissionMode: "auto",
+      settings: limits,
+      askWhenAutoModeCannotCheck: true,
+    });
+    await end(handle);
+  });
+
+  it("changes a running agent, limits before auto mode", async () => {
+    const { handle } = start();
+    handle.setTrust("auto");
+    await settle();
+    expect(changes).toEqual([limits, "auto"]);
+    handle.setTrust("ask");
+    expect(changes.at(-1)).toBe("default");
+    await end(handle);
+  });
+
+  it("stays on asking when the user changes back at once", async () => {
+    const { handle } = start();
+    handle.setTrust("auto");
+    handle.setTrust("ask");
+    await settle();
+    expect(changes).not.toContain("auto");
+    await end(handle);
+  });
+
+  it("asks before a push in a hook that fails closed", async () => {
+    const { handle } = start();
+    const [{ hooks, onFailure }] = seenOptions!.hooks.PreToolUse;
+    const bash = (command: string): object => ({
+      hook_event_name: "PreToolUse",
+      tool_name: "Bash",
+      tool_input: { command },
+      tool_use_id: "toolu_9",
+    });
+    expect(onFailure).toBe("block");
+    expect(await hooks[0](bash("npm test"))).toEqual({});
+    expect(await hooks[0](bash("git push"))).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "ask" },
+    });
+    await end(handle);
+  });
+
+  it("logs the mode once, and what auto mode refused as no failure of the agent", async () => {
+    const init = { type: "system", subtype: "init", session_id: "s", permissionMode: "auto" };
+    streamed = [
+      init,
+      init,
+      {
+        type: "assistant",
+        message: { content: [{ type: "tool_use", id: "t1", name: "Bash", input: {} }] },
+        parent_tool_use_id: null,
+      },
+      {
+        type: "system",
+        subtype: "permission_denied",
+        tool_use_id: "t1",
+        decision_reason: "Production Deploy",
+        message: "no",
+      },
+    ];
+    const { events, handle } = start("Worker", undefined, undefined, "auto");
+    await settle();
+    expect(events.filter((e) => e.kind.startsWith("permission."))).toMatchObject([
+      { kind: "permission.mode_set", mode: "auto" },
+      { source: "system", decision: "refuse", reason: "Blocked: Production Deploy" },
+    ]);
+    const world = events.reduce(reduce, initialWorld());
+    expect(world.agents["root"]).toMatchObject({
+      permissionMode: "auto",
+      journal: [{ summary: "Blocked: Production Deploy" }],
+      refusedToolCallIds: ["t1"],
+    });
+    await end(handle);
+  });
+
+  it("turns off commands embedded in skills for a role without a shell", async () => {
+    const { handle } = start("Lookout");
+    expect(seenOptions!.settings).toEqual({ disableSkillShellExecution: true });
+    await end(handle);
   });
 });

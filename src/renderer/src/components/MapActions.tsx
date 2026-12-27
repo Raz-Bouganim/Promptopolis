@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from "react";
 import { isEmpty, type OutsideSession } from "../../../core/town.ts";
+import { trustIn } from "../../../core/trust.ts";
 import type { TownModel } from "../hooks/use-town.ts";
 import styles from "./MapActions.module.css";
 
@@ -17,6 +18,7 @@ interface MapActionsProps {
   onNewTask: () => void;
   onProjects: () => void;
   onJoinIslands: () => void;
+  onPermissions: () => void;
   /** What stands below the buttons. */
   children?: ReactNode;
 }
@@ -27,11 +29,13 @@ export function MapActions({
   onNewTask,
   onProjects,
   onJoinIslands,
+  onPermissions,
   children,
 }: MapActionsProps): JSX.Element {
   const { open, buildings, isLoading, problem, isOutsideKnown, links, unpushed } = town;
   const toPush = open ? (unpushed[open.project] ?? 0) : 0;
   const suggestions = links.suggested.length;
+  const unset = buildings.filter((b) => town.trust[b.project] === undefined).length;
   return (
     <div className={styles.corner} ref={cornerRef}>
       <h2 title={open?.project}>{open?.label ?? "The whole sea"}</h2>
@@ -55,6 +59,18 @@ export function MapActions({
         {buildings.length > 1 && (
           <button onClick={onJoinIslands}>
             Join islands{suggestions > 0 && ` (${suggestions} suggested)`}
+          </button>
+        )}
+        {buildings.length > 0 && (
+          <button
+            title="Whether agents ask you first or work in auto mode, for each project"
+            onClick={onPermissions}
+          >
+            {open
+              ? trustIn(town.trust, open.project) === "auto"
+                ? "Auto mode"
+                : "Asks you first"
+              : `Permissions${unset > 0 ? ` (${unset} not set)` : ""}`}
           </button>
         )}
       </div>

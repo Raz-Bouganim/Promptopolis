@@ -20,6 +20,7 @@ import { readRoster } from "../agent/roster.ts";
 import { spawnAgent, type AgentHandle, type SpawnAgentOptions } from "../agent/session.ts";
 import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
+import type { Trust } from "../core/trust.ts";
 import { parseLog } from "../core/log.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
@@ -46,6 +47,8 @@ export interface SupervisorHooks {
   sessionsDir: string;
   /** What to tell a new agent about the user, or `null`. */
   introduction: () => string | null;
+  /** How agents in a project have their calls decided. */
+  trustIn: (project: string) => Trust;
   /** Called for every event of every agent. */
   onEvent: (event: PromptopolisEvent) => void;
   /** IPC channel name for a streamed agent event. */
@@ -101,7 +104,7 @@ export class AgentSupervisor {
   /**
    * Spawn a new agent from the new agent form.
    *
-   * @param req - a `rosterName` brings its own class, whatever the request says
+   * @param req - a `rosterName` brings its own role, whatever the request says
    * @returns the new agent's id, log path and project
    * @throws when the roster member is gone
    */
@@ -131,10 +134,11 @@ export class AgentSupervisor {
   }
 
   private start(options: SpawnAgentOptions): void {
-    const { agentId, logPath } = options;
+    const { agentId, logPath, project, cwd } = options;
     const introduction = this.hooks.introduction();
     const handle = spawnAgent({
       ...options,
+      trust: this.hooks.trustIn(project ?? cwd),
       ...(introduction !== null && { introduction }),
       onEvent: (event) => this.publish(event),
       requestPermission: (ask) =>
@@ -222,6 +226,13 @@ export class AgentSupervisor {
   /** Claude Code's session ids of every agent started here. */
   sessionIds(): ReadonlySet<string> {
     return new Set([...this.agents.values()].map((handle) => handle.sessionId()));
+  }
+
+  /** Changes a project's agents that are already running. New and continued ones ask `trustIn`. */
+  setTrust(project: string, trust: Trust): void {
+    for (const handle of this.agents.values()) {
+      if (handle.project === project) handle.setTrust(trust);
+    }
   }
 
   /** Removes a task's copy, unless an agent works in it or something in it would be lost. */

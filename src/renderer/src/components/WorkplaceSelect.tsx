@@ -18,7 +18,7 @@ export function WorkplaceSelect({ workplace }: { workplace: Workplace }): JSX.El
   const { onlyFolderBecause, wantsCopy, setWantsCopy } = workplace;
   const place: Place = wantsCopy && onlyFolderBecause === null ? "copy" : "folder";
   return (
-    <label className={styles.wide}>
+    <label>
       Works in
       <select
         value={place}

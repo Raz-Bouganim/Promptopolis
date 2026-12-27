@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { knownClasses } from "../../core/agent-class/registry.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { parseAgentFile } from "../agent-file.ts";
 import { readRoster, saveToRoster } from "../roster.ts";
@@ -28,7 +29,7 @@ const draft: RosterDraft = {
   name: "Rowan: no",
   description: 'Use when: "reviewing" # always',
   instructions: "Be kind.",
-  agentClass: "Reviewer",
+  agentClass: "Lookout",
   scope: "project",
 };
 
@@ -48,7 +49,7 @@ describe("parseAgentFile", () => {
     );
     expect(parsed).toMatchObject({
       description: 'Use when: x. user: "hi"',
-      agentClass: "Reviewer",
+      agentClass: "Lookout",
     });
   });
 
@@ -93,17 +94,27 @@ describe("saveToRoster", () => {
     expect(saved).toEqual({ ok: true, file });
     expect(readFileSync(file, "utf8")).toMatch(/---\n\nBe kind\.\n$/);
     expect(readRoster(repo, home)).toMatchObject([
-      { name: "Rowan", description: draft.description, agentClass: "Reviewer", scope: "project" },
+      { name: "Rowan", description: draft.description, agentClass: "Lookout", scope: "project" },
     ]);
   });
 
-  it("keeps each class", () => {
-    for (const agentClass of ["Scout", "Builder", "Runner", "Keeper"]) {
+  it("keeps each role", () => {
+    for (const agentClass of knownClasses()) {
       saveToRoster({ ...draft, name: agentClass, agentClass }, repo, "x", home);
     }
     const found = readRoster(repo, home);
-    expect(found).toHaveLength(4);
+    expect(found).toHaveLength(2);
     expect(found.every((m) => m.agentClass === m.name)).toBe(true);
+  });
+
+  it("still reads an agent saved with a former class, with the tools its file gives it", () => {
+    put(
+      join(home, "agents", "ivy.md"),
+      "---\nname: Ivy\ndescription: d\ntools: Bash, Read\npromptopolisClass: Runner\n---\n",
+    );
+    expect(readRoster(null, home)).toMatchObject([
+      { name: "Ivy", agentClass: "Worker", limits: { allowed: ["Bash", "Read"] } },
+    ]);
   });
 
   it("never replaces a file", () => {

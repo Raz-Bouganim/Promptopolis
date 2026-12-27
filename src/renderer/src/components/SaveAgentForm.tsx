@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { policyForClass } from "../../../core/agent-class/registry.ts";
 import { limitsToSave, type RosterDraft } from "../../../core/roster.ts";
 import type { TownPlace } from "../../../core/town.ts";
 import type { Roster } from "../hooks/use-roster.ts";
@@ -62,7 +61,7 @@ export function SaveAgentForm({
           />
         </label>
         <label>
-          Class
+          Role
           <ClassSelect value={draft.agentClass} onChoose={(agentClass) => change({ agentClass })} />
         </label>
         <label>
@@ -97,8 +96,6 @@ export function SaveAgentForm({
       <ClassGuide agentClass={draft.agentClass} limits={limitsToSave(draft.agentClass)} />
       <p className={styles.note}>
         Saved as a Claude Code agent file, so it works in your terminal too.
-        {policyForClass(draft.agentClass)?.bash &&
-          " There it can run any command; only Promptopolis holds it to its class."}
       </p>
     </BoxForm>
   );

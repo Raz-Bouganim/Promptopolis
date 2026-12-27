@@ -53,25 +53,21 @@ export interface Look {
   readonly skin: Tone;
   readonly headwear: Headwear;
   readonly hat: Ramp;
-  readonly hasGlasses: boolean;
   readonly coat: Tone;
   readonly hair: HairColor;
 }
 
-type ClassLook = Pick<Look, "headwear" | "hat" | "hasGlasses">;
+type ClassLook = Pick<Look, "headwear" | "hat">;
 
-const PLAIN: ClassLook = { headwear: "hair", hat: RAMPS.cream, hasGlasses: false };
+const PLAIN: ClassLook = { headwear: "hair", hat: RAMPS.cream };
 
-/** What the class wears, so the class reads without the name. */
+/** What the role wears, so it reads without the name. */
 const CLASS_LOOKS: Readonly<Record<string, ClassLook>> = {
-  Scout: { headwear: "brim", hat: RAMPS.leaf, hasGlasses: false },
-  Builder: { headwear: "hard", hat: RAMPS.gold, hasGlasses: false },
-  Reviewer: { headwear: "hair", hat: RAMPS.cream, hasGlasses: true },
-  Runner: { headwear: "band", hat: RAMPS.brick, hasGlasses: false },
-  Keeper: { headwear: "cap", hat: RAMPS.teal, hasGlasses: false },
+  Worker: { headwear: "hard", hat: RAMPS.gold },
+  Lookout: { headwear: "brim", hat: RAMPS.leaf },
 };
 
-/** The headgear follows the class; the coat is the agent's identity color. */
+/** The headgear follows the role; the coat is the agent's identity color. */
 export function lookOf(agent: Pick<AgentState, "id" | "rosterName" | "agentClass">): Look {
   const key = colorKey(agent);
   const hue = agentHue(key);
@@ -84,12 +80,11 @@ export function lookOf(agent: Pick<AgentState, "id" | "rosterName" | "agentClass
   };
 }
 
-/** You wear the captain's cap, which no class has. */
+/** You wear the captain's cap, which no role has. */
 export function yourLook({ skin, hair, coat }: YourLook): Look {
   return {
     headwear: "captain",
     hat: RAMPS.cream,
-    hasGlasses: false,
     skin: SKIN_TONES[skin],
     hair: YOUR_HAIR[hair],
     coat: YOUR_COATS[coat],
@@ -107,13 +102,6 @@ export function person(look: Look, facing: Facing, stride: Stride): Pixels {
   p.stamp(fromRows(LEGS[facing][LEG_POSE[stride]], colors), 0, 17);
   if (lift) p.stamp(fromRows(BODIES[facing].slice(-1), colors), 0, 16);
   p.stamp(fromRows([...HEADS[look.headwear][facing], ...BODIES[facing]], colors), 0, 3 - lift);
-  if (look.hasGlasses && facing !== "up") {
-    const rows =
-      facing === "down"
-        ? ["..gggooggg..", "..gwgggwgg..", "..gggooggg.."]
-        : [".......gggg.", ".......gwwg.", ".......gggg."];
-    p.stamp(fromRows(rows, { g: INK, w: hex("bfe6ee") }), 2, 8 - lift);
-  }
   return p;
 }
 
@@ -133,7 +121,7 @@ const HELPER_ROWS = [
 /** A subagent: the same colors at half the size. */
 export function helper(look: Look): Pixels {
   const colors = personColors(look);
-  const bareHead = look.headwear === "hair" || look.headwear === "band";
+  const bareHead = look.headwear === "hair";
   return fromRows(HELPER_ROWS, bareHead ? { ...colors, a: look.hair[0], A: look.hair[1] } : colors);
 }
 

@@ -24,14 +24,17 @@ import { readUnpushed } from "../agent/unpushed-commits.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
 import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
+import { isTrust, trustIn } from "../core/trust.ts";
 import { introduction, youFrom, type You } from "../core/you.ts";
 import {
   IPC,
   type FollowUpRequest,
   type FollowUpResult,
   type PermissionAnswer,
+  type PickedFolder,
   type SaveToRosterRequest,
   type SaveToRosterResult,
+  type SetTrustRequest,
   type SpawnRequest,
   type SpawnResult,
   type StopAgentRequest,
@@ -126,6 +129,7 @@ const supervisor = new AgentSupervisor({
     return sessionsDir();
   },
   introduction: () => introduction(loadYou()),
+  trustIn: (project) => trustIn(readTownChoices(townFile()).trust, project),
   onEvent: (event) => alerts.observe(event),
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
@@ -151,9 +155,17 @@ function changeTown(change: (choices: TownChoices) => TownChoices): TownChoices 
   return withoutMissingFolders(choices);
 }
 
-async function pickFolder(): Promise<string | null> {
+function setTrust({ project, trust }: SetTrustRequest): TownChoices {
+  if (!isTrust(trust)) throw new Error("unknown trust setting");
+  const choices = changeTown((town) => ({ ...town, trust: { ...town.trust, [project]: trust } }));
+  supervisor.setTrust(project, trust);
+  return choices;
+}
+
+async function pickFolder(): Promise<PickedFolder | null> {
   const { filePaths } = await dialog.showOpenDialog({ properties: ["openDirectory"] });
-  return filePaths[0] ?? null;
+  const [path] = filePaths;
+  return path === undefined ? null : { path, project: projectRoot(path) };
 }
 
 /** Only for display: a folder on an unplugged drive comes back with the drive. */
@@ -274,6 +286,7 @@ void app.whenReady().then(async () => {
   ipcMain.handle(IPC.separateProjects, (_evt, a: string, b: string) =>
     changeTown((choices) => separateProjects(choices, a, b)),
   );
+  ipcMain.handle(IPC.setTrust, (_evt, req: SetTrustRequest) => setTrust(req));
 
   ipcMain.handle(IPC.canBeCopied, (_evt, folder: string) => canBeCopied(folder));
   ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));

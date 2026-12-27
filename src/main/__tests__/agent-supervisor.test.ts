@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptopolisEvent } from "../../core/events.ts";
 import { parseLog } from "../../core/log.ts";
 import { replay } from "../../core/reducer.ts";
+import type { Trust } from "../../core/trust.ts";
 import { initialWorld, type AgentState } from "../../core/world.ts";
 
 interface SeenOptions {
   abortController: AbortController;
   sessionId?: string;
   resume?: string;
+  permissionMode?: string;
 }
 
 /** The sessions Claude Code still has. */
@@ -37,11 +39,13 @@ type Supervisor = InstanceType<typeof AgentSupervisor>;
 
 let dir: string;
 let project: string;
+let trust: Trust;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "supervisor-"));
   project = join(dir, "shop");
   mkdirSync(project);
+  trust = "ask";
   kept.clear();
   started.length = 0;
 });
@@ -52,13 +56,14 @@ function launch(): Supervisor {
     rendererReady: () => true,
     sessionsDir: join(dir, "sessions"),
     introduction: () => null,
+    trustIn: () => trust,
     onEvent: () => undefined,
     agentEventChannel: "event",
     permissionAskChannel: "ask",
   });
 }
 
-const request = { name: "Ada", agentClass: "Builder", prompt: "Fix the cart", hasOwnCopy: false };
+const request = { name: "Ada", agentClass: "Worker", prompt: "Fix the cart", hasOwnCopy: false };
 
 async function startIn(supervisor: Supervisor): Promise<{ agentId: string; logPath: string }> {
   const { agentId, logPath } = await supervisor.spawn({ ...request, cwd: project });
@@ -105,6 +110,16 @@ describe("AgentSupervisor across launches", () => {
     await close(supervisor);
     const seqs = logOf(logPath).map((e) => e.seq);
     expect(seqs).toEqual(seqs.map((_, i) => i + 1));
+  });
+
+  it("continues with the project's permissions as they are now", async () => {
+    const supervisor = launch();
+    const { agentId } = await startIn(supervisor);
+    await close(supervisor);
+    trust = "auto";
+    await supervisor.followUp(agentId, "Go on");
+    expect(started.map((o) => o.permissionMode)).toEqual(["default", "auto"]);
+    await close(supervisor);
   });
 
   it("closes the log of a session a crash cut off, once", async () => {
