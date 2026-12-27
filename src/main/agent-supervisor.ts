@@ -45,6 +45,8 @@ export interface SupervisorHooks {
   introduction: () => string | null;
   /** How agents in a project have their calls decided. */
   trustIn: (project: string) => Trust;
+  /** Called for every event of every agent. */
+  onEvent: (event: PromptopolisEvent) => void;
   /** IPC channel name for a streamed agent event. */
   agentEventChannel: string;
   /** IPC channel name for a permission ask envelope. */
@@ -102,6 +104,7 @@ export class AgentSupervisor {
       logPath,
       onEvent: (event: PromptopolisEvent) => {
         this.hooks.send(this.hooks.agentEventChannel, event);
+        this.hooks.onEvent(event);
         if (event.kind === "agent.exited") {
           this.resolveAsksForAgent(event.agentId);
         }

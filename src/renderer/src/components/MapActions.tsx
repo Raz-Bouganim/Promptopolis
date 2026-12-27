@@ -1,6 +1,6 @@
 // What you can do where you are, over the map's top left corner.
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { isEmpty, type OutsideSession } from "../../../core/town.ts";
 import { trustIn } from "../../../core/trust.ts";
 import type { TownModel } from "../hooks/use-town.ts";
@@ -19,6 +19,8 @@ interface MapActionsProps {
   onProjects: () => void;
   onJoinIslands: () => void;
   onPermissions: () => void;
+  /** What stands below the buttons. */
+  children?: ReactNode;
 }
 
 export function MapActions({
@@ -28,6 +30,7 @@ export function MapActions({
   onProjects,
   onJoinIslands,
   onPermissions,
+  children,
 }: MapActionsProps): JSX.Element {
   const { open, buildings, isLoading, problem, isOutsideKnown, links, unpushed } = town;
   const toPush = open ? (unpushed[open.project] ?? 0) : 0;
@@ -71,6 +74,7 @@ export function MapActions({
           </button>
         )}
       </div>
+      {children}
       {toPush > 0 && (
         <p>
           {toPush} {toPush === 1 ? "commit" : "commits"} to push

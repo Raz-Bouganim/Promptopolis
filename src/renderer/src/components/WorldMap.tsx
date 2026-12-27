@@ -51,6 +51,7 @@ interface WorldMapProps {
   /** The project whose island you are on, or `null` for the whole sea. */
   open: string | null;
   selectedId: string | null;
+  jumps: MapState["jumps"];
   you: You | null;
   /** What lies over the map's corner, for the signs to keep clear of. */
   cornerRef: RefObject<HTMLElement>;
@@ -70,6 +71,7 @@ export function WorldMap({
   links,
   open,
   selectedId,
+  jumps,
   you,
   cornerRef,
   covered,
@@ -100,7 +102,14 @@ export function WorldMap({
         ],
   );
   const suggested = links.suggested.slice(0, SUGGESTIONS_SHOWN);
-  const state: MapState = { islands, links: { ...links, suggested }, open, selectedId, you };
+  const state: MapState = {
+    islands,
+    links: { ...links, suggested },
+    open,
+    selectedId,
+    jumps,
+    you,
+  };
 
   // Events stream in while init() runs, so the view opens on whatever is latest by then.
   const latest = useRef({ state, covered, onSelect, onSelectYou, onEnter, onLeave });

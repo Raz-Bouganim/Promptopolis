@@ -104,6 +104,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-26** — Two roles instead of five classes: Worker (whole task) and Lookout (reads only); saved
   agents with an old class still load. Each project asks first or uses Claude Code's auto mode, set in
   the Permissions panel or the New agent form, also for running agents. A push or a pull request always asks.
+- **2026-12-26** — Alerts: a system notification and a Dock badge when an agent needs you, stops or finishes
+  while you are elsewhere (`main/alerts.ts`; a Mac shows them only for a signed app), and N (Command+J while
+  typing) goes to the next one with its answer box open. `core/needs.ts` holds the one order they share.
 - **2026-12-26** — Fixes from the second Mac check: island sizes further apart (land about 1, 2 and 3 to 1),
   HP measured against the smaller window Claude Code says comes next (`autoWindowAhead`, internal; replaces the
   second reading after 5 s, which didn't help), signs keep clear of the title and the small map, and

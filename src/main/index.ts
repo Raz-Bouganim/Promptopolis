@@ -6,7 +6,7 @@
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
  * it — so swapping Electron for Tauri later means rewriting only this file,
- * `window-guards.ts` and the preload.
+ * `window-guards.ts`, `notify.ts` and the preload.
  */
 
 import { existsSync } from "node:fs";
@@ -40,6 +40,8 @@ import {
   type TownData,
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
+import { Alerts } from "./alerts.ts";
+import { notify } from "./notify.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 import { slug } from "./spawn-id.ts";
 import { readTownChoices, writeTownChoices } from "./town-choices.ts";
@@ -77,6 +79,8 @@ function createWindow(): void {
 
   lockToAppPage(win.webContents, APP_URL);
 
+  win.on("focus", () => alerts.clear());
+
   win.on("closed", () => {
     // No renderer to answer encounters any more — fail them closed and end the
     // agents (also flushes each session log cleanly).
@@ -97,6 +101,19 @@ function createWindow(): void {
   mainWindow = win;
 }
 
+function showAgent(agentId: string): void {
+  if (!rendererReady()) return;
+  if (mainWindow!.isMinimized()) mainWindow!.restore();
+  mainWindow!.show();
+  sendToRenderer(IPC.showAgent, agentId);
+}
+
+const alerts = new Alerts({
+  isUserLooking: () => rendererReady() && mainWindow!.isFocused(),
+  notify: (alert) => notify(alert, () => showAgent(alert.agentId)),
+  setBadge: (count) => app.setBadgeCount(count),
+});
+
 const supervisor = new AgentSupervisor({
   send: sendToRenderer,
   rendererReady,
@@ -106,6 +123,7 @@ const supervisor = new AgentSupervisor({
   },
   introduction: () => introduction(loadYou()),
   trustIn: (project) => trustIn(readTownChoices(townFile()).trust, project),
+  onEvent: (event) => alerts.observe(event),
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
 });
