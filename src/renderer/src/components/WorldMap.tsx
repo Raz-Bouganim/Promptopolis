@@ -226,7 +226,7 @@ export function WorldMap({
           onSeparate={onSeparate}
         />
       )}
-      {/* The crew list and the signs lead to the same islands from the keyboard. */}
+      {/* The task list and the signs lead to the same islands from the keyboard. */}
       <button
         className={styles.smallMap}
         tabIndex={-1}

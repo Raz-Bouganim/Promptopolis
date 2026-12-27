@@ -34,6 +34,8 @@ export interface SpawnAgentOptions {
   name: string;
   agentClass: string;
   cwd: string;
+  /** Has Claude Code run it in a copy of the project with this name, on a branch of its own. */
+  copyName?: string;
   /** The project `cwd` belongs to, for it and its subagents. Defaults to `cwd`. */
   project?: string;
   prompt: string;
@@ -77,6 +79,12 @@ export interface AgentHandle {
   stop: () => void;
 }
 
+/** What Claude Code printed before it stopped says more than the exit code before it. */
+function failureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return (message.split("stderr:").at(-1) ?? message).trim();
+}
+
 export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const abort = new AbortController();
   const prompts = promptQueue();
@@ -88,6 +96,8 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const project = opts.project ?? opts.cwd;
   let trust: Trust = opts.trust ?? "ask";
   let mode: Trust | null = null;
+  /** Changes when the session starts in its own copy. */
+  let workFolder = opts.cwd;
   let isQuiet = false;
   let hasExited = false;
 
@@ -104,7 +114,10 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     if (draft.kind === "permission.mode_set" && draft.mode === mode) return;
     const event = log.append(draft.kind === "agent.spawned" ? { ...draft, project } : draft);
     if (event.kind === "permission.mode_set") mode = event.mode;
-    if (event.kind === "agent.session_started") sessionId = event.sessionId;
+    if (event.kind === "agent.session_started") {
+      sessionId = event.sessionId;
+      workFolder = event.cwd ?? workFolder;
+    }
     owners.track(event);
     opts.onEvent?.(event);
   };
@@ -148,6 +161,11 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       prompt: prompts,
       options: {
         cwd: opts.cwd,
+        ...(opts.copyName !== undefined && {
+          extraArgs: { worktree: opts.copyName },
+          // A copy holds only committed files, so agents and settings are read from the original.
+          projectConfigRoot: opts.cwd,
+        }),
         sessionId: firstSessionId,
         abortController: abort,
         // Without the preset the SDK sends almost no instructions.
@@ -190,7 +208,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
 
     for await (const msg of stream) {
       if (hasExited) return;
-      for (const draft of translate(msg, opts.agentId, sessionId, opts.cwd)) emit(draft);
+      for (const draft of translate(msg, opts.agentId, sessionId, workFolder)) emit(draft);
       if (msg.type === "system" && msg.subtype === "permission_denied") {
         emit({
           kind: "permission.resolved",
@@ -228,7 +246,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   send(opts.prompt);
 
   const done = run()
-    .catch((err: unknown) => exit(null, err instanceof Error ? err.message : String(err)))
+    .catch((err: unknown) => exit(null, failureReason(err)))
     .then(() => log.close())
     .catch(() => {});
 

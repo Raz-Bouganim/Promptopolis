@@ -1,6 +1,6 @@
 // The agent you are talking to: what it says, what it asks, and a way to answer.
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { AgentState } from "../../../core/world.ts";
 import { canInterrupt } from "../../../core/selectors.ts";
 import { trustNote, type Trust } from "../../../core/trust.ts";
@@ -26,6 +26,8 @@ interface DialogueBoxProps {
   messages: Messages;
   /** What the user chose for its project. */
   trust: Trust;
+  /** About the copy it works in. */
+  copyNote: ReactNode;
   onAnswer: Asks["answer"];
   onDetails: () => void;
   /** Left out when it is in the roster already. */
@@ -40,6 +42,7 @@ export function DialogueBox({
   asks,
   messages,
   trust,
+  copyNote,
   onAnswer,
   onDetails,
   onSaveToRoster,
@@ -88,6 +91,7 @@ export function DialogueBox({
         </div>
       )}
 
+      {copyNote}
       <footer className={styles.foot}>
         {canBeTold && !ask && <MessageForm key={id} agent={agent} messages={messages} />}
         <div className={styles.actions}>

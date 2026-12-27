@@ -67,6 +67,7 @@ describe("translate — SDK message -> event drafts", () => {
         source: "agent",
         agentId: "a1",
         sessionId: "sess-1",
+        cwd: "/repo",
       },
     ]);
   });

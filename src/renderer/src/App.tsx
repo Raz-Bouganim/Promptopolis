@@ -1,4 +1,4 @@
-// The app shell: the crew beside the map, and over the map whoever you are talking to.
+// The app shell: the tasks beside the map, and over the map whoever you are talking to.
 // It owns what is selected and what is open. Verified live via the stub.
 
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import styles from "./App.module.css";
 import { AddProject } from "./components/AddProject.tsx";
 import { AgentFocus } from "./components/AgentFocus.tsx";
 import { BudgetGauge } from "./components/BudgetGauge.tsx";
-import { Crew } from "./components/Crew.tsx";
+import { CopyNote } from "./components/CopyNote.tsx";
 import { DialogueBox } from "./components/DialogueBox.tsx";
 import { MapActions } from "./components/MapActions.tsx";
 import { MapGuide } from "./components/MapGuide.tsx";
@@ -25,9 +25,11 @@ import { YourRow } from "./components/YourRow.tsx";
 import { ProjectLinks } from "./components/ProjectLinks.tsx";
 import { RawLog } from "./components/RawLog.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
+import { TaskList } from "./components/TaskList.tsx";
 import { WorldMap } from "./components/WorldMap.tsx";
 import { TrustPanel } from "./components/TrustPanel.tsx";
 import { useAsks } from "./hooks/use-asks.ts";
+import { useCopies } from "./hooks/use-copies.ts";
 import { useHeight } from "./hooks/use-height.ts";
 import { useMessages } from "./hooks/use-messages.ts";
 import { useNeeds } from "./hooks/use-needs.ts";
@@ -54,7 +56,7 @@ export function App(): JSX.Element {
   const asks = useAsks(world);
   const messages = useMessages();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** Asks you closed without answering. They wait in the crew list. */
+  /** Asks you closed without answering. They wait in the task list. */
   const [putOff, setPutOff] = useState<readonly string[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -70,6 +72,7 @@ export function App(): JSX.Element {
   });
 
   const agents = agentList(world);
+  const copies = useCopies(agents);
   const nextAsk = asks.open.find((e) => !putOff.includes(e.id));
   const talkingId = selectedId ?? nextAsk?.ask.agentId;
   const agent = talkingId === undefined ? undefined : world.agents[talkingId];
@@ -99,7 +102,7 @@ export function App(): JSX.Element {
     talkTo(id);
     setJumps((n) => n + 1);
   };
-  const startAgent = (): void => {
+  const startTask = (): void => {
     if (town.open) newAgent.setFolder(town.open.project);
     setForm({ kind: "new-agent" });
   };
@@ -151,14 +154,16 @@ export function App(): JSX.Element {
 
   return (
     <div className={styles.app}>
-      <Crew
+      <TaskList
         agents={agents}
+        seen={needs.seen}
+        copies={copies.states}
         outside={town.buildings.flatMap((b) => b.outside)}
         selectedId={agent?.id ?? null}
         labelOf={labelOf}
         onSelect={talkTo}
         onEnter={visit}
-        onNewAgent={startAgent}
+        onNewTask={startTask}
         you={<YourRow model={yourself} onEdit={editYou} />}
       >
         <BudgetGauge world={world} />
@@ -173,7 +178,7 @@ export function App(): JSX.Element {
             Event log
           </button>
         </div>
-      </Crew>
+      </TaskList>
 
       <main className={styles.map}>
         <WorldMap
@@ -196,7 +201,7 @@ export function App(): JSX.Element {
         <MapActions
           cornerRef={cornerRef}
           town={town}
-          onNewAgent={startAgent}
+          onNewTask={startTask}
           onProjects={() => toggle("projects")}
           onJoinIslands={() => toggle("links")}
           onPermissions={() => toggle("permissions")}
@@ -247,6 +252,7 @@ export function App(): JSX.Element {
                 asks={asksOf(agent.id)}
                 messages={messages}
                 trust={trustIn(town.trust, agent.project)}
+                copyNote={<CopyNote key={agent.id} agent={agent} copies={copies} />}
                 onAnswer={asks.answer}
                 onDetails={() => toggle("agent")}
                 onSaveToRoster={isUnsaved(agent) ? () => saveAgent(agent) : undefined}
@@ -270,7 +276,7 @@ export function App(): JSX.Element {
             project={rosterProject}
             onStart={(member) => {
               newAgent.setMember(member.name);
-              startAgent();
+              startTask();
               closePanel();
             }}
             onTalk={(id) => {

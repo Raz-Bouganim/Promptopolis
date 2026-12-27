@@ -1,13 +1,7 @@
-// The crew list: who is here, whoever needs the user first.
+// Everyone at work: how urgently each needs the user, and how many do.
 
 import type { OutsideSession } from "./town.ts";
 import type { AgentState, AgentStatus } from "./world.ts";
-
-export interface CrewList {
-  readonly present: readonly AgentState[];
-  /** Their sessions ended. Latest first. */
-  readonly gone: readonly AgentState[];
-}
 
 const RANK: Readonly<Record<AgentStatus, number>> = {
   blocked: 0,
@@ -19,15 +13,6 @@ const RANK: Readonly<Record<AgentStatus, number>> = {
   idle: 3,
   exited: 4,
 };
-
-/** Agents of the same rank keep their order, so the list stays calm while they work. */
-export function crewList(agents: readonly AgentState[]): CrewList {
-  const isGone = (a: AgentState): boolean => a.status === "exited";
-  return {
-    present: agents.filter((a) => !isGone(a)).sort(byRank),
-    gone: agents.filter(isGone).reverse(),
-  };
-}
 
 /** "1 needs you, 1 failed, 4 working", or `null` when nobody is here. */
 export function crewSummary(

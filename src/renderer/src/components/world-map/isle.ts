@@ -1,12 +1,15 @@
 // One project's island in the sea: where it lies, who is there, and its close-up once drawn.
 
 import type { AgentState } from "../../../../core/world.ts";
+import type { PlacedBoat } from "./boat-sprites.ts";
 import type { Extent } from "./camera.ts";
 import { Company } from "./company.ts";
+import { Fleet } from "./fleet.ts";
 import { createIslandScene, type IslandScene } from "./island-scene.ts";
 import type { IslandStudio } from "./island-studio.ts";
 import { islandLayout, type IslandLayout, type IslandLinks, NO_LINKS } from "./island/layout.ts";
 import { isSameLook, type IslandLook } from "./island/look.ts";
+import { mooringsOf } from "./island/moorings.ts";
 import type { Point, Rect } from "./island/paths.ts";
 import { pierOf } from "./island/terrain.ts";
 import { berthSpot } from "./sea/geography.ts";
@@ -30,6 +33,9 @@ export class Isle implements Extent {
   readonly berth: number;
   layout: IslandLayout;
   readonly company: Company;
+  readonly fleet = new Fleet();
+  /** Where the tasks' boats lie, in the island's own art pixels. */
+  moorings: readonly Point[];
   /** The middle of the island in the sea. */
   readonly center: Point;
   readonly radius: Point;
@@ -59,6 +65,7 @@ export class Isle implements Extent {
     this.look = look;
     this.layout = islandLayout(look);
     this.company = new Company(this.layout);
+    this.moorings = mooringsOf(this.layout);
     this.center = berthSpot(berth);
     this.radius = this.layout.radius;
     this.origin = {
@@ -84,6 +91,7 @@ export class Isle implements Extent {
 
   show({ look, agents, unpushed, isStormy }: IslandModel): void {
     this.company.show(agents);
+    this.fleet.show(agents);
     this.look = look;
     this.unpushed = unpushed;
     this.isStormy = isStormy;
@@ -93,6 +101,7 @@ export class Isle implements Extent {
   link(links: IslandLinks): void {
     this.links = links;
     this.layout = { ...this.layout, ...links };
+    this.moorings = mooringsOf(this.layout);
     this.#linkLook = JSON.stringify(links);
   }
 
@@ -114,6 +123,14 @@ export class Isle implements Extent {
       this.scene = createIslandScene(island, look.stage, this.origin);
       this.#drawn = { look, links: linkLook };
       onReady(this.scene);
+    });
+  }
+
+  /** The boats close up, in the island's own art pixels. */
+  get mooredBoats(): PlacedBoat[] {
+    return this.fleet.boats.flatMap((boat) => {
+      const at = this.moorings[boat.slot % this.moorings.length];
+      return at ? [{ boat, at }] : [];
     });
   }
 

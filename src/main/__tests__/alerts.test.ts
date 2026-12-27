@@ -29,7 +29,7 @@ function setUp({ isLooking = false } = {}): SetUp {
   };
   feed(
     { kind: "agent.spawned", name: "Ada", agentClass: "Scout", cwd: "/work/shop" },
-    { kind: "agent.prompt", text: "go" },
+    { kind: "agent.prompt", text: "Fix the cart total" },
   );
   return { alerts, state, feed, notify, takeBack, setBadge };
 }
@@ -58,7 +58,7 @@ describe("Alerts", () => {
         {
           agentId: "a",
           title: "Ada needs you",
-          project: "shop",
+          context: "shop, Fix the cart total",
           body: "Asks to run a command: npm test",
         },
       ],

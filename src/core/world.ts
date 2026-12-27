@@ -96,7 +96,10 @@ export interface AgentState {
   readonly agentClass: string;
   /** The roster member it was started as, or `null` for a one-off. */
   readonly rosterName: string | null;
+  /** The folder it works in: its own copy of the project when it has one. */
   readonly cwd: string;
+  /** What the user first asked for. `null` before the first prompt. */
+  readonly task: string | null;
   /** The building this agent is in. `""` only before `agent.spawned`. */
   readonly project: string;
   readonly sessionId: string | null;

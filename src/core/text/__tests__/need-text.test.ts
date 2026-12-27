@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentState } from "../../world.ts";
-import { needDetail, needHeadline } from "../need-text.ts";
+import { needContext, needDetail, needHeadline } from "../need-text.ts";
 
 const agent = (fields: Partial<AgentState>): AgentState =>
   ({
@@ -20,6 +20,15 @@ describe("needHeadline", () => {
   it("names the agent and what happened", () => {
     expect(needHeadline(agent({}), "answer")).toBe("Ada needs you");
     expect(needHeadline(agent({}), "finished")).toBe("Ada finished");
+  });
+});
+
+describe("needContext", () => {
+  it("names the project and the task, which a helper doesn't have", () => {
+    expect(needContext(agent({ task: "Fix the cart total" }), "shop")).toBe(
+      "shop, Fix the cart total",
+    );
+    expect(needContext(agent({ task: null }), "shop")).toBe("shop");
   });
 });
 

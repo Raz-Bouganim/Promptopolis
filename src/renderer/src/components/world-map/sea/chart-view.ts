@@ -6,7 +6,10 @@ import type { AgentState } from "../../../../../core/world.ts";
 import { mistCloud, rainCloud } from "../art/effects.ts";
 import { miniCampfire, miniCrates } from "../art/minis.ts";
 import { helper, lookOf } from "../art/people.ts";
+import { miniBoat } from "../art/boats.ts";
+import { boatSprites } from "../boat-sprites.ts";
 import type { Company, Member } from "../company.ts";
+import type { Fleet } from "../fleet.ts";
 import { hash } from "../island/noise.ts";
 import type { IslandLayout } from "../island/layout.ts";
 import type { Point } from "../island/paths.ts";
@@ -14,6 +17,7 @@ import { markTextures } from "../mark-textures.ts";
 import type { TextureShelf } from "../textures.ts";
 import type { ChartCrossings } from "./chart-crossings.ts";
 import { CHART_SCALE } from "./chart-soil.ts";
+import { chartedBoats } from "./charted-boats.ts";
 import { drawChart, type Chart, type ChartIsland } from "./chart.ts";
 import { createWater, type Water } from "./water.ts";
 
@@ -34,6 +38,7 @@ const SPREAD: readonly Point[] = [
 
 export interface ChartedIsland extends ChartIsland {
   readonly company: Company;
+  readonly fleet: Fleet;
   readonly isStormy: boolean;
   readonly unpushed: number;
 }
@@ -59,9 +64,10 @@ export function createChartView(shelf: TextureShelf): ChartView {
   const life = new Container({ scale: CHART_SCALE });
   const glow = new Graphics();
   const people = new Container({ sortableChildren: true });
+  const boats = new Container({ sortableChildren: true });
   const clouds = new Container();
   const marks = new Container();
-  life.addChild(glow, people, clouds, marks);
+  life.addChild(glow, boats, people, clouds, marks);
   const sea = createWater({ origin: { x: 0, y: 0 }, coast: null, scale: CHART_SCALE, band: BAND });
   container.addChild(sea.mesh, life);
   let land: Water | null = null;
@@ -72,6 +78,7 @@ export function createChartView(shelf: TextureShelf): ChartView {
   const fireTexture = shelf.textureOf(miniCampfire());
 
   const markOf = markTextures(shelf);
+  const showBoats = boatSprites(boats, shelf, miniBoat);
 
   const figureOf = (agent: AgentState): Figure => {
     const known = figures.get(agent.id);
@@ -149,6 +156,12 @@ export function createChartView(shelf: TextureShelf): ChartView {
         else if (unpushed > 0) drawCrates(clouds, cratesTexture, layout, origin);
         if (isStormy) drawStorm(glow, clouds, cloudTexture, layout, origin, elapsed);
       }
+      showBoats(
+        islands.flatMap((island) =>
+          chartedBoats(island).map(({ boat, at }) => ({ boat, at: toChart(island.origin, at) })),
+        ),
+        elapsed,
+      );
       showPeople(islands, elapsed);
     },
     feetOf,

@@ -1,5 +1,6 @@
 import type { NeedKind } from "../needs.ts";
 import { QUESTION_TOOL, questionsIn } from "../questions.ts";
+import { taskTitle } from "../tasks.ts";
 import type { AgentState } from "../world.ts";
 import { agentActivity } from "./agent-activity.ts";
 import { bubbleLine } from "./bubble-line.ts";
@@ -13,6 +14,11 @@ const HEADLINES: Readonly<Record<NeedKind, string>> = {
 /** "Ada needs you". */
 export function needHeadline({ name }: AgentState, kind: NeedKind): string {
   return `${name} ${HEADLINES[kind]}`;
+}
+
+/** Which work it is: "shop, Fix the cart total". Only the project for a helper, which has no task. */
+export function needContext(agent: AgentState, home: string): string {
+  return agent.task === null ? home : `${home}, ${taskTitle(agent)}`;
 }
 
 /** What it is about, in one line. */

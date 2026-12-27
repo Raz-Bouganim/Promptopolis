@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { listSessions } from "@anthropic-ai/claude-agent-sdk";
+import { originalOf } from "../core/copies.ts";
 import type { ProjectRecord } from "../core/town.ts";
 import { projectRoot } from "./project-root.ts";
 
@@ -15,8 +16,9 @@ export async function readProjectHistory(): Promise<ProjectRecord[]> {
 
 export function projectsFromSessions(sessions: readonly PastSession[]): ProjectRecord[] {
   const byFolder = merge(
+    // A task's copy counts for its project, also once the copy is gone.
     sessions.flatMap(({ cwd, lastModified }) =>
-      cwd ? [{ path: cwd, lastUsed: lastModified, sessions: 1 }] : [],
+      cwd ? [{ path: originalOf(cwd) ?? cwd, lastUsed: lastModified, sessions: 1 }] : [],
     ),
   );
   const byProject = merge(

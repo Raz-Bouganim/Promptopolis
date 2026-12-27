@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptopolisEvent } from "../../core/events.ts";
-import { reduce } from "../../core/reducer.ts";
+import { reduce, replay } from "../../core/reducer.ts";
 import { initialWorld } from "../../core/world.ts";
 import type { Trust } from "../../core/trust.ts";
 import type { AskReply } from "../../shared/permissions.ts";
@@ -69,6 +69,9 @@ interface SeenOptions {
   askWhenAutoModeCannotCheck?: boolean;
   systemPrompt?: object;
   agent?: string;
+  cwd?: string;
+  extraArgs?: object;
+  projectConfigRoot?: string;
   hooks: { PreToolUse: [{ hooks: [Hook]; onFailure: string }] };
 }
 let seenOptions: SeenOptions | undefined;
@@ -119,6 +122,7 @@ function start(
   project?: string,
   reply?: AskReply,
   trust?: Trust,
+  copyName?: string,
 ): {
   events: PromptopolisEvent[];
   handle: ReturnType<typeof spawnAgent>;
@@ -132,6 +136,7 @@ function start(
     cwd: "/repo",
     ...(project !== undefined && { project }),
     ...(trust && { trust }),
+    ...(copyName !== undefined && { copyName }),
     ...(reply && { requestPermission: () => Promise.resolve(reply) }),
     prompt: "go",
     logPath: join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson"),
@@ -180,6 +185,32 @@ describe("spawnAgent — who it runs as", () => {
     const [spawned] = spawn({ rosterName: "Rowan", introduction: "Raz" });
     expect(seenOptions).toMatchObject({ agent: "Rowan", systemPrompt: { append: "Raz" } });
     expect(spawned).toMatchObject({ kind: "agent.spawned", rosterName: "Rowan" });
+  });
+});
+
+describe("spawnAgent — its own copy", () => {
+  const COPY = "/repo/.claude/worktrees/fix-1a2b";
+
+  it("has Claude Code make the copy and logs where the session and its helpers work", async () => {
+    const [init, ...rest] = backgroundRun;
+    streamed = [{ ...init, cwd: COPY }, ...rest];
+    const { events, handle } = start("Worker", undefined, undefined, undefined, "fix-1a2b");
+    await settle();
+    handle.stop();
+    expect(seenOptions).toMatchObject({
+      cwd: "/repo",
+      extraArgs: { worktree: "fix-1a2b" },
+      projectConfigRoot: "/repo",
+    });
+    const world = replay(events, initialWorld());
+    expect(world.agents["root"]).toMatchObject({ cwd: COPY, project: "/repo" });
+    expect(world.agents["sub-toolu_1"]).toMatchObject({ cwd: COPY, project: "/repo" });
+  });
+
+  it("asks for none otherwise", () => {
+    start().handle.stop();
+    expect(seenOptions).not.toHaveProperty("extraArgs");
+    expect(seenOptions).not.toHaveProperty("projectConfigRoot");
   });
 });
 

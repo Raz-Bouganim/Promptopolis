@@ -5,6 +5,7 @@ import { BoxForm } from "./BoxForm.tsx";
 import { ClassGuide } from "./ClassGuide.tsx";
 import { ClassSelect } from "./ClassSelect.tsx";
 import { MemberSelect } from "./MemberSelect.tsx";
+import { WorkplaceSelect } from "./WorkplaceSelect.tsx";
 import { submitOnEnter } from "./MessageForm.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
 import { TrustSelect } from "./TrustSelect.tsx";
@@ -36,7 +37,7 @@ export function NewAgentForm({
   const n = newAgent;
   return (
     <BoxForm
-      title="New agent"
+      title="New task"
       action={n.isStarting ? "Starting…" : "Start"}
       isBusy={n.isStarting}
       problem={n.problem}
@@ -86,6 +87,7 @@ export function NewAgentForm({
             onChoose={(chosen) => onTrust(n.project, chosen)}
           />
         </label>
+        <WorkplaceSelect workplace={n.workplace} />
       </div>
       {n.member && (
         <p className={styles.note} title={n.member.description}>

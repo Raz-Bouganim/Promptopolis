@@ -7,12 +7,12 @@ import type { Alert } from "./alerts.ts";
  *
  * @returns closes it again
  */
-export function notify({ title, project, body }: Alert, onClick: () => void): () => void {
+export function notify({ title, context, body }: Alert, onClick: () => void): () => void {
   const isMac = process.platform === "darwin";
   const notification = new Notification({
     title,
     // Only a Mac shows a subtitle.
-    ...(isMac ? { subtitle: project, body } : { body: `${project}: ${body}` }),
+    ...(isMac ? { subtitle: context, body } : { body: `${context}\n${body}` }),
   });
   notification.on("click", onClick);
   notification.on("failed", (_event, error) => {

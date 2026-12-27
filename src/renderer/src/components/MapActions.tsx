@@ -15,7 +15,7 @@ const OUTSIDE_STATUS: Readonly<Record<OutsideSession["status"], string>> = {
 interface MapActionsProps {
   cornerRef: RefObject<HTMLDivElement>;
   town: TownModel;
-  onNewAgent: () => void;
+  onNewTask: () => void;
   onProjects: () => void;
   onJoinIslands: () => void;
   onPermissions: () => void;
@@ -26,7 +26,7 @@ interface MapActionsProps {
 export function MapActions({
   cornerRef,
   town,
-  onNewAgent,
+  onNewTask,
   onProjects,
   onJoinIslands,
   onPermissions,
@@ -43,7 +43,7 @@ export function MapActions({
         {open ? (
           <>
             <button onClick={town.leave}>Whole sea</button>
-            <button onClick={onNewAgent}>New agent here</button>
+            <button onClick={onNewTask}>New task here</button>
             {isEmpty(open) && (
               <button
                 title="Takes this island off the map. Your files stay as they are."

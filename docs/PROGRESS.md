@@ -19,8 +19,8 @@ each with its own PR:
 1. Tasks (PR 40) — a git worktree and branch per task, one task list across islands, each task a boat. A
    copy with unsaved work is never deleted.
 2. Roles and permissions (PR 39) — Worker and Lookout replace the five classes; each project is "Ask me
-   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode is
-   not tried with a real login yet.
+   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode
+   passed its check with a real login on 2026-12-27. Done.
 3. Installed app (PR 41) — opened from the Dock.
 4. Alerts — Mac notifications and a key to the next agent that needs you. Done.
 5. Sessions that survive — continue any session after closing the app. Starts after PR 40 merges.
@@ -105,6 +105,10 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-26** — Two roles instead of five classes: Worker (whole task) and Lookout (reads only); saved
   agents with an old class still load. Each project asks first or uses Claude Code's auto mode, set in
   the Permissions panel or the New agent form, also for running agents. A push or a pull request always asks.
+- **2026-12-26** — Each task gets its own copy (git worktree) and branch. Claude Code makes the copy (`--worktree`),
+  so its own rules for copies apply; agents and settings are read from the original, because a copy lacks files that
+  aren't committed. The crew list is now a task list, and each open task is a boat. Promptopolis only removes a copy
+  when asked, and never one with unsaved work.
 - **2026-12-26** — Installed Mac app: `npm run install:mac` packs it (`scripts/package-app.ts`, ad-hoc
   signed) and moves it to Applications. Opened from the Dock it has no terminal environment, so
   `main/shell-environment.ts` asks the user's shell for it. CI installs the app on a Mac and opens it

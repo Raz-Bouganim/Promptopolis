@@ -69,6 +69,10 @@ const bridge: PromptopolisBridge = {
   separateProjects: (a, b) => ipcRenderer.invoke(IPC.separateProjects, a, b),
   setTrust: (req) => ipcRenderer.invoke(IPC.setTrust, req),
 
+  canBeCopied: (folder) => ipcRenderer.invoke(IPC.canBeCopied, folder),
+  readCopies: (paths) => ipcRenderer.invoke(IPC.readCopies, paths),
+  removeCopy: (path) => ipcRenderer.invoke(IPC.removeCopy, path),
+
   loadYou: () => ipcRenderer.invoke(IPC.loadYou),
   saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),
   loadRoster: (folder) => ipcRenderer.invoke(IPC.loadRoster, folder),

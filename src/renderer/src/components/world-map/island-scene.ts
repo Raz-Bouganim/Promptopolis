@@ -1,6 +1,8 @@
 // One island up close, with its agents. Checked by eye, not by unit tests.
 
 import { Container, Sprite } from "pixi.js";
+import { boat } from "./art/boats.ts";
+import { boatSprites, type PlacedBoat } from "./boat-sprites.ts";
 import type { Company } from "./company.ts";
 import { createCrates } from "./crates.ts";
 import { createCrew } from "./crew.ts";
@@ -15,6 +17,7 @@ import { createTextureShelf } from "./textures.ts";
 
 export interface SceneMoment {
   readonly company: Company;
+  readonly boats: readonly PlacedBoat[];
   readonly selectedId: string | null;
   readonly unpushed: number;
   /** The last test or build an agent ran here failed. */
@@ -49,6 +52,7 @@ export function createIslandScene(island: Island, stage: Stage, origin: Point): 
   const crates = createCrates(layout.places.center, shelf);
   if (stage !== "bare") standing.addChild(crates.container);
   const mist = stage === "bare" ? createMist(layout.center, shelf) : null;
+  const showBoats = boatSprites(standing, shelf, boat);
   const crew = createCrew(shelf, standing);
   const rain = createRain(layout.places.gym, shelf);
 
@@ -61,11 +65,12 @@ export function createIslandScene(island: Island, stage: Stage, origin: Point): 
 
   return {
     container,
-    update({ company, selectedId, unpushed, isStormy, elapsed, isStill, zoom }) {
+    update({ company, boats, selectedId, unpushed, isStormy, elapsed, isStill, zoom }) {
       const time = isStill ? 0 : elapsed;
       water.update(time, zoom, 1);
       crew.update(company.members, selectedId, time, isStill);
       life.update(time, company.busyPlaces);
+      showBoats(boats, time);
       crates.update(unpushed);
       mist?.update(time);
       rain.container.visible = isStormy;
