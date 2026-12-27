@@ -3,7 +3,17 @@ import { taskList, taskTitle } from "../tasks.ts";
 import type { AgentState, AgentStatus } from "../world.ts";
 
 const agent = (id: string, status: AgentStatus, parentAgentId: string | null = null): AgentState =>
-  ({ id, name: id, status, parentAgentId, task: null }) as unknown as AgentState;
+  ({
+    id,
+    name: id,
+    status,
+    parentAgentId,
+    task: null,
+    pendingPermissions: [],
+    transcript: [],
+    turnError: null,
+    wasInterrupted: false,
+  }) as unknown as AgentState;
 
 describe("taskList", () => {
   it("makes one task of an agent and the helpers still at work", () => {
@@ -20,11 +30,19 @@ describe("taskList", () => {
     const { open } = taskList([
       agent("idle", "idle"),
       agent("a", "working"),
-      agent("failed", "erroring"),
+      { ...agent("failed", "erroring"), turnError: "API Error: 400" },
       agent("b", "waiting"),
       agent("helper", "blocked", "b"),
     ]);
-    expect(open.map((t) => t.agent.id)).toEqual(["b", "failed", "a", "idle"]);
+    expect(open.map((t) => t.agent.id)).toEqual(["b", "failed", "idle", "a"]);
+  });
+
+  it("puts finished work above running work until you have looked at it", () => {
+    const agents = [agent("a", "working"), agent("done", "idle")];
+    const order = (seen?: ReadonlySet<string>): string[] =>
+      taskList(agents, seen).open.map((t) => t.agent.id);
+    expect(order()).toEqual(["done", "a"]);
+    expect(order(new Set(["done:finished:0"]))).toEqual(["a", "done"]);
   });
 
   it("keeps ended tasks apart, the latest first", () => {

@@ -6,7 +6,16 @@ import { mooringsOf } from "../island/moorings.ts";
 import { shapeTerrain } from "../island/terrain.ts";
 
 const agent = (id: string, status: AgentStatus, parentAgentId: string | null = null): AgentState =>
-  ({ id, status, parentAgentId, rosterName: null, agentClass: "Builder" }) as unknown as AgentState;
+  ({
+    id,
+    status,
+    parentAgentId,
+    rosterName: null,
+    agentClass: "Builder",
+    pendingPermissions: [],
+    transcript: [],
+    turnError: null,
+  }) as unknown as AgentState;
 
 describe("mooringsOf", () => {
   const islands = ["/code/storefront", "/code/api", "/code/mobile", "/code/docs", "/a"].flatMap(
@@ -30,7 +39,7 @@ describe("mooringsOf", () => {
 describe("Fleet", () => {
   it("gives each task a boat, and keeps its place until the task ends", () => {
     const fleet = new Fleet();
-    fleet.show([agent("a", "working"), agent("b", "idle"), agent("helper", "working", "a")]);
+    fleet.show([agent("a", "working"), agent("b", "working"), agent("helper", "working", "a")]);
     expect(fleet.boats.map((b) => [b.agentId, b.slot])).toEqual([
       ["a", 0],
       ["b", 1],
@@ -51,10 +60,14 @@ describe("Fleet", () => {
       agent("b", "idle"),
       agent("c", "waiting"),
       agent("helper", "blocked", "c"),
+      agent("retrying", "erroring"),
+      { ...agent("failed", "erroring"), turnError: "API Error: 400" },
     ]);
     const looks = Object.fromEntries(fleet.boats.map((b) => [b.agentId, b.look]));
     expect(looks["a"]).toMatchObject({ isUnderSail: true, signal: null });
     expect(looks["b"]).toMatchObject({ isUnderSail: false, signal: null });
-    expect(looks["c"]).toMatchObject({ signal: "needs-you" });
+    expect(looks["c"]).toMatchObject({ isUnderSail: false, signal: "needs-you" });
+    expect(looks["retrying"]).toMatchObject({ isUnderSail: true, signal: null });
+    expect(looks["failed"]).toMatchObject({ isUnderSail: false, signal: "failed" });
   });
 });

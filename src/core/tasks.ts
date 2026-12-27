@@ -1,8 +1,8 @@
 // The task list: every agent the user started, with its helpers, whoever needs the user first.
 
-import { byRank } from "./crew.ts";
+import { attentionRank, openNeeds, type NeedKind, type SeenNeeds } from "./needs.ts";
 import { bubbleLine } from "./text/bubble-line.ts";
-import type { AgentState, AgentStatus } from "./world.ts";
+import type { AgentState } from "./world.ts";
 
 export interface Task {
   readonly agent: AgentState;
@@ -16,26 +16,33 @@ export interface TaskList {
   readonly ended: readonly Task[];
 }
 
-/** Tasks of the same rank keep their order, so the list stays calm while agents work. */
-export function taskList(agents: readonly AgentState[]): TaskList {
+/**
+ * Tasks of the same rank keep their order, so the list stays calm while agents work.
+ *
+ * @param seen - finished work in it no longer counts as needing the user
+ */
+export function taskList(agents: readonly AgentState[], seen?: SeenNeeds): TaskList {
   const isOver = (a: AgentState): boolean => a.status === "exited";
+  const rank = (a: AgentState): number => attentionRank(a, seen);
+  // A helper's question holds up the whole task.
+  const taskRank = ({ agent, helpers }: Task): number => Math.min(...[agent, ...helpers].map(rank));
   const tasks = agents
     .filter((a) => a.parentAgentId === null)
     .map((agent) => ({
       agent,
-      helpers: agents.filter((a) => a.parentAgentId === agent.id && !isOver(a)).sort(byRank),
+      helpers: agents
+        .filter((a) => a.parentAgentId === agent.id && !isOver(a))
+        .sort((a, b) => rank(a) - rank(b)),
     }));
   return {
-    open: tasks
-      .filter((t) => !isOver(t.agent))
-      .sort((a, b) => byRank({ status: taskStatus(a) }, { status: taskStatus(b) })),
+    open: tasks.filter((t) => !isOver(t.agent)).sort((a, b) => taskRank(a) - taskRank(b)),
     ended: tasks.filter((t) => isOver(t.agent)).reverse(),
   };
 }
 
-/** The most urgent status in it: a helper's question holds up the whole task. */
-export function taskStatus({ agent, helpers }: Task): AgentStatus {
-  return [agent, ...helpers].sort(byRank)[0]?.status ?? agent.status;
+/** The most urgent thing a task needs from the user, its helpers included. */
+export function taskNeed({ agent, helpers }: Task): NeedKind | null {
+  return openNeeds([agent, ...helpers])[0]?.kind ?? null;
 }
 
 /** What a task is called: the first sentence of what the user asked for. */

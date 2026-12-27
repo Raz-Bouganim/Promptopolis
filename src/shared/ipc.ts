@@ -89,6 +89,8 @@ export const IPC = {
   worldSnapshot: "world:snapshot",
   /** main -> renderer, send: one PromptopolisEvent */
   agentEvent: "agent:event",
+  /** main -> renderer, send: agent id, when the user clicks its notification */
+  showAgent: "agent:show",
   /** main -> renderer, send: PermissionAskEnvelope */
   permissionAsk: "permission:ask",
   /** renderer -> main, send: { id } — "I received and displayed this ask".
@@ -144,6 +146,8 @@ export interface PromptopolisBridge {
    *  survives a renderer reload. */
   worldSnapshot(): Promise<PromptopolisEvent[]>;
   onAgentEvent(handler: (event: PromptopolisEvent) => void): () => void;
+  /** The user clicked an agent's notification. */
+  onShowAgent(handler: (agentId: string) => void): () => void;
   onPermissionAsk(handler: (envelope: PermissionAskEnvelope) => void): () => void;
   answerPermission(answer: PermissionAnswer): void;
   /** End the agent's current turn, keeping its session. */

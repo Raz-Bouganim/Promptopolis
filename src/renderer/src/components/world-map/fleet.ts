@@ -1,8 +1,9 @@
 // The tasks' boats of one island: which lies where, whether or not anyone is looking.
 
-import { taskList, taskStatus, type Task } from "../../../../core/tasks.ts";
-import type { AgentState, AgentStatus } from "../../../../core/world.ts";
-import type { BoatLook } from "./art/boats.ts";
+import type { NeedKind } from "../../../../core/needs.ts";
+import { taskList, taskNeed, type Task } from "../../../../core/tasks.ts";
+import type { AgentState } from "../../../../core/world.ts";
+import type { BoatLook, Signal } from "./art/boats.ts";
 import { lookOf } from "./art/people.ts";
 
 export interface Boat {
@@ -11,7 +12,11 @@ export interface Boat {
   readonly look: BoatLook;
 }
 
-const AT_WORK: ReadonlySet<AgentStatus> = new Set(["spawning", "thinking", "working", "waiting"]);
+const SIGNALS: Readonly<Record<NeedKind, Signal>> = {
+  answer: "needs-you",
+  failed: "failed",
+  finished: null,
+};
 
 export class Fleet {
   #boats = new Map<string, Boat>();
@@ -42,10 +47,8 @@ export class Fleet {
 }
 
 function boatLook(task: Task): BoatLook {
-  const status = taskStatus(task);
-  return {
-    coat: lookOf(task.agent).coat,
-    isUnderSail: AT_WORK.has(status),
-    signal: status === "blocked" ? "needs-you" : status === "erroring" ? "failed" : null,
-  };
+  const need = taskNeed(task);
+  const signal = need && SIGNALS[need];
+  const isAtWork = [task.agent, ...task.helpers].some((a) => a.status !== "idle");
+  return { coat: lookOf(task.agent).coat, isUnderSail: isAtWork && signal === null, signal };
 }

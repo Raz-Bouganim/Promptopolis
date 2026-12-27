@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { copyAround, unsavedWork, type Copies } from "../../../core/copies.ts";
 import { byRank, crewSummary } from "../../../core/crew.ts";
+import type { SeenNeeds } from "../../../core/needs.ts";
 import { taskList, taskTitle, type Task } from "../../../core/tasks.ts";
 import { agentActivity } from "../../../core/text/agent-activity.ts";
 import type { OutsideSession } from "../../../core/town.ts";
@@ -14,6 +15,8 @@ import styles from "./TaskList.module.css";
 
 interface TaskListProps {
   agents: readonly AgentState[];
+  /** The finished work you have looked at. */
+  seen: SeenNeeds;
   copies: Copies;
   /** Sessions Promptopolis only watches. */
   outside: readonly OutsideSession[];
@@ -30,6 +33,7 @@ interface TaskListProps {
 
 export function TaskList({
   agents,
+  seen,
   copies,
   outside,
   selectedId,
@@ -40,7 +44,7 @@ export function TaskList({
   you,
   children,
 }: TaskListProps): JSX.Element {
-  const { open, ended } = taskList(agents);
+  const { open, ended } = taskList(agents, seen);
   const entry = (task: Task): JSX.Element => (
     <TaskEntry
       key={task.agent.id}

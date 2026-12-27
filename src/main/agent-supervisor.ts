@@ -44,6 +44,8 @@ export interface SupervisorHooks {
   sessionsDir: string;
   /** What to tell a new agent about the user, or `null`. */
   introduction: () => string | null;
+  /** Called for every event of every agent. */
+  onEvent: (event: PromptopolisEvent) => void;
   /** IPC channel name for a streamed agent event. */
   agentEventChannel: string;
   /** IPC channel name for a permission ask envelope. */
@@ -107,6 +109,7 @@ export class AgentSupervisor {
         if (event.kind === "agent.session_started" && event.cwd !== undefined) {
           this.foldersInUse.set(event.agentId, event.cwd);
         }
+        this.hooks.onEvent(event);
         if (event.kind === "agent.exited") {
           this.foldersInUse.delete(event.agentId);
           this.resolveAsksForAgent(event.agentId);

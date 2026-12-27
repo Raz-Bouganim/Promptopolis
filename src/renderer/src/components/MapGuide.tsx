@@ -52,6 +52,7 @@ const CONTROLS: readonly Entry[] = [
   { thing: "Click an island", meaning: "Sail there" },
   { thing: "Click an agent", meaning: "Talk to it" },
   { thing: "Click yourself", meaning: "Change your name, look or role" },
+  { thing: "N, or Command+J while typing", meaning: "Go to the next agent that needs you" },
   { thing: "Drag or arrow keys", meaning: "Move the map" },
   { thing: "Scroll, pinch, + and −", meaning: "Zoom" },
   { thing: "Escape", meaning: "Close what is open, then show the whole sea" },

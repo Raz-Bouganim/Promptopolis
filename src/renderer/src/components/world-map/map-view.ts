@@ -30,6 +30,8 @@ export interface MapState {
   /** The island you are on, or `null` for the whole sea. */
   readonly open: string | null;
   readonly selectedId: string | null;
+  /** A new number brings the selected agent back in view. */
+  readonly jumps: number;
   /** `null` until the user has a character. */
   readonly you: You | null;
 }
@@ -112,6 +114,7 @@ export function createMapView(
   let harbor: Isle | null = null;
   let voyage: Voyage | null = null;
   let selectedId: string | null = null;
+  let jumps = 0;
   /** Until the user moves the map, it keeps the selected agent in view. */
   let isFollowing = false;
   /** What a resize brings back in full, until the user moves the map. */
@@ -329,8 +332,9 @@ export function createMapView(
     show(state) {
       showIslands(state);
       yourself.show(state.you);
-      if (state.selectedId !== selectedId) {
+      if (state.selectedId !== selectedId || state.jumps !== jumps) {
         selectedId = state.selectedId;
+        jumps = state.jumps;
         isFollowing = selectedId !== null;
       }
       if (state.open === (here?.project ?? null)) return;
