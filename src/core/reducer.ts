@@ -33,6 +33,8 @@ import {
   type WorldState,
 } from "./world.ts";
 
+const CUT_OFF = "Promptopolis was closed before it finished";
+
 /** Append a turn to the capped transcript. Pure. Returns the new array and how
  *  many turns fell off the front (0 or 1) so the focus view can honestly say
  *  "N earlier turns are in the log" — an equality with the cap would lie at
@@ -90,6 +92,7 @@ function blankAgent(id: string): AgentState {
     exitCode: null,
     exitReason: null,
     turnError: null,
+    isSuspended: false,
     wasInterrupted: false,
     promptCount: 0,
     transcript: [],
@@ -412,9 +415,33 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       };
     }
 
+    case "agent.suspended": {
+      const cutOff = base.status === "idle" ? null : CUT_OFF;
+      const turnError = event.reason ?? base.turnError ?? cutOff;
+      return {
+        ...base,
+        isSuspended: true,
+        status: turnError === null ? "idle" : "erroring",
+        turnError,
+        // Their results will never come.
+        recentTools: base.recentTools.map((t) => (t.ok === null ? { ...t, ok: false } : t)),
+        journal: base.journal.map((j) =>
+          j.ok === null ? { ...j, ok: false, summary: "cut off" } : j,
+        ),
+        location: "hall",
+        activeTools: [],
+        pendingPermissions: [],
+        refusedToolCallIds: [],
+      };
+    }
+
+    case "agent.resumed":
+      return { ...base, isSuspended: false, status: "spawning" };
+
     case "agent.exited":
       return {
         ...base,
+        isSuspended: false,
         status: "exited",
         exitCode: event.code,
         exitReason: event.reason ?? null,

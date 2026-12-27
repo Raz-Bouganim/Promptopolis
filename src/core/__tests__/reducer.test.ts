@@ -1434,10 +1434,14 @@ describe("reducer + selectors — the plan rate-limit budget", () => {
     expect(at(0.9)).toBe(true);
   });
 
-  it("never reports a negative time to reset once the window has passed", () => {
+  it("forgets a window once it has reset, and the whole reading once all have", () => {
     const world = reduce(initialWorld(), reading(1, 0.25));
-    const afterReset = FIVE_HOUR_RESET + 60_000;
-    expect(rateLimitBudget(world, afterReset)!.fiveHour?.resetsInMs).toBe(0);
+    expect(rateLimitBudget(world, FIVE_HOUR_RESET + 60_000)).toMatchObject({
+      status: "allowed",
+      fiveHour: null,
+      sevenDay: { isLow: false },
+    });
+    expect(rateLimitBudget(world, SEVEN_DAY_RESET)).toBeNull();
   });
 
   it("clamps a malformed utilization into 0-1", () => {

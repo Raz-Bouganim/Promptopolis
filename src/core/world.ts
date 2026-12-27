@@ -130,6 +130,8 @@ export interface AgentState {
   readonly exitReason: string | null;
   /** Why the last turn failed. `null` when it didn't, and once the user replies. */
   readonly turnError: string | null;
+  /** No process runs its session. A message starts one. */
+  readonly isSuspended: boolean;
   /** The user cut the last turn short, and hasn't replied since. */
   readonly wasInterrupted: boolean;
   /** User turns handed to this agent so far (initial task + every follow-up).

@@ -39,7 +39,9 @@ export function settleTethered(agents: Agents, event: PromptopolisEvent): Agents
   const agent = agents[event.agentId];
   if (!agent) return agents;
 
-  if (event.kind === "agent.stream_closed") return expire(agents, agent.id, "session ended");
+  if (event.kind === "agent.stream_closed" || event.kind === "agent.suspended") {
+    return expire(agents, agent.id, "session ended");
+  }
   if (event.kind === "agent.exited") return expire(agents, agent.id, "parent exited");
   return agents;
 }

@@ -100,6 +100,8 @@ function summarize(e: PromptopolisEvent): string {
       return e.tool;
     case "permission.resolved":
       return e.answers ? `answered ${JSON.stringify(e.answers)}` : e.decision;
+    case "agent.suspended":
+      return e.reason ?? "Promptopolis was closed";
     case "agent.exited":
       return e.reason ? `${e.reason} (code ${e.code})` : `code ${e.code}`;
     case "agent.spawned":

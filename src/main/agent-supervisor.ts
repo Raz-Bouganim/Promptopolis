@@ -1,5 +1,6 @@
 /**
- * Owns every agent process this session and the outstanding `canUseTool` asks.
+ * Owns every agent process, the sessions earlier launches left open, and the outstanding
+ * `canUseTool` asks.
  *
  * There is exactly one instance, created in `index.ts` and wired to the IPC
  * channels. It is a class (not loose module state) because it has a real
@@ -11,11 +12,12 @@
 
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { continuationOf } from "../agent/continue-session.ts";
+import { appendToLog, logPathOf, readOpenSessions } from "../agent/open-sessions.ts";
 import { hideCopiesFromGit, removeCopy } from "../agent/task-copies.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
-import { spawnAgent, type AgentHandle } from "../agent/session.ts";
+import { spawnAgent, type AgentHandle, type SpawnAgentOptions } from "../agent/session.ts";
 import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { parseLog } from "../core/log.ts";
@@ -66,12 +68,34 @@ interface PendingAsk {
 export class AgentSupervisor {
   private readonly hooks: SupervisorHooks;
   private readonly agents = new Map<string, AgentHandle>();
+  /** The log of every session the renderer shows, by its root agent. */
+  private readonly logs = new Map<string, string>();
+  /** Sessions being continued, so a second message waits for the first. */
+  private readonly resuming = new Map<string, Promise<FollowUpResult>>();
   private readonly pendingAsks = new Map<string, PendingAsk>();
-  /** The folder of every running session, by its root agent. */
+  /** The folder of every session that hasn't ended, by its root agent. */
   private readonly foldersInUse = new Map<string, string>();
 
   constructor(hooks: SupervisorHooks) {
     this.hooks = hooks;
+  }
+
+  /**
+   * Takes over the sessions earlier launches left open, without starting them.
+   *
+   * @returns everything that happened in them
+   */
+  async restore(): Promise<PromptopolisEvent[]> {
+    const sessions = await readOpenSessions(this.hooks.sessionsDir);
+    const all: PromptopolisEvent[] = [];
+    for (const { agentId, logPath, events } of sessions) {
+      this.logs.set(agentId, logPath);
+      for (const event of events) {
+        this.trackFolder(event);
+        all.push(event);
+      }
+    }
+    return all;
   }
 
   /**
@@ -83,38 +107,36 @@ export class AgentSupervisor {
    */
   async spawn(req: SpawnRequest): Promise<SpawnResult> {
     const agentId = `${slug(req.name)}-${randomUUID().slice(0, 8)}`;
-    const logPath = join(this.hooks.sessionsDir, `${agentId}.ndjson`);
+    const logPath = logPathOf(this.hooks.sessionsDir, agentId);
     const cwd = normalizeCwd(req.cwd);
     const project = projectRoot(cwd);
     const { rosterName } = req;
     const member =
       rosterName === undefined ? null : readRoster(cwd).find((m) => m.name === rosterName);
     if (member === undefined) throw new Error(`no agent file for ${rosterName}`);
-    const introduction = this.hooks.introduction();
     if (req.hasOwnCopy) await hideCopiesFromGit(project);
 
-    const handle = spawnAgent({
+    this.start({
       agentId,
       name: req.name,
       agentClass: member?.agentClass ?? req.agentClass,
       ...(member && { rosterName: member.name }),
-      ...(introduction !== null && { introduction }),
       cwd,
       ...(req.hasOwnCopy && { copyName: copyName(req.prompt, randomUUID().slice(0, 4)) }),
       project,
       prompt: req.prompt,
       logPath,
-      onEvent: (event: PromptopolisEvent) => {
-        this.hooks.send(this.hooks.agentEventChannel, event);
-        if (event.kind === "agent.session_started" && event.cwd !== undefined) {
-          this.foldersInUse.set(event.agentId, event.cwd);
-        }
-        this.hooks.onEvent(event);
-        if (event.kind === "agent.exited") {
-          this.foldersInUse.delete(event.agentId);
-          this.resolveAsksForAgent(event.agentId);
-        }
-      },
+    });
+    return { agentId, logPath, project };
+  }
+
+  private start(options: SpawnAgentOptions): void {
+    const { agentId, logPath } = options;
+    const introduction = this.hooks.introduction();
+    const handle = spawnAgent({
+      ...options,
+      ...(introduction !== null && { introduction }),
+      onEvent: (event) => this.publish(event),
       requestPermission: (ask) =>
         new Promise<AskReply>((resolve) => {
           if (!this.hooks.rendererReady()) {
@@ -136,28 +158,65 @@ export class AgentSupervisor {
         }),
     });
 
+    this.logs.set(agentId, logPath);
     this.agents.set(agentId, handle);
     void handle.done.finally(() => {
       // Session gone — fail every ask under it, root's and subagents'.
       this.resolveAsksForSession(agentId);
     });
+  }
 
-    return { agentId, logPath, project };
+  private publish(event: PromptopolisEvent): void {
+    this.hooks.send(this.hooks.agentEventChannel, event);
+    this.trackFolder(event);
+    this.hooks.onEvent(event);
+    if (event.kind === "agent.exited" || event.kind === "agent.suspended") {
+      this.resolveAsksForAgent(event.agentId);
+    }
+  }
+
+  private trackFolder(event: PromptopolisEvent): void {
+    if (event.kind === "agent.exited") this.foldersInUse.delete(event.agentId);
+    if (event.kind === "agent.spawned" && event.parentAgentId === undefined) {
+      this.foldersInUse.set(event.agentId, event.cwd);
+    }
+    if (event.kind === "agent.session_started" && event.cwd !== undefined) {
+      this.foldersInUse.set(event.agentId, event.cwd);
+    }
   }
 
   /**
-   * Hand an agent another message, mid-turn or idle.
+   * Hand an agent another message, mid-turn or idle. Continues its session when no process
+   * runs it.
    *
    * @param agentId - the target agent
    * @param text    - the follow-up message (trimmed here)
    * @returns whether it was accepted, with a reason when not
    */
-  followUp(agentId: string, text: string): FollowUpResult {
-    const handle = this.agents.get(agentId);
-    if (!handle) return { ok: false, reason: "unknown agent" };
+  async followUp(agentId: string, text: string): Promise<FollowUpResult> {
     const trimmed = text.trim();
     if (!trimmed) return { ok: false, reason: "empty message" };
-    return handle.followUp(trimmed);
+    const earlier = this.resuming.get(agentId);
+    if (earlier) {
+      await earlier;
+      return this.followUp(agentId, trimmed);
+    }
+    const handle = this.agents.get(agentId);
+    if (handle?.isRunning()) return handle.followUp(trimmed);
+    const resuming = this.resume(agentId, trimmed);
+    this.resuming.set(agentId, resuming);
+    return resuming.finally(() => this.resuming.delete(agentId));
+  }
+
+  private async resume(agentId: string, prompt: string): Promise<FollowUpResult> {
+    const logPath = this.logs.get(agentId);
+    if (logPath === undefined) return { ok: false, reason: "unknown agent" };
+    await this.agents.get(agentId)?.done;
+    const events = parseLog(readFileSync(logPath, "utf8"));
+    const continuation = continuationOf(agentId, events);
+    if (!continuation.ok) return continuation;
+    this.start({ ...continuation.options, prompt, logPath });
+    return { ok: true };
   }
 
   /** Claude Code's session ids of every agent started here. */
@@ -178,14 +237,30 @@ export class AgentSupervisor {
     void this.agents.get(agentId)?.interrupt();
   }
 
-  /** Stop one agent (flushes and closes its log). */
-  stop(agentId: string): void {
-    this.agents.get(agentId)?.stop();
+  /** End one agent's session for good, whether or not a process runs it. */
+  async stop(agentId: string): Promise<void> {
+    await this.resuming.get(agentId);
+    const handle = this.agents.get(agentId);
+    if (handle?.isRunning()) {
+      handle.stop();
+      return;
+    }
+    const logPath = this.logs.get(agentId);
+    // Already ended.
+    if (logPath === undefined || !this.foldersInUse.has(agentId)) return;
+    await handle?.done;
+    const ending = { kind: "agent.exited", source: "user", agentId, sessionId: null } as const;
+    this.publish(await appendToLog(logPath, { ...ending, code: 0, reason: "stopped" }));
   }
 
-  /** Stop every agent — window close / app quit. */
-  stopAll(): void {
-    for (const handle of this.agents.values()) handle.stop();
+  /** End every process but no session — window close / app quit. */
+  suspendAll(): void {
+    for (const handle of this.agents.values()) handle.suspend();
+  }
+
+  /** Resolves when every ended process is gone and its log is on disk. */
+  async settled(): Promise<void> {
+    await Promise.all([...this.agents.values()].map((handle) => handle.done));
   }
 
   /** The renderer confirmed receipt of an ask: cancel the undeliverable timer
@@ -217,9 +292,9 @@ export class AgentSupervisor {
    */
   snapshot(): PromptopolisEvent[] {
     const all: PromptopolisEvent[] = [];
-    for (const handle of this.agents.values()) {
+    for (const logPath of this.logs.values()) {
       try {
-        all.push(...parseLog(readFileSync(handle.logPath, "utf8")));
+        for (const event of parseLog(readFileSync(logPath, "utf8"))) all.push(event);
       } catch {
         // Missing/unreadable log — skip.
       }

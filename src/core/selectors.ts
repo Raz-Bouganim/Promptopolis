@@ -79,7 +79,7 @@ export interface WindowBudget {
   /** Fraction of the window still available, 0-1. */
   readonly fractionLeft: number;
   readonly isLow: boolean;
-  /** Milliseconds until the window resets; 0 once the reset time has passed. */
+  /** Milliseconds until the window resets. */
   readonly resetsInMs: number;
 }
 
@@ -90,29 +90,38 @@ export interface RateLimitBudget {
   readonly sevenDay: WindowBudget | null;
 }
 
+function hasReset(limitWindow: RateLimitWindow | null, now: number): boolean {
+  return limitWindow !== null && limitWindow.resetsAt <= now;
+}
+
 function windowBudget(limitWindow: RateLimitWindow | null, now: number): WindowBudget | null {
-  if (!limitWindow) return null;
+  if (!limitWindow || hasReset(limitWindow, now)) return null;
   // Clamped: a malformed reading must not draw a bar wider than its track.
   const fractionLeft = Math.min(1, Math.max(0, 1 - limitWindow.utilization));
   return {
     fractionLeft,
     isLow: fractionLeft < BUDGET_LOW_FRACTION,
-    resetsInMs: Math.max(0, limitWindow.resetsAt - now),
+    resetsInMs: limitWindow.resetsAt - now,
   };
 }
 
 /**
- * The plan rate-limit budget, resolved against the current time.
+ * The plan rate-limit budget, resolved against the current time. A window that has reset since
+ * the reading is left out, because what was used of the new one isn't known.
  *
  * @param now - epoch ms
  * @returns `null` when no session has reported a budget — permanent for API-key /
- *          Bedrock / Vertex sessions
+ *          Bedrock / Vertex sessions - and once every window it reported has reset
  */
 export function rateLimitBudget(world: WorldState, now: number): RateLimitBudget | null {
   const reading = world.rateLimit;
   if (!reading) return null;
+  const windows = [reading.fiveHour, reading.sevenDay].filter((w) => w !== null);
+  const reset = windows.filter((w) => hasReset(w, now));
+  if (windows.length > 0 && reset.length === windows.length) return null;
   return {
-    status: reading.status,
+    // It may have been about the window that has reset.
+    status: reset.length > 0 ? "allowed" : reading.status,
     fiveHour: windowBudget(reading.fiveHour, now),
     sevenDay: windowBudget(reading.sevenDay, now),
   };

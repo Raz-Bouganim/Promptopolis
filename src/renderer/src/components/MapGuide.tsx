@@ -27,7 +27,7 @@ const SIGNS: readonly Entry[] = [
   { thing: "A small person", meaning: "A helper another agent started" },
   { thing: "A lit place", meaning: "Somebody is working there now" },
   { thing: "“!” over an agent", meaning: "It needs your answer" },
-  { thing: "“×” over an agent", meaning: "Something it did failed" },
+  { thing: "“×” over an agent", meaning: "Something it did failed, or it was cut off" },
   {
     thing: "Crates at the Harbor",
     meaning: "Commits you haven't pushed, one crate each, up to six",

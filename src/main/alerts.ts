@@ -6,7 +6,7 @@
 import { basename } from "node:path";
 import type { PromptopolisEvent } from "../core/events.ts";
 import { openNeeds } from "../core/needs.ts";
-import { reduce } from "../core/reducer.ts";
+import { reduce, replay } from "../core/reducer.ts";
 import { agentList } from "../core/selectors.ts";
 import { needContext, needDetail, needHeadline } from "../core/text/need-text.ts";
 import { initialWorld, type WorldState } from "../core/world.ts";
@@ -38,10 +38,24 @@ export class Alerts {
     this.hooks = hooks;
   }
 
+  /** Takes in what happened before this launch, without notifying the user of it. */
+  restore(events: readonly PromptopolisEvent[]): void {
+    this.world = replay(events, this.world);
+    this.acceptNeeds();
+  }
+
+  private acceptNeeds(): void {
+    const needs = openNeeds(agentList(this.world));
+    for (const { key } of needs) this.handled.add(key);
+    this.updateBadge(needs.filter((need) => !need.clearsOnSight).length);
+  }
+
   observe(event: PromptopolisEvent): void {
     const world = reduce(this.world, event);
     if (world === this.world) return;
     this.world = world;
+    // The user closed Promptopolis, so they know.
+    if (event.kind === "agent.suspended" && event.reason === undefined) this.acceptNeeds();
 
     const needs = openNeeds(agentList(world));
     for (const { key, kind, agentId } of needs) {
