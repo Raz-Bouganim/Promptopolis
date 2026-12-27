@@ -101,6 +101,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Installed Mac app: `npm run install:mac` packs it (`scripts/package-app.ts`, ad-hoc
+  signed) and moves it to Applications. Opened from the Dock it has no terminal environment, so
+  `main/shell-environment.ts` asks the user's shell for it. CI installs the app on a Mac and opens it
+  (`scripts/check-packaged-app.ts`). The packed app only gets `dependencies`, not peer dependencies, so
+  `zod`, which the Agent SDK imports, is listed there.
 - **2026-12-26** — Alerts: a system notification and a Dock badge when an agent needs you, stops or finishes
   while you are elsewhere (`main/alerts.ts`; a Mac shows them only for a signed app), and N (Command+J while
   typing) goes to the next one with its answer box open. `core/needs.ts` holds the one order they share.

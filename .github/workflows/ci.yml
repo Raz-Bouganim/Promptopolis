@@ -40,3 +40,23 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run build
+
+  # The only place where the installed app is opened on a Mac before a person does. Apart from
+  # `check`, so that a Mac without a free machine doesn't hold up every other change.
+  mac-app:
+    name: install and open the Mac app
+    # Intel for the same reason as above. It has no graphics, so the map isn't checked.
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run install:mac
+      - run: codesign --verify --deep --strict /Applications/Promptopolis.app
+      - run: node scripts/check-packaged-app.ts /Applications/Promptopolis.app/Contents/MacOS/Promptopolis
