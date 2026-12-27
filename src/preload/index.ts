@@ -29,6 +29,12 @@ const bridge: PromptopolisBridge = {
     return () => ipcRenderer.off(IPC.agentEvent, listener);
   },
 
+  onShowAgent: (handler): (() => void) => {
+    const listener = (_e: unknown, agentId: string): void => handler(agentId);
+    ipcRenderer.on(IPC.showAgent, listener);
+    return () => ipcRenderer.off(IPC.showAgent, listener);
+  },
+
   onPermissionAsk: (handler): (() => void) => {
     const listener = (_e: unknown, envelope: PermissionAskEnvelope): void => {
       // Ack only after the handler takes it without throwing. A crashed React
