@@ -95,6 +95,16 @@ export function DialogueBox({
       <footer className={styles.foot}>
         {canBeTold && !ask && <MessageForm key={id} agent={agent} messages={messages} />}
         <div className={styles.actions}>
+          {canBeTold && agent.turnError !== null && (
+            <button
+              className="primary"
+              title="Asks it to go on where it stopped"
+              disabled={messages.isSending}
+              onClick={() => void messages.continueWork(id)}
+            >
+              Continue
+            </button>
+          )}
           {canInterrupt(agent) && (
             <button
               title="Stops what it is doing. It stays here for your next message."

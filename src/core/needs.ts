@@ -44,7 +44,9 @@ export function needOf(agent: AgentState): Need | null {
   if (status === "erroring" && turnError !== null) return need("failed", lastWord(agent), false);
   if (!isRoot) return null;
   if (status === "exited" && agent.exitReason !== "stopped") return need("failed", "exit", true);
-  if (status === "idle" && !agent.wasInterrupted) return need("finished", lastWord(agent), true);
+  // What finished before Promptopolis was closed is old news.
+  const isNews = !agent.wasInterrupted && !agent.isSuspended;
+  if (status === "idle" && isNews) return need("finished", lastWord(agent), true);
   return null;
 }
 

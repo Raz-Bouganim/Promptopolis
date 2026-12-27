@@ -51,6 +51,9 @@ import { lockToAppPage } from "./window-guards.ts";
 
 const isDev = !app.isPackaged;
 
+/** Bounds the wait for agents to stop when the user quits. */
+const QUIT_LIMIT_MS = 3_000;
+
 // The app icon lives at the repo root, two levels up from the built `out/main/`.
 const ICON_PATH = join(__dirname, "../../resources/icon.png");
 
@@ -84,10 +87,8 @@ function createWindow(): void {
   win.on("focus", () => alerts.clear());
 
   win.on("closed", () => {
-    // No renderer to answer encounters any more — fail them closed and end the
-    // agents (also flushes each session log cleanly).
-    supervisor.failAllAsks();
-    supervisor.stopAll();
+    // No renderer to answer encounters any more.
+    supervisor.suspendAll();
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -103,10 +104,14 @@ function createWindow(): void {
   mainWindow = win;
 }
 
-function showAgent(agentId: string): void {
+function showWindow(): void {
   if (!rendererReady()) return;
   if (mainWindow!.isMinimized()) mainWindow!.restore();
   mainWindow!.show();
+}
+
+function showAgent(agentId: string): void {
+  showWindow();
   sendToRenderer(IPC.showAgent, agentId);
 }
 
@@ -200,18 +205,36 @@ function warnAboutTools(): void {
   });
 }
 
+async function restoreSessions(): Promise<void> {
+  try {
+    alerts.restore(await supervisor.restore());
+  } catch (error) {
+    console.error("[sessions] could not restore earlier sessions", error);
+  }
+}
+
+// Two instances would each take the other's running sessions for ones a crash cut off.
+if (!app.requestSingleInstanceLock()) {
+  console.error("Promptopolis is already open. Quit it first, or pass another --user-data-dir.");
+  app.exit();
+}
+app.on("second-instance", showWindow);
+
 void app.whenReady().then(async () => {
   // macOS takes the dock icon from the app bundle; in dev there is none yet.
   if (isDev) app.dock?.setIcon(ICON_PATH);
 
   // Before the window, because all it asks for depends on this.
   const hasShellEnvironment = await adoptShellEnvironment();
+  const restored = restoreSessions();
   createWindow();
   if (!hasShellEnvironment) warnAboutTools();
 
-  ipcMain.handle(IPC.spawnAgent, (_evt, req: SpawnRequest): Promise<SpawnResult> =>
-    supervisor.spawn(req),
-  );
+  ipcMain.handle(IPC.spawnAgent, async (_evt, req: SpawnRequest): Promise<SpawnResult> => {
+    // Until then, a running session would be taken for one a crash cut off.
+    await restored;
+    return supervisor.spawn(req);
+  });
 
   ipcMain.on(IPC.permissionAck, (_evt, { id }: { id: string }) => {
     supervisor.ackAsk(id);
@@ -222,18 +245,23 @@ void app.whenReady().then(async () => {
   });
 
   ipcMain.on(IPC.stopAgent, (_evt, req: StopAgentRequest) => {
-    supervisor.stop(req.agentId);
+    supervisor.stop(req.agentId).catch((error: unknown) => {
+      console.error(`[agent] could not end ${req.agentId}`, error);
+    });
   });
 
   ipcMain.on(IPC.interruptAgent, (_evt, agentId: string) => {
     supervisor.interrupt(agentId);
   });
 
-  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): FollowUpResult =>
+  ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): Promise<FollowUpResult> =>
     supervisor.followUp(req.agentId, req.text),
   );
 
-  ipcMain.handle(IPC.worldSnapshot, () => supervisor.snapshot());
+  ipcMain.handle(IPC.worldSnapshot, async () => {
+    await restored;
+    return supervisor.snapshot();
+  });
 
   ipcMain.handle(IPC.loadTown, loadTown);
   ipcMain.handle(IPC.outsideSessions, async (): Promise<OutsideReading> => ({
@@ -279,7 +307,13 @@ void app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => {
-  supervisor.failAllAsks();
-  supervisor.stopAll();
+  supervisor.suspendAll();
   if (process.platform !== "darwin") app.quit();
+});
+
+app.on("will-quit", (event) => {
+  event.preventDefault();
+  const limit = new Promise((resolve) => setTimeout(resolve, QUIT_LIMIT_MS));
+  // Not `quit`, which does nothing when called this early.
+  void Promise.race([supervisor.settled(), limit]).then(() => app.exit());
 });

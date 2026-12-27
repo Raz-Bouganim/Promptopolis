@@ -219,7 +219,19 @@ export interface RateLimitUpdatedEvent extends EventBase, RateLimitReading {
   readonly kind: "rate_limit.updated";
 }
 
-/** The claude process / session ended. */
+/** The agent's process is gone, but its session can go on later. */
+export interface AgentSuspendedEvent extends EventBase {
+  readonly kind: "agent.suspended";
+  /** What went wrong. Absent when Promptopolis was closed. */
+  readonly reason?: string;
+}
+
+/** A new process took a suspended session up again. */
+export interface AgentResumedEvent extends EventBase {
+  readonly kind: "agent.resumed";
+}
+
+/** The session ended for good. */
 export interface AgentExitedEvent extends EventBase {
   readonly kind: "agent.exited";
   readonly code: number | null;
@@ -243,6 +255,8 @@ export type PromptopolisEvent =
   | PermissionRequestedEvent
   | PermissionResolvedEvent
   | RateLimitUpdatedEvent
+  | AgentSuspendedEvent
+  | AgentResumedEvent
   | AgentExitedEvent;
 
 export type EventKind = PromptopolisEvent["kind"];

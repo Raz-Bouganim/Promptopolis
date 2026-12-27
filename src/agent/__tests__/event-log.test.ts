@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -35,6 +35,20 @@ describe("EventLog", () => {
     expect(typeof a.ts).toBe("string");
     expect(Number.isNaN(Date.parse(a.ts))).toBe(false);
     await log.close();
+  });
+
+  it("goes on with an existing log, dropping half a line a crash left", async () => {
+    const path = join(dir, "a.ndjson");
+    const before = new EventLog(path);
+    before.append(draft("x"));
+    before.append({ ...draft("x"), thought: "é".repeat(100_000) } as EventDraft);
+    await before.close();
+    appendFileSync(path, '{"kind":"agent.thi');
+
+    const after = new EventLog(path);
+    expect(after.append(draft("y")).seq).toBe(3);
+    await after.close();
+    expect(parseLog(readFileSync(path, "utf8")).map((e) => e.seq)).toEqual([1, 2, 3]);
   });
 
   it("creates missing parent directories and round-trips through parseLog", async () => {

@@ -69,7 +69,7 @@ same job:
 **Two deliberate exceptions, with rationale recorded so they're not "simplified" away:**
 
 - **`AgentSupervisor` (class), in `main/`.** Owns the `Map<agentId, AgentHandle>`,
-  the spawn/follow-up/stop/stop-all lifecycle, and pending-ask resolution.
+  the spawn/follow-up/suspend/resume/stop lifecycle, and pending-ask resolution.
   A class because there is exactly one, it has real invariants (every pending ask
   resolves exactly once), and instantiating it in a test beats resetting module
   globals. Injected into the IPC handlers, **not** a global singleton import.

@@ -14,10 +14,11 @@
  * that reason. Real fsync-on-append is a Phase 2 / attach-mode concern.
  */
 
-import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, truncateSync, type WriteStream } from "node:fs";
 import { dirname } from "node:path";
 import { SCHEMA_VERSION, type PromptopolisEvent } from "../core/events.ts";
 import { serializeEvent } from "../core/log.ts";
+import { readLogEnd } from "./log-end.ts";
 import type { EventDraft } from "./translate.ts";
 
 export class EventLog {
@@ -26,6 +27,8 @@ export class EventLog {
   private seq = 0;
 
   /**
+   * Starts a log, or goes on with the one at `path`.
+   *
    * @param path    absolute path to the `.ndjson` log for this session
    * @param onError invoked if the underlying write stream emits `'error'`
    *                (EPIPE, ENOSPC, …). Without a handler an `'error'` event
@@ -35,6 +38,12 @@ export class EventLog {
   constructor(path: string, onError?: (err: Error) => void) {
     this.path = path;
     mkdirSync(dirname(path), { recursive: true });
+    if (existsSync(path)) {
+      const { last, end } = readLogEnd(path);
+      // Half a line left by a crash would corrupt the next one.
+      truncateSync(path, end);
+      this.seq = last?.seq ?? 0;
+    }
     this.stream = createWriteStream(path, { flags: "a" });
     this.stream.on("error", (err) => {
       if (onError) onError(err);

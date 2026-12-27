@@ -34,6 +34,8 @@ export interface SpawnAgentOptions {
   name: string;
   agentClass: string;
   cwd: string;
+  /** The session to continue, in the log it has. Starts a new one when left out. */
+  resume?: string;
   /** Has Claude Code run it in a copy of the project with this name, on a branch of its own. */
   copyName?: string;
   /** The project `cwd` belongs to, for it and its subagents. Defaults to `cwd`. */
@@ -65,11 +67,13 @@ export interface AgentHandle {
   project: string;
   /** Claude Code's id for the session, known before it starts. */
   sessionId: () => string;
-  /** Resolves when the agent is finished for good and the log has flushed. A quiet
-   *  agent awaiting a message has NOT resolved this. */
+  /** Whether a process still runs the session. */
+  isRunning: () => boolean;
+  /** Resolves when the process is done and the log has flushed. A quiet agent awaiting a
+   *  message has NOT resolved this. */
   done: Promise<void>;
   /** Hand the session another message. Mid-turn, the agent reads it at its next step.
-   *  Rejected only once the agent has finished. */
+   *  Rejected only once the process is done. */
   followUp: (text: string) => FollowUpResult;
   /** Change how its calls are decided, also in the middle of a turn. */
   setTrust: (trust: Trust) => void;
@@ -77,6 +81,8 @@ export interface AgentHandle {
   interrupt: () => Promise<void>;
   /** End the session: writes a clean `agent.exited`, then flushes and closes the log. */
   stop: () => void;
+  /** End the process but not the session, which `resume` continues. */
+  suspend: () => void;
 }
 
 /** What Claude Code printed before it stopped says more than the exit code before it. */
@@ -90,7 +96,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const prompts = promptQueue();
   const owners = toolCallOwners(opts.agentId, opts.name);
   let stream: Query | null = null;
-  const firstSessionId = randomUUID();
+  const firstSessionId = opts.resume ?? randomUUID();
   /** `null` until the session starts. */
   let sessionId: string | null = null;
   const project = opts.project ?? opts.cwd;
@@ -99,7 +105,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   /** Changes when the session starts in its own copy. */
   let workFolder = opts.cwd;
   let isQuiet = false;
-  let hasExited = false;
+  let isOver = false;
 
   const log = new EventLog(opts.logPath, (err) => {
     // Without a log the session can't be persisted, so it ends.
@@ -108,7 +114,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   });
 
   const emit = (draft: EventDraft): void => {
-    if (hasExited) return;
+    if (isOver) return;
     // Each turn announces the same session again.
     if (draft.kind === "agent.session_started" && draft.sessionId === sessionId) return;
     if (draft.kind === "permission.mode_set" && draft.mode === mode) return;
@@ -131,7 +137,31 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       code,
       reason,
     });
-    hasExited = true;
+    isOver = true;
+  };
+
+  const suspend = (reason?: string): void => {
+    emit({
+      kind: "agent.suspended",
+      source: "system",
+      agentId: opts.agentId,
+      sessionId: sessionId ?? firstSessionId,
+      ...(reason !== undefined && { reason }),
+    });
+    isOver = true;
+  };
+
+  /** Before a session starts there is nothing to continue. */
+  const canContinue = (): boolean => sessionId !== null || opts.resume !== undefined;
+
+  const fail = (reason: string): void => {
+    if (canContinue()) suspend(reason);
+    else exit(null, reason);
+  };
+
+  const end = (): void => {
+    prompts.close();
+    abort.abort();
   };
 
   const send = (text: string): void => {
@@ -162,11 +192,12 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       options: {
         cwd: opts.cwd,
         ...(opts.copyName !== undefined && {
-          extraArgs: { worktree: opts.copyName },
+          // A continued session goes back to its copy by itself.
+          ...(opts.resume === undefined && { extraArgs: { worktree: opts.copyName } }),
           // A copy holds only committed files, so agents and settings are read from the original.
           projectConfigRoot: opts.cwd,
         }),
-        sessionId: firstSessionId,
+        ...(opts.resume === undefined ? { sessionId: firstSessionId } : { resume: opts.resume }),
         abortController: abort,
         // Without the preset the SDK sends almost no instructions.
         systemPrompt: {
@@ -207,7 +238,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     const watchQuiet = quietWatch();
 
     for await (const msg of stream) {
-      if (hasExited) return;
+      if (isOver) return;
       for (const draft of translate(msg, opts.agentId, sessionId, workFolder)) emit(draft);
       if (msg.type === "system" && msg.subtype === "permission_denied") {
         emit({
@@ -230,23 +261,32 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
         emit({ kind: "agent.stream_closed", source: "system", agentId: opts.agentId, sessionId });
       }
     }
-    exit(null, sessionId === null ? "ended before the session started" : "ended unexpectedly");
+    fail(sessionId === null ? "ended before the session started" : "ended unexpectedly");
   };
 
-  emit({
-    kind: "agent.spawned",
-    source: "agent",
-    agentId: opts.agentId,
-    sessionId: null,
-    name: opts.name,
-    agentClass: opts.agentClass,
-    ...(opts.rosterName !== undefined && { rosterName: opts.rosterName }),
-    cwd: opts.cwd,
-  });
+  if (opts.resume === undefined) {
+    emit({
+      kind: "agent.spawned",
+      source: "agent",
+      agentId: opts.agentId,
+      sessionId: null,
+      name: opts.name,
+      agentClass: opts.agentClass,
+      ...(opts.rosterName !== undefined && { rosterName: opts.rosterName }),
+      cwd: opts.cwd,
+    });
+  } else {
+    emit({
+      kind: "agent.resumed",
+      source: "user",
+      agentId: opts.agentId,
+      sessionId: opts.resume,
+    });
+  }
   send(opts.prompt);
 
   const done = run()
-    .catch((err: unknown) => exit(null, failureReason(err)))
+    .catch((err: unknown) => fail(failureReason(err)))
     .then(() => log.close())
     .catch(() => {});
 
@@ -255,25 +295,26 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     logPath: opts.logPath,
     project,
     sessionId: () => sessionId ?? firstSessionId,
+    isRunning: () => !isOver,
     done,
 
     followUp(text) {
-      if (hasExited) return { ok: false, reason: "the agent has finished" };
+      if (isOver) return { ok: false, reason: "the agent has finished" };
       send(text);
       return { ok: true };
     },
 
     setTrust(wanted) {
       trust = wanted;
-      if (hasExited || !stream) return;
+      if (isOver || !stream) return;
       const change = trust === "auto" ? enterAutoMode(stream) : stream.setPermissionMode("default");
       change.catch((error: unknown) => {
-        if (!hasExited) console.warn(`[agent] ${opts.agentId} kept its permission mode`, error);
+        if (!isOver) console.warn(`[agent] ${opts.agentId} kept its permission mode`, error);
       });
     },
 
     async interrupt() {
-      if (hasExited || isQuiet) return;
+      if (isOver || isQuiet) return;
       try {
         await stream?.interrupt();
       } catch {
@@ -283,8 +324,13 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
 
     stop() {
       exit(isQuiet ? 0 : null, "stopped");
-      prompts.close();
-      abort.abort();
+      end();
+    },
+
+    suspend() {
+      if (canContinue()) suspend();
+      else exit(null, "closed before the session started");
+      end();
     },
   };
 }

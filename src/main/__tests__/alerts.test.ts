@@ -50,6 +50,21 @@ const turnEnd = { kind: "agent.turn_finished", outcome: "completed" };
 const quiet = { kind: "agent.stream_closed" };
 
 describe("Alerts", () => {
+  it("stays quiet when the user closes Promptopolis, but counts the work that was cut off", () => {
+    const { feed, notify, setBadge } = setUp();
+    feed({ kind: "agent.suspended" });
+    expect(notify).not.toHaveBeenCalled();
+    expect(setBadge).toHaveBeenLastCalledWith(1);
+  });
+
+  it("notifies when an agent's process dies by itself", () => {
+    const { feed, notify } = setUp();
+    feed({ kind: "agent.suspended", reason: "ended unexpectedly" });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Ada stopped", body: "ended unexpectedly" }),
+    );
+  });
+
   it("notifies once for an ask, and takes it back once it is answered", () => {
     const { feed, notify, takeBack, setBadge } = setUp();
     feed(ask("t1"), { kind: "agent.thinking", thought: "hm" });

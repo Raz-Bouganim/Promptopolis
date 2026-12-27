@@ -23,7 +23,8 @@ each with its own PR:
    passed its check with a real login on 2026-12-27. Done.
 3. Installed app (PR 41) — opened from the Dock.
 4. Alerts — Mac notifications and a key to the next agent that needs you. Done.
-5. Sessions that survive — continue any session after closing the app. Starts after PR 40 merges.
+5. Sessions that survive — every task is back after closing the app or a crash, and a message or
+   Continue goes on with it. Built.
 
 Done when three tasks run in one project, the app is closed and reopened, and all three continue.
 Waves 2-4 are proposed, not approved.
@@ -102,6 +103,12 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-27** — Sessions survive closing the app. Closing writes `agent.suspended`, not `agent.exited`, and
+  the next launch shows every session whose log has no `agent.exited` and that Claude Code still has
+  (`agent/open-sessions.ts`). Nothing starts by itself: the first message resumes the session in the same log and
+  copy (`agent/continue-session.ts`). A process that dies suspends its session too, so it can go on. Resuming with the
+  copy missing makes Claude Code work in the project itself without a word, so that is refused. Only one
+  Promptopolis can use a data folder at a time; run a second one with `--user-data-dir`.
 - **2026-12-26** — Two roles instead of five classes: Worker (whole task) and Lookout (reads only); saved
   agents with an old class still load. Each project asks first or uses Claude Code's auto mode, set in
   the Permissions panel or the New agent form, also for running agents. A push or a pull request always asks.

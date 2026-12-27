@@ -8,8 +8,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PromptopolisEvent } from "../../../core/events.ts";
-import { reduce } from "../../../core/reducer.ts";
+import { reduce, replay } from "../../../core/reducer.ts";
 import { initialWorld, type WorldState } from "../../../core/world.ts";
+
+const LOG_LIMIT = 500;
 
 export function useWorld(): { world: WorldState; log: PromptopolisEvent[] } {
   const [world, setWorld] = useState<WorldState>(initialWorld);
@@ -27,12 +29,20 @@ export function useWorld(): { world: WorldState; log: PromptopolisEvent[] } {
     let ready = false;
     let buffer: PromptopolisEvent[] = [];
 
+    /** Folds many at once: hours of work would otherwise render event by event. */
+    const catchUp = (events: readonly PromptopolisEvent[]): void => {
+      worldRef.current = replay(events, worldRef.current);
+      setWorld(worldRef.current);
+      // They come one session after the other.
+      setLog([...events].sort((a, b) => a.ts.localeCompare(b.ts)).slice(-LOG_LIMIT));
+    };
+
     const feed = (event: PromptopolisEvent): void => {
       const next = reduce(worldRef.current, event);
       if (next === worldRef.current) return; // de-duped by the reducer
       worldRef.current = next;
       setWorld(next);
-      setLog((prev) => [...prev, event].slice(-500));
+      setLog((prev) => [...prev, event].slice(-LOG_LIMIT));
     };
 
     // Subscribe first; hold live events until the snapshot is in.
@@ -42,7 +52,7 @@ export function useWorld(): { world: WorldState; log: PromptopolisEvent[] } {
     });
 
     void window.promptopolis.worldSnapshot().then((events) => {
-      for (const event of events) feed(event);
+      catchUp(events);
       for (const event of buffer) feed(event);
       buffer = [];
       ready = true;

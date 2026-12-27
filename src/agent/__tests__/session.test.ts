@@ -1,8 +1,9 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptopolisEvent } from "../../core/events.ts";
+import { parseLog } from "../../core/log.ts";
 import { reduce, replay } from "../../core/reducer.ts";
 import { initialWorld } from "../../core/world.ts";
 import type { Trust } from "../../core/trust.ts";
@@ -62,6 +63,8 @@ type CanUseTool = (
 ) => Promise<object>;
 type Hook = (input: object) => Promise<object>;
 interface SeenOptions {
+  resume?: string;
+  sessionId?: string;
   abortController: AbortController;
   canUseTool: CanUseTool;
   settings?: object;
@@ -211,6 +214,75 @@ describe("spawnAgent — its own copy", () => {
     start().handle.stop();
     expect(seenOptions).not.toHaveProperty("extraArgs");
     expect(seenOptions).not.toHaveProperty("projectConfigRoot");
+  });
+});
+
+describe("spawnAgent — closing and continuing", () => {
+  const COPY = "/repo/.claude/worktrees/fix-1a2b";
+  const options = {
+    agentId: "root",
+    name: "root",
+    agentClass: "Worker",
+    cwd: "/repo",
+    copyName: "fix-1a2b",
+    logPath: "",
+  };
+  beforeEach(() => {
+    options.logPath = join(mkdtempSync(join(tmpdir(), "session-")), "log.ndjson");
+    const [init, ...rest] = backgroundRun;
+    streamed = [{ ...init, cwd: COPY, permissionMode: "default" }, ...rest];
+  });
+  const saved = (): PromptopolisEvent[] => parseLog(readFileSync(options.logPath, "utf8"));
+
+  it("goes on in the same log, session and copy", async () => {
+    const first = spawnAgent({ ...options, prompt: "go" });
+    await settle();
+    first.suspend();
+    await first.done;
+    expect(first.isRunning()).toBe(false);
+    expect(replay(saved(), initialWorld()).agents["root"]).toMatchObject({
+      status: "idle",
+      isSuspended: true,
+    });
+
+    isStreamRead = false;
+    const second = spawnAgent({ ...options, prompt: "and now?", resume: "sess-1" });
+    await settle();
+    second.stop();
+    await second.done;
+    expect(seenOptions).toMatchObject({ resume: "sess-1", projectConfigRoot: "/repo" });
+    expect(seenOptions).not.toHaveProperty("sessionId");
+    expect(seenOptions).not.toHaveProperty("extraArgs");
+    const events = saved();
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(events.filter((e) => e.kind === "agent.spawned" && !e.parentAgentId)).toHaveLength(1);
+    expect(events.filter((e) => e.kind === "permission.mode_set")).toHaveLength(2);
+    expect(replay(events, initialWorld()).agents["root"]).toMatchObject({
+      task: "go",
+      promptCount: 2,
+      cwd: COPY,
+      status: "exited",
+    });
+  });
+
+  it("can go on after its process died, and after going on failed", async () => {
+    staysOpen = false;
+    const first = spawnAgent({ ...options, prompt: "go" });
+    await first.done;
+    expect(saved().at(-1)).toMatchObject({ kind: "agent.suspended", reason: "ended unexpectedly" });
+
+    streamed = [];
+    const second = spawnAgent({ ...options, prompt: "again", resume: "sess-1" });
+    await second.done;
+    expect(saved().at(-1)).toMatchObject({ kind: "agent.suspended", sessionId: "sess-1" });
+  });
+
+  it("ends for good when closed before the session started", async () => {
+    streamed = [];
+    const handle = spawnAgent({ ...options, prompt: "go" });
+    handle.suspend();
+    await handle.done;
+    expect(saved().at(-1)).toMatchObject({ kind: "agent.exited" });
   });
 });
 
