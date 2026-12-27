@@ -14,7 +14,7 @@ review the changes and merge. It should look great, feel like a game and help yo
 
 What that changes:
 
-- **The unit is a task, not an agent.** Each task gets its own copy of the project (a git
+- **The unit is a task, not an agent.** A task that changes files gets its own copy of the project (a git
   worktree) and its own branch, so parallel tasks can't overwrite each other.
 - **The main moment is "this needs you" or "this is ready".** Permission requests become rarer
   with auto mode, but a request still gets the encounter screen.
