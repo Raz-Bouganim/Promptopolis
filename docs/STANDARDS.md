@@ -219,7 +219,8 @@ Global error rules apply (typed results for expected failures, throw only for
   `async` is used to pin a Promise return shape). `npm run lint`.
 - **`npm run check`** = `typecheck` + `lint` (`--max-warnings 0`) + `format:check`
   + `test`. Run it before every commit. CI (`.github/workflows/ci.yml`) runs
-  `check` + `build` on Ubuntu and macOS for every PR and every push to `main`.
+  `check` + `build` on Ubuntu and macOS for every PR and every push to `main`. A second job
+  installs the Mac app and opens it (`scripts/check-packaged-app.ts`).
 - **CodeQL** (`.github/workflows/codeql.yml`) scans our own TypeScript and the workflow files for
   security bugs on every PR, every push to `main` and weekly. Results are in the repo's Security
   tab: fix each one, or dismiss it there with a reason.
