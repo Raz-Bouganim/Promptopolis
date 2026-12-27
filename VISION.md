@@ -1,8 +1,29 @@
-# Promptopolis — Vision & Architecture (v1.1, Aug 2026 — all decided)
+# Promptopolis — Vision & Architecture (v1.2, Dec 2026)
 
 > **Thesis:** A map is a better dashboard than a scrollback.
 
 **For:** Claude Code power users (first) · **Shape:** local desktop app · **Cost to user:** $0
+
+---
+
+## Direction (December 2026)
+
+**Promptopolis is where you work all day**, instead of the Claude desktop app or a terminal. It
+keeps the living map and gains the tools to finish a task: start several, follow them, run tests,
+review the changes and merge. It should look great, feel like a game and help you ship faster.
+
+What that changes:
+
+- **The unit is a task, not an agent.** A task that changes files gets its own copy of the project (a git
+  worktree) and its own branch, so parallel tasks can't overwrite each other.
+- **The main moment is "this needs you" or "this is ready".** Permission requests become rarer
+  with auto mode, but a request still gets the encounter screen.
+- **We build what makes us different and reuse the rest.** Existing parts for showing changes,
+  the terminal and pull requests. No code editor: yours opens at the right file.
+- **Large streams of work that must go on with the laptop closed** belong in Claude's own projects.
+
+"Build order" says what is approved and what is only proposed. Where an older section disagrees
+with this one, this one wins.
 
 ---
 
@@ -41,8 +62,8 @@ on the allowed side of that line. That single constraint is what keeps it free, 
 hosted version can't exist.
 
 ### What it is not
-- **Not a replacement for Claude Code.** It's a face for it. The terminal keeps working, and the
-  raw text stream is always one keypress away.
+- **Not a replacement for Claude Code itself.** It drives Claude Code, and aims to be the place you
+  use it from. The terminal keeps working, and the raw text stream is always one keypress away.
 - **Not a different agent or model.** Same Claude Code, same account, same behavior, shown differently.
 - **Not a code editor.** Your editor stays open next to it.
 - **Not a hosted service.** Nothing to sign up for, keep running, or pay for.
@@ -119,7 +140,7 @@ too many for v1.
 
 ### Agents and parties
 
-Each agent = a sprite with a name, a class from its role, and a one-line thought bubble.
+Each agent = a sprite with a name, a role, and a one-line thought bubble.
 Subagents appear **tethered** to their parent and follow it. Subagent hierarchy is the thing
 terminals represent worst and a map represents best: nesting becomes *visible* instead of
 inferred from indentation.
@@ -144,30 +165,30 @@ up the courtyard roster automatically — the game's spatial rule and Claude Cod
 turn out to be the same rule. Stats (tasks completed, avg context burn, revert rate) are
 Promptopolis's own but *derived from the event log*, so they never become a second source of truth.
 
-### Classes are permissions, not costumes
+### Two roles, and how much they ask
 
-An agent definition can declare which tools it may use. So a class is not a description of what
-an agent tends to do — it's a hard limit on what it *can* do, enforced before the model sees the
-option. Same move as the encounter screen: a real safety feature almost nobody configures, made
-visible at a glance.
+Approved for wave 1. It replaces the five classes (Scout, Builder, Reviewer, Runner, Keeper): only
+a Builder could finish a whole task, and handing work between classes was never built.
 
-| Class | Can use | What that buys you |
+| Role | Can do | What that buys you |
 |---|---|---|
-| Scout | Read, Grep, Glob, WebSearch | Physically cannot modify anything. Send it into an unfamiliar repo and stop thinking about it. |
-| Builder | Read, Write, Edit, Bash | The workhorse, and the only class that ships code. If something changed, a Builder changed it. |
-| Reviewer | Read, Grep, Glob | Finds problems and cannot quietly fix them, so review stays review instead of drifting into a rewrite. |
-| Runner | Bash, Read | Runs tests and builds but cannot touch source — so it **cannot make a red suite green by weakening the test.** Worth the whole mechanic on its own. |
-| Keeper | git via Bash, Read | The only class allowed to write history. Nothing lands without passing the one agent whose entire job is that gate. |
+| Worker | A whole task: read, change, test, commit | The default. One agent takes a task to the end. |
+| Lookout | Read and search only | It never gets the tools to edit files or run commands, and MCP tools ask every time. |
 
-**The consequence: hand-offs become visible.** A Reviewer that spots a typo *can't* fix it. That
-sounds like friction and is actually the best part: the Reviewer files it, a Builder picks it up,
-and in the world that's one character walking to the courtyard and handing another a note.
-Delegation stops being an invisible nesting level in a transcript and becomes the thing you're
-watching. Legible delegation is close to the whole point of this app.
+A role is still a hard limit, applied before the model sees the option. A saved agent is a set of
+instructions ("review for security"), not another set of limits.
+
+**Permissions.** You set each project to "Ask me first" or "Auto mode", where a second model checks
+each action. A project you haven't set asks first, and client projects should stay that way. A push
+or a pull request always asks you. Promptopolis doesn't offer a mode that skips all checks: one
+misled agent could reach every project on the machine.
 
 ---
 
 ## Projects are compounds, not buildings
+
+*Built as joined islands instead of fences: joined projects share land or a bridge. The reasoning
+below still holds; read "fence" as "joined land".*
 
 Bakery is three repos. Bookclub is two. A map that can't say "these belong together" is
 missing the most useful fact on the screen.
@@ -326,6 +347,19 @@ feel like a finished product** — own domain, and a Mac app that opens without 
 
 ## Build order
 
+Phases 0 to 3 are built, apart from replay and progression, which are postponed. The work now goes
+in waves, and each wave needs its own approval before it starts.
+
+| Wave | What it brings | State |
+|---|---|---|
+| 1. Safe to leave running | A copy and branch per task, one task list across islands, two roles and auto mode, an installed Mac app, notifications and a "what's next" key, sessions that survive closing the app | Approved 2026-12-26 |
+| 2. Finish the work here | Review of every changed line, pull requests and their checks, a terminal, run buttons and a website preview, images and commands in messages. Finished tasks dock in the harbor as a review queue | Proposed |
+| Trial | One normal work week only in Promptopolis. Its list of reasons for leaving decides what comes next | Proposed |
+| 3. Better than the common tools | A warning when two tasks change the same file, proof with every finished task, "While you were away" | Proposed |
+| 4. Wider | A quest board, tasks across joined islands, answering terminal sessions from the map | Proposed |
+
+### The original phases
+
 Each phase must be independently worth using, or it won't survive contact with your schedule.
 
 **0 — The spike** *(two weekends, honestly)*
@@ -369,7 +403,7 @@ exactly one constraint on v1 that stops it becoming a rewrite later.
 
 ---
 
-## Decided (v1.0) — all fifteen
+## Decided (v1.0, amended December 2026)
 
 These are now assumptions, not options.
 
@@ -384,8 +418,8 @@ These are now assumptions, not options.
    justifies the art.
 5. **Your character** — mechanical, not cosmetic. Your stated role becomes the default system
    prompt every agent you spawn inherits.
-6. **Multi-repo projects** — fenced compounds with a shared courtyard, not floors. Shared
-   libraries stand outside the fences with roads to each.
+6. **Multi-repo projects** — joined islands: related projects share land or a bridge. This replaced
+   the fenced compounds.
 7. **Agents** — a named roster you keep and reuse, plus anonymous one-offs (which are the
    subagents roster members summon mid-task). Roster layered by scope (yours / per-repo /
    per-compound), stored as `.claude/agents` files, not in a Promptopolis database.
@@ -395,8 +429,8 @@ These are now assumptions, not options.
    launch. Manual add and remove always available, not a fallback.
 10. **World scope in v1** — the map shows your agents and nothing else. Repo events, CI and
     local system state are planned and deferred on purpose.
-11. **Classes** — hard tool restrictions, not descriptions. A Reviewer cannot write; a Runner
-    cannot edit source. Hand-offs between classes are a visible in-world action.
+11. **Roles** — hard tool restrictions, not descriptions. Two of them, Worker and Lookout, replace
+    the five classes in wave 1.
 12. **Dispatch** — composer first, roster second. Type the task, then choose who does it.
 13. **Phase 0 pass bar** — two tests, both must pass. See below.
 14. **Stuck agents** — mirror Claude Code rather than invent detection. See below.

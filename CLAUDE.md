@@ -21,7 +21,7 @@ as a Pokemon-style map. The product name is **Promptopolis**; use it in anything
   selectors and takes `now` as an argument. Breaking this breaks replay, undo and scrubbing.
 - Every event carries a `source` field (`'agent' | 'repo' | 'system' | 'user'`) from day one.
 - Room assignment is a lookup table, never a switch statement.
-- User approvals flow through the Agent SDK's `canUseTool` callback; class limits through a
+- User approvals flow through the Agent SDK's `canUseTool` callback; role limits through a
   `PreToolUse` hook, because calls the user's settings allow never reach `canUseTool`.
 
 ## Stack
@@ -37,8 +37,9 @@ after the spike.
 - All art original or CC0. No Nintendo assets, names or fonts.
 
 ## Current phase
-**Phase 3 — World**, built one step per PR from an approved plan; the steps and the next one
-are in `docs/PROGRESS.md`. Phases 0-2 are done.
+**Wave 1 — safe to leave running**, approved 2026-12-26. Promptopolis is becoming the app to work in
+all day (`VISION.md`, "Direction"). Waves 2-4 are proposed only: don't start them without approval.
+The steps are in `docs/PROGRESS.md`. Phases 0-3 are done, except replay and progression (postponed).
 
 ## Session hygiene
 - `/kickoff` at the start of a session, `/wrap-up` at the end.

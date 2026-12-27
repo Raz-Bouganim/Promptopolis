@@ -12,23 +12,24 @@ name, window title, icon, favicon, color tokens), and the GitHub repo is now
 PokeHub. CI must be green to merge into `main` (ruleset). `docs/STANDARDS.md` is the
 code-conventions authority; keep `npm run check` green before every commit.
 
-**START HERE next session:** **Phase 3 (World)** is under way, one PR per step, following the
-World plan Raz approved on 2026-12-23:
+**START HERE next session:** **Wave 1, safe to leave running**, approved on 2026-12-26. The goal is
+to work in Promptopolis all day (`VISION.md`, "Direction" and "Build order"). One thread per part,
+each with its own PR:
 
-1. Truthful map — rooms from shell commands, the hall, unique names, finished agents leave. Done.
-2. Honest agents — measured HP bar, a class guide in the composer, class limits moved from
-   `canUseTool` to a `PreToolUse` hook (settings allow rules skip `canUseTool`). Done.
-3. Your town — buildings from Claude Code history (`listSessions`), add / hide / click to enter.
-   Done.
-4. Engine update — agents ask you questions, use skills, take a message mid-turn and can be
-   interrupted. Done.
-5. Terminal agents — sessions started in a terminal show in their buildings, view only, from
-   `claude agents --json`. Done.
-6. The island map, in the look approved on 2026-12-24: each project an island, all art drawn in
-   code: islands with agents walking, the whole sea, the frame around it, sizes and crates, joined
-   land and bridges. Done.
-7. You and your roster — character creation, inherited role, `.claude/agents` read and save. Done.
-8. After the first version — replay scrub, then levels and badges. Fences come later too.
+1. Tasks (PR 40) — a git worktree and branch per task, one task list across islands, each task a boat. A
+   copy with unsaved work is never deleted.
+2. Roles and permissions (PR 39) — Worker and Lookout replace the five classes; each project is "Ask me
+   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode is
+   not tried with a real login yet.
+3. Installed app (PR 41) — opened from the Dock.
+4. Alerts — Mac notifications and a key to the next agent that needs you. Done.
+5. Sessions that survive — continue any session after closing the app. Starts after PR 40 merges.
+
+Done when three tasks run in one project, the app is closed and reopened, and all three continue.
+Waves 2-4 are proposed, not approved.
+
+Phase 3 (World) is done: truthful map, honest agents, your town, engine update, terminal agents, the
+island map, you and your roster ("Done" below). Replay, levels and badges are postponed.
 
 Backlog, in rough priority order:
 - Swap the hand-rolled `Markdown.tsx` for `react-markdown` **only if** the transcript becomes
