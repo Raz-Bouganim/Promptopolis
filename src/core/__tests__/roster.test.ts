@@ -17,7 +17,7 @@ const rowan: RosterMember = {
   description: "Reviews",
   scope: "project",
   file: "/repo/.claude/agents/rowan.md",
-  agentClass: "Reviewer",
+  agentClass: "Lookout",
   limits: limits("Read"),
   model: null,
 };
@@ -32,7 +32,7 @@ function started(rosterName?: string): AgentState {
     agentId: "rowan-1",
     sessionId: null,
     name: "Rowan",
-    agentClass: "Reviewer",
+    agentClass: "Lookout",
     cwd: "/repo",
     ...(rosterName !== undefined && { rosterName }),
   };
@@ -40,29 +40,27 @@ function started(rosterName?: string): AgentState {
 }
 
 describe("classOf", () => {
-  it("takes the class the file names", () => {
-    expect(classOf("Keeper", limits("Read"))).toBe("Keeper");
+  it("takes the role the file names, or the one after a former class", () => {
+    expect(classOf("Worker", limits("Read"))).toBe("Worker");
+    expect(classOf("Keeper", limits("Read", "Bash"))).toBe("Worker");
+    expect(classOf("Reviewer", limits("Read"))).toBe("Lookout");
   });
 
-  it("finds the narrowest class that has every tool", () => {
-    expect(classOf(undefined, limits("Read", "Grep"))).toBe("Reviewer");
-    expect(classOf(undefined, limits("Read", "WebFetch"))).toBe("Scout");
-    expect(classOf("Wizard", limits("Read", "Edit"))).toBe("Builder");
-  });
-
-  it("never guesses a shell limit the file doesn't have", () => {
-    expect(classOf(undefined, limits("Read", "Bash"))).toBe("Builder");
+  it("is a Lookout only when the file leaves it nothing else", () => {
+    expect(classOf(undefined, limits("Read", "WebFetch"))).toBe("Lookout");
+    expect(classOf("Wizard", limits("Read", "Edit"))).toBe("Worker");
+    expect(classOf(undefined, limits("Read", "Bash"))).toBe("Worker");
   });
 
   it("counts blocked tools", () => {
     const blocked = ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "Task", "Agent"];
-    expect(classOf(undefined, { allowed: null, blocked })).toBe("Scout");
-    expect(classOf(undefined, { allowed: null, blocked: [] })).toBe("Builder");
+    expect(classOf(undefined, { allowed: null, blocked })).toBe("Lookout");
+    expect(classOf(undefined, { allowed: null, blocked: [] })).toBe("Worker");
   });
 });
 
 describe("limitsToSave", () => {
-  it("never leaves a class fewer built-in tools than it has", () => {
+  it("never leaves a role fewer built-in tools than it has", () => {
     for (const name of knownClasses()) {
       const { allowed } = limitsToSave(name);
       if (allowed) expect(allowed).toEqual(toolsForClass(name));
@@ -72,7 +70,7 @@ describe("limitsToSave", () => {
 
 describe("a file's limits in the class guide", () => {
   const levelOf = (label: string, allowed: string[]): string | undefined =>
-    classGuide("Builder", limits(...allowed))?.abilities.find((a) => a.label === label)?.level;
+    classGuide("Worker", limits(...allowed))?.abilities.find((a) => a.label === label)?.level;
 
   it("takes away what the file leaves out", () => {
     expect(levelOf("Change files", ["Read", "Bash"])).toBe("no");
@@ -88,7 +86,7 @@ describe("draftProblem", () => {
     name: "Hazel",
     description: "Reviews",
     instructions: "",
-    agentClass: "Reviewer",
+    agentClass: "Lookout",
     scope: "project",
   } as const;
 

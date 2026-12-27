@@ -1,17 +1,22 @@
 import type { Berths } from "../core/berths.ts";
 import type { ProjectPair } from "../core/links.ts";
 import { NO_CHOICES, type TownChoices } from "../core/town.ts";
+import { isTrust, type Trust, type TrustChoices } from "../core/trust.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 
 /** Reads the saved choices. A missing or damaged file means none were made. */
 export function readTownChoices(file: string): TownChoices {
   const saved = readSavedJson(file);
   if (saved === null) return NO_CHOICES;
-  const { hidden, added, berths, joined, apart } = saved as Record<keyof TownChoices, unknown>;
+  const { hidden, added, berths, trust, joined, apart } = saved as Record<
+    keyof TownChoices,
+    unknown
+  >;
   return {
     hidden: strings(hidden),
     added: strings(added),
     berths: berthNumbers(berths),
+    trust: trustLevels(trust),
     joined: pairs(joined),
     apart: pairs(apart),
   };
@@ -40,6 +45,13 @@ function berthNumbers(value: unknown): Berths {
     berths[project] = berth;
   }
   return berths;
+}
+
+/** Leaves out anything damaged, so that project's agents ask. */
+function trustLevels(value: unknown): TrustChoices {
+  return Object.fromEntries(
+    Object.entries(value ?? {}).filter((entry): entry is [string, Trust] => isTrust(entry[1])),
+  );
 }
 
 function pairs(value: unknown): ProjectPair[] {

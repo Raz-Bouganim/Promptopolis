@@ -19,8 +19,8 @@ each with its own PR:
 1. Tasks (PR 40) — a git worktree and branch per task, one task list across islands, each task a boat. A
    copy with unsaved work is never deleted.
 2. Roles and permissions (PR 39) — Worker and Lookout replace the five classes; each project is "Ask me
-   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode is
-   not tried with a real login yet.
+   first" (until you choose) or "Auto mode", and a push or pull request always asks. Auto mode
+   passed its check with a real login on 2026-12-27. Done.
 3. Installed app (PR 41) — opened from the Dock.
 4. Alerts — Mac notifications and a key to the next agent that needs you. Done.
 5. Sessions that survive — continue any session after closing the app. Starts after PR 40 merges.
@@ -80,9 +80,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   SDK quirks), `agent-color.ts` (`agentHue()` / `agentColor()`). The raw-log panel
   (`components/RawLog.tsx`) deliberately does *not* use `bubbleLine` — its own literal
   `firstLine` keeps the log faithful.
-- Agent classes: `src/core/agent-class/` — one `AgentClassPolicy` per class file
-  (`scout.ts` … `keeper.ts`), a shared `bash-guard.ts` (the default-deny Bash allow-list), and
-  `registry.ts` exposing `knownClasses` / `toolsForClass` / `bashCommandAllowed`.
+- Roles: `src/core/agent-class/` — one `AgentClassPolicy` per role (`worker.ts`, `lookout.ts`),
+  `shared-work.ts` (which calls are a push or a pull request) and `registry.ts`. The field is still
+  called `agentClass`, in events and saved files. Permissions per project: `core/trust.ts`, saved as
+  `trust` in `town.json`. `npm run try-auto-mode` checks auto mode with a real login.
 - Main: `src/main/agent-supervisor.ts` (`AgentSupervisor` owns the agent Map + pending asks;
   Electron injected via `SupervisorHooks`) + `spawn-id.ts` (pure `slug` / `normalizeCwd`,
   unit-tested). `index.ts` is just window + IPC wiring.
@@ -101,6 +102,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-26** — Two roles instead of five classes: Worker (whole task) and Lookout (reads only); saved
+  agents with an old class still load. Each project asks first or uses Claude Code's auto mode, set in
+  the Permissions panel or the New agent form, also for running agents. A push or a pull request always asks.
 - **2026-12-26** — Each task gets its own copy (git worktree) and branch. Claude Code makes the copy (`--worktree`),
   so its own rules for copies apply; agents and settings are read from the original, because a copy lacks files that
   aren't committed. The crew list is now a task list, and each open task is a boat. Promptopolis only removes a copy
@@ -193,6 +197,14 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-26** — **A project nobody set asks first**, and the map counts how many aren't set. Nothing on disk
+  says which projects are a client's, so the app doesn't guess.
+- **2026-12-26** — **Pushes are caught by the `PreToolUse` hook returning `ask`**, which reaches `canUseTool` in
+  auto mode too and beats the user's allow rules. It reads the command, so a push inside a script or a
+  git alias isn't recognized; there only auto mode's own check stands.
+- **2026-12-26** — **Auto mode comes with `blockReads/WritesOutsideWorkingDirectories`**, because it otherwise reads
+  other projects without asking. Taking a running agent back to asking keeps the block: Claude Code
+  doesn't lift it mid-session. `askWhenAutoModeCannotCheck` turns an unavailable check into an ask.
 - **2026-12-26** — **A roster agent runs through the SDK's `agent` option**, so its model, instructions and
   other fields work as in a terminal. Measured against a stand-in API: its `tools` and the class's are
   both limits, its instructions replace Claude Code's own (none keeps them), and the role is added to

@@ -7,6 +7,7 @@
  */
 
 import type { Checks } from "./checks.ts";
+import type { Trust } from "./trust.ts";
 import {
   SCHEMA_VERSION,
   type ContextReading,
@@ -103,6 +104,8 @@ export interface AgentState {
   readonly project: string;
   readonly sessionId: string | null;
   readonly parentAgentId: string | null;
+  /** How its calls are decided. `null` until reported; always `null` for a subagent. */
+  readonly permissionMode: Trust | null;
   readonly location: Location;
   readonly status: AgentStatus;
   readonly thought: string | null;

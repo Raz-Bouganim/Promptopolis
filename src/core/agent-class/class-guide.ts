@@ -1,4 +1,4 @@
-import { hasOpenShell, policyForClass } from "./registry.ts";
+import { canRunCommands, policyForClass } from "./registry.ts";
 import { isWithinLimits, NO_LIMITS, type ToolLimits } from "./tool-limits.ts";
 
 export interface ClassAbility {
@@ -22,10 +22,10 @@ const TOOL_ABILITIES: readonly { readonly label: string; readonly tools: readonl
 ];
 
 /**
- * What a class can and can't do, read from the policy that enforces it.
+ * What a role can and can't do, read from the policy that enforces it.
  *
  * @param limits - what the agent's own file takes away from that
- * @returns `null` for an unknown class
+ * @returns `null` for an unknown role
  */
 export function classGuide(agentClass: string, limits: ToolLimits = NO_LIMITS): ClassGuide | null {
   const policy = policyForClass(agentClass);
@@ -34,12 +34,12 @@ export function classGuide(agentClass: string, limits: ToolLimits = NO_LIMITS): 
   const abilities = TOOL_ABILITIES.map(({ label, tools }): ClassAbility => {
     const has = (tool: string): boolean =>
       policy.tools.includes(tool) && isWithinLimits(limits, tool);
-    if (!tools.some(has)) return { label, level: "no" };
-    if (tools.includes("Bash") && policy.bash) {
-      return { label, level: "limited", limit: policy.bash.scope };
-    }
-    return { label, level: "yes" };
+    return { label, level: tools.some(has) ? "yes" : "no" };
   });
+  const push: ClassAbility =
+    policy.tools.includes("Bash") && isWithinLimits(limits, "Bash")
+      ? { label: "Push and pull requests", level: "limited", limit: "asks you every time" }
+      : { label: "Push and pull requests", level: "no" };
   const isMcpListed = limits.allowed?.some((tool) => tool.startsWith("mcp__")) ?? true;
   const mcp: ClassAbility = !isMcpListed
     ? { label: "Use MCP tools", level: "no" }
@@ -49,9 +49,9 @@ export function classGuide(agentClass: string, limits: ToolLimits = NO_LIMITS): 
 
   const skills: ClassAbility = !isWithinLimits(limits, "Skill")
     ? { label: "Use your skills", level: "no" }
-    : hasOpenShell(agentClass)
+    : canRunCommands(agentClass)
       ? { label: "Use your skills", level: "yes" }
       : { label: "Use your skills", level: "limited", limit: "without their built-in commands" };
 
-  return { purpose: policy.purpose, abilities: [...abilities, mcp, skills] };
+  return { purpose: policy.purpose, abilities: [...abilities, push, mcp, skills] };
 }

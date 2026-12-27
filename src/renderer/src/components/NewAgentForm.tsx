@@ -1,4 +1,5 @@
 import type { TownPlace } from "../../../core/town.ts";
+import type { Trust, TrustChoices } from "../../../core/trust.ts";
 import type { NewAgent } from "../hooks/use-new-agent.ts";
 import { BoxForm } from "./BoxForm.tsx";
 import { ClassGuide } from "./ClassGuide.tsx";
@@ -7,6 +8,7 @@ import { MemberSelect } from "./MemberSelect.tsx";
 import { WorkplaceSelect } from "./WorkplaceSelect.tsx";
 import { submitOnEnter } from "./MessageForm.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
+import { TrustSelect } from "./TrustSelect.tsx";
 import styles from "./NewAgentForm.module.css";
 
 interface NewAgentFormProps {
@@ -17,6 +19,9 @@ interface NewAgentFormProps {
   elsewhere: readonly TownPlace[];
   /** What the agent will be told about the user; `""` for nothing. */
   role: string;
+  trust: TrustChoices;
+  /** For every agent in the project, not only this one. */
+  onTrust: (project: string, trust: Trust) => void;
   onClose: () => void;
 }
 
@@ -25,6 +30,8 @@ export function NewAgentForm({
   projects,
   elsewhere,
   role,
+  trust,
+  onTrust,
   onClose,
 }: NewAgentFormProps): JSX.Element {
   const n = newAgent;
@@ -65,11 +72,19 @@ export function NewAgentForm({
           />
         </label>
         <label title={n.member ? "Its agent file says so." : undefined}>
-          Class
+          Role
           <ClassSelect
             value={n.agentClass}
             isDisabled={n.member !== null}
             onChoose={n.setAgentClass}
+          />
+        </label>
+        <label title="For every agent in this project. A push or a pull request always asks you.">
+          Permissions in this project
+          <TrustSelect
+            value={trust[n.project]}
+            isDisabled={n.project === ""}
+            onChoose={(chosen) => onTrust(n.project, chosen)}
           />
         </label>
         <WorkplaceSelect workplace={n.workplace} />

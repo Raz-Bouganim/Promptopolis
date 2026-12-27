@@ -78,6 +78,7 @@ function blankAgent(id: string): AgentState {
     project: "",
     sessionId: null,
     parentAgentId: null,
+    permissionMode: null,
     location: "hall",
     status: "spawning",
     thought: null,
@@ -203,6 +204,9 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
 
     case "agent.session_started":
       return { ...base, sessionId: event.sessionId, cwd: event.cwd ?? base.cwd };
+
+    case "permission.mode_set":
+      return { ...base, permissionMode: event.mode };
 
     case "agent.prompt": {
       // A follow-up turn: revive an idle sprite and count the turn. The `exited`
@@ -402,6 +406,11 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
         ...base,
         ...(turn ? recordTurn(base, { seq: event.seq, role: "user", text: turn }) : {}),
         pendingPermissions,
+        journal: event.reason
+          ? base.journal.map((j) =>
+              j.toolCallId === event.toolCallId ? { ...j, summary: event.reason ?? null } : j,
+            )
+          : base.journal,
         // Remember a refusal so the error tool_result the SDK sends next does
         // not read as an erroring agent (see `tool.finished`).
         refusedToolCallIds:

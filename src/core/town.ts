@@ -8,6 +8,7 @@ import { projectSize, type ProjectSize } from "./project-size.ts";
 import { agentList } from "./selectors.ts";
 import { timeAgo } from "./text/duration.ts";
 import { toolTarget } from "./text/tool-labels.ts";
+import type { TrustChoices } from "./trust.ts";
 import type { AgentState, AgentStatus, WorldState } from "./world.ts";
 
 /** How many recent projects the town opens with. */
@@ -48,12 +49,14 @@ export interface TownChoices extends LinkChoices {
   readonly hidden: readonly string[];
   readonly added: readonly string[];
   readonly berths: Berths;
+  readonly trust: TrustChoices;
 }
 
 export const NO_CHOICES: TownChoices = {
   hidden: [],
   added: [],
   berths: {},
+  trust: {},
   joined: [],
   apart: [],
 };

@@ -15,9 +15,9 @@ interface ToolGateOptions {
 }
 
 export interface ToolGate {
-  /** Class limits. A hook, because a call the user's settings already allow never
-   *  reaches `canUseTool`. */
-  enforceClass: HookCallback;
+  /** Makes calls ask that must always ask. A hook, because a call that auto mode or the
+   *  user's settings allow never reaches `canUseTool`. */
+  askFirst: HookCallback;
   /** The user's say, including their answer to an agent's question. */
   canUseTool: CanUseTool;
 }
@@ -35,28 +35,11 @@ function withdrawn(signal: AbortSignal): Promise<AskReply> {
 export function toolGate(opts: ToolGateOptions): ToolGate {
   const { agentClass, owners, emit, requestPermission } = opts;
 
-  const enforceClass: HookCallback = async (hook) => {
+  const askFirst: HookCallback = async (hook) => {
     if (hook.hook_event_name !== "PreToolUse") return {};
     const input = (hook.tool_input ?? {}) as ToolInput;
     const verdict = toolVerdict(agentClass, hook.tool_name, input);
     if (verdict.kind === "pass") return {};
-
-    if (verdict.kind === "deny") {
-      // Logged as an ask the class answered, so the refusal doesn't read as a failure.
-      const call = {
-        agentId: owners.resolve(hook.tool_use_id).id,
-        sessionId: opts.sessionId(),
-        toolCallId: hook.tool_use_id,
-      };
-      emit({
-        ...call,
-        kind: "permission.requested",
-        source: "agent",
-        tool: hook.tool_name,
-        input,
-      });
-      emit({ ...call, kind: "permission.resolved", source: "system", decision: "refuse" });
-    }
     return {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
@@ -79,7 +62,7 @@ export function toolGate(opts: ToolGateOptions): ToolGate {
       toolCallId: toolUseID,
       tool,
       input,
-      // The class asks again next time, so "Always" would be a false promise.
+      // It asks again next time, so "Always" would be a false promise.
       canRemember:
         (suggestions?.length ?? 0) > 0 && toolVerdict(agentClass, tool, input).kind !== "ask",
       ...(title ? { title } : {}),
@@ -111,5 +94,5 @@ export function toolGate(opts: ToolGateOptions): ToolGate {
     };
   };
 
-  return { enforceClass, canUseTool };
+  return { askFirst, canUseTool };
 }
