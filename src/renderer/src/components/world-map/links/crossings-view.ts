@@ -71,7 +71,7 @@ export function createCrossingsView(): CrossingsView {
         ...crossings.sandbars.map((plan) =>
           piece(boundsOf(plan.line), () => addTiles(sandbars, drawSandbar(plan), shelf)),
         ),
-        ...crossings.bridges.map((line) =>
+        ...crossings.bridges.map(({ line }) =>
           piece(boundsOf(line), () => addTiles(bridges, drawBridge(line), shelf)),
         ),
       ];

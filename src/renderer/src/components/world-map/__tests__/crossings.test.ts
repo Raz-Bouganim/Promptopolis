@@ -124,7 +124,7 @@ describe("bridges", () => {
     const far = neighborsApart(9);
     const { bridges } = join(ends, ...far);
     expect(bridges).toHaveLength(far.length);
-    bridges.forEach((line, i) => {
+    bridges.forEach(({ line }, i) => {
       const others = ends.filter((e) => !far[i]!.includes(e.berth));
       const crossed = others.filter(({ layout, origin }) => {
         const isLand = landOf(layout);
