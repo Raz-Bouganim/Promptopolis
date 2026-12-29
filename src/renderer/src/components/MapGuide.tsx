@@ -55,6 +55,12 @@ const CONTROLS: readonly Entry[] = [
   { thing: "Click an agent", meaning: "Talk to it" },
   { thing: "Click yourself", meaning: "Change your name, look or role" },
   { thing: "N, or Command+J while typing", meaning: "Go to the next agent that needs you" },
+  {
+    thing: "1 to 5, or Command and the number while typing",
+    meaning:
+      "Open the work screen of the agent you talk to: conversation, changes, branch, run, journal",
+  },
+  { thing: "M, or Command+B while typing", meaning: "Hide the map beside the work screen" },
   { thing: "Drag or arrow keys", meaning: "Move the map" },
   { thing: "Scroll, pinch, + and −", meaning: "Zoom" },
   { thing: "Escape", meaning: "Close what is open, then show the whole sea" },

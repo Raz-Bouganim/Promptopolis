@@ -1,0 +1,76 @@
+.empty {
+  color: var(--fg-muted);
+}
+
+.turn {
+  margin-bottom: 10px;
+}
+
+.turn h4 {
+  margin: 0 0 4px;
+  color: var(--fg-dim);
+  font-size: 14px;
+  font-weight: inherit;
+}
+
+.turn ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 6px;
+  border-left: 2px solid transparent;
+}
+
+.read {
+  border-left-color: var(--journal-read);
+}
+
+.write {
+  border-left-color: var(--journal-write);
+}
+
+.other {
+  border-left-color: var(--border-strong);
+}
+
+.mark {
+  flex: none;
+  width: 1em;
+  text-align: center;
+}
+
+.done .mark,
+.summary {
+  color: var(--status-ok);
+}
+
+.failed .mark,
+.failed .summary {
+  color: var(--status-bad);
+}
+
+.running .mark {
+  color: var(--status-active);
+}
+
+.unknown .mark {
+  color: var(--fg-muted);
+}
+
+.target {
+  color: var(--fg-dim);
+  word-break: break-all;
+}
+
+.summary {
+  font-variant-numeric: tabular-nums;
+}

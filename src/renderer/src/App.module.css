@@ -13,6 +13,36 @@
   container-type: inline-size;
 }
 
+/* The map stays in sight as a strip beside the work screen. */
+.working {
+  grid-template-columns: 280px clamp(280px, 26vw, 440px) minmax(0, 1fr);
+}
+
+.working.mapHidden {
+  grid-template-columns: 280px 0 minmax(0, 1fr);
+}
+
+.mapHidden .map {
+  display: none;
+}
+
+.working > aside {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 3;
+  max-width: 100%;
+}
+
+@media (max-width: 1180px) {
+  .working {
+    grid-template-columns: 280px 0 minmax(0, 1fr);
+  }
+
+  .working .map {
+    display: none;
+  }
+}
+
 .box {
   position: absolute;
   bottom: 16px;

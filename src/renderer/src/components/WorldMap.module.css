@@ -61,6 +61,12 @@
   image-rendering: pixelated;
 }
 
+@container (max-width: 440px) {
+  .smallMap {
+    display: none;
+  }
+}
+
 .broken {
   padding: 120px 16px 24px;
   overflow-y: auto;

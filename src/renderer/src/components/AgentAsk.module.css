@@ -1,0 +1,5 @@
+.more {
+  margin: 0;
+  color: var(--status-warn);
+  font-weight: 700;
+}

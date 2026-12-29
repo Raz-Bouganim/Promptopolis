@@ -38,3 +38,14 @@
   background: #fffaea;
   color: var(--ink);
 }
+
+/* A strip beside the work screen, where the buttons would cover the island. */
+@container (max-width: 440px) {
+  .corner {
+    max-width: calc(100% - 28px);
+  }
+
+  .actions {
+    display: none;
+  }
+}
