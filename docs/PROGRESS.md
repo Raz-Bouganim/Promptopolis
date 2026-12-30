@@ -106,7 +106,7 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `main/project-trust.ts` `isTrusted()` decides: trusted here (`trusted` in `town.json`) or already in
   Claude Code (`~/.claude.json`, read only). Anything new that runs a project's own code asks it too.
 - Roles: `src/core/agent-class/` — one `AgentClassPolicy` per role (`worker.ts`, `lookout.ts`),
-  `shared-work.ts` (which calls are a push or a pull request) and `registry.ts`. The field is still
+  `shared-work.ts` (which calls are a push, a change on GitHub, a release or a deploy) and `registry.ts`. The field is still
   called `agentClass`, in events and saved files. Permissions per project: `core/trust.ts`, saved as
   `trust` in `town.json`. `npm run try-auto-mode` checks auto mode with a real login.
 - Main: `src/main/agent-supervisor.ts` (`AgentSupervisor` owns the agent Map + pending asks;
