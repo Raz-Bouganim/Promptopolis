@@ -18,7 +18,7 @@
 Running one agent in a terminal is fine. Running five means five scrollbacks and no quick way to see
 which one is stuck. Promptopolis is a desktop app that shows them on a map instead: each project is an
 island, each agent is a character, and where it stands is what it is doing. When a task is done, you
-can test it, commit it and merge it without leaving the app.
+can review it, test it and merge it without leaving the app.
 
 It runs Claude Code with the login, settings and project history you already have. There is no
 Promptopolis account or server.
@@ -35,8 +35,10 @@ Promptopolis account or server.
   <kbd>N</kbd> takes you to the next one.
 - **Choose how much agents ask.** Set each project to ask you first or to Claude Code's auto mode. A
   Worker does whole tasks. A Lookout only reads and searches.
-- **Finish the work.** Follow the conversation, see which files an agent edited, run the project's tests, use a
-  terminal, preview the website, then commit, open a pull request and merge it.
+- **Review every line.** See all the lines a task changed, comment on them, and send your comments to the
+  agent as one message. Files open in the editor you choose.
+- **Finish the work.** Run the project's tests, use a terminal, preview the website, then commit, open a pull
+  request and merge it.
 - **Say more than text.** Add images, name files with `@`, use `/` commands and pick the model.
 - **Pick up where you left off.** Close the app, and your tasks are there when you open it again.
 - **Make it yours.** Create your character, tell every new agent how you like to work, and keep a roster of
@@ -52,6 +54,10 @@ An agent that needs permission stops and says what it wants and why. Pushing, pu
 always ask, also in auto mode. [`SECURITY.md`](SECURITY.md) says where that protection ends.
 
 ![An agent at the Harbor asks to run git push, with the buttons Allow once and Refuse](docs/readme/ask.png)
+
+### Review the changes line by line
+
+![The Changes view: a changed file with a comment under one of its lines, and a button that sends the comment to the agent](docs/readme/review.png)
 
 ### Go from a finished task to a merged pull request
 
@@ -76,6 +82,7 @@ Everything on the map stands for something real, except trees, rocks and flowers
 | An overgrown island | Nobody has worked there for 30 days |
 | Joined islands | Projects you said belong together |
 | A boat | A task, with its sail up while its agent works |
+| A boat at the pier with crates on deck | A finished task with changes for you to review |
 | An agent's HP | How much of its context is left |
 
 The Map guide in the app explains the rest.
