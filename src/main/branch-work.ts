@@ -1,6 +1,12 @@
 import { createPull, mergePull, readGitHub } from "../agent/github.ts";
 import type { ToolResult } from "../agent/run-tool.ts";
-import { commitFiles, pushBranch, readWorkBranch, refused } from "../agent/work-branch.ts";
+import {
+  commitFiles,
+  fetchRemote,
+  pushBranch,
+  readWorkBranch,
+  refused,
+} from "../agent/work-branch.ts";
 import type { GitHubReading } from "../core/pull-request.ts";
 import type {
   BranchAction,
@@ -68,7 +74,12 @@ export class BranchWork {
   }
 
   merge({ folder, number, headSha, method }: MergeRequest): Promise<boolean> {
-    return this.act(folder, "merge", () => mergePull(folder, number, headSha, method));
+    return this.act(folder, "merge", async () => {
+      const merged = await mergePull(folder, number, headSha, method);
+      // Until git knows about the merge, the task still looks like it waits for a review.
+      if (merged.ok) await fetchRemote(folder);
+      return merged;
+    });
   }
 
   private async act(

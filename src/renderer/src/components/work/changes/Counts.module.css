@@ -1,0 +1,13 @@
+.counts {
+  font: 500 16px/1.4 var(--font-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.added {
+  color: var(--status-ok);
+}
+
+.removed {
+  color: var(--status-bad);
+}

@@ -1,0 +1,26 @@
+.bar {
+  position: sticky;
+  z-index: 2;
+  bottom: -10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px -12px -10px;
+  padding: 10px 12px;
+  background: #fffaea;
+  box-shadow: inset 0 2px 0 var(--border);
+}
+
+.bar p {
+  margin: 0;
+}
+
+.adrift {
+  color: var(--fg-dim);
+}
+
+.send {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

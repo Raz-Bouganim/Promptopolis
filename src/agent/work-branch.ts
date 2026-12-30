@@ -80,6 +80,12 @@ export async function pushBranch(folder: string): Promise<ToolResult> {
   });
 }
 
+/** Brings what git knows about the remote up to date. No branch of the user's moves. */
+export async function fetchRemote(folder: string): Promise<void> {
+  const fetched = await runTool("git", ["fetch", REMOTE], { folder });
+  if (!fetched.ok) console.warn(`[branch] could not fetch in ${folder}`, fetched.message);
+}
+
 /** The result of something that wasn't tried. */
 export function refused(message: string): ToolResult {
   return { ok: false, exitCode: null, message };

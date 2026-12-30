@@ -1,0 +1,26 @@
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+  margin: 6px 10px;
+  padding: 8px 10px;
+  background: #fff3c4;
+  box-shadow: inset 4px 0 0 #efb13c;
+  font: 500 16px/1.4 var(--font-text);
+}
+
+.comment p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  font-size: 18px;
+}

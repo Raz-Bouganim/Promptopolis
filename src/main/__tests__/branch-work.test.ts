@@ -153,6 +153,13 @@ describe("acting", () => {
     expect(called()).toEqual([["pr", "merge", "7", "--squash", "--match-head-commit=abc"]]);
   });
 
+  it("learns what is new on the remote after a merge", async () => {
+    git("--git-dir", join(folder, "server.git"), "branch", "newer", "main");
+    reply({});
+    await new BranchWork().merge({ folder: project, number: 7, headSha: "abc", method: "squash" });
+    expect(() => git("rev-parse", "--verify", "origin/newer")).not.toThrow();
+  });
+
   it("does one thing at a time, and shows it", async () => {
     const go = join(folder, "go");
     reply({ "pr merge": { until: go } });

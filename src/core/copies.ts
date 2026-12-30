@@ -10,6 +10,8 @@ export interface CopyState {
   readonly changedFiles: number;
   /** Commits on no other branch and on no remote. */
   readonly unsavedCommits: number;
+  /** Whether its files differ from the project it was made from. */
+  readonly hasChanges: boolean;
   /** Files and folders git ignores, which would go with the copy. */
   readonly ignored: readonly string[];
 }

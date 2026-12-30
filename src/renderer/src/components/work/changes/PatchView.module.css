@@ -1,0 +1,24 @@
+.pane {
+  position: relative;
+  --diffs-font-family: var(--font-code);
+  --diffs-font-size: 14px;
+  --diffs-line-height: 21px;
+  --diffs-modified-color-override: #b97d1c;
+  --diffs-bg-selection-override: #ffe9a8;
+  --diffs-bg-selection-number-override: #ffdc7a;
+}
+
+.pane:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* For screen readers: the lines themselves are out of their reach. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

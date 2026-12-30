@@ -15,10 +15,12 @@ import {
 } from "../shared/ipc.ts";
 import { MESSAGES_IPC } from "../shared/messages-ipc.ts";
 import { branchBridge } from "./branch-bridge.ts";
+import { reviewBridge } from "./review-bridge.ts";
 import { runBridge } from "./run-bridge.ts";
 
 const bridge: PromptopolisBridge = {
   branch: branchBridge,
+  review: reviewBridge,
   run: runBridge,
 
   spawnAgent: (req: SpawnRequest) => ipcRenderer.invoke(IPC.spawnAgent, req),

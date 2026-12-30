@@ -29,15 +29,15 @@ code-conventions authority; keep `npm run check` green before every commit.
 
 Done when three tasks run in one project, the app is closed and reopened, and all three continue.
 
-**Wave 2, finish the work here**, approved on 2026-12-29. The work screen is built. Four parts
-follow in parallel, one PR each, and each has its own place so they don't meet in the same files:
+**Wave 2, finish the work here**, approved on 2026-12-29. The work screen and its four
+parts are built. Each part has its own place:
 
 | Part | Its place |
 |---|---|
 | Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
-| Pull requests: commit, open, checks, merge (built) | `components/work/branch/` |
+| Pull requests: commit, open, checks, merge | `components/work/branch/` |
 | Run: terminal, run and test buttons, website preview | `components/work/run/` |
-| Better messages (built): images, file picker, commands, model choice | `components/message/`, `MessageForm`, `use-messages.ts` |
+| Better messages: images, file picker, commands, model choice | `components/message/`, `MessageForm`, `use-messages.ts` |
 
 - A view gets the agent and `copies`. Anything more it reads in a hook of its own, not through `App.tsx`.
 - New channels go in their own `shared/<part>-ipc.ts` and `main/<part>-handlers.ts`, so `shared/ipc.ts`,
@@ -147,6 +147,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   `agent/github.ts` the user's own `gh`; `main/branch-work.ts` does one thing at a time per folder and keeps a
   failure while no view is open. A merge names the commit you saw, so GitHub refuses it when a newer one was
   pushed. Pull requests from a fork aren't found, and a push only ever goes to `origin`.
+- **2026-12-30** — Review a task's changes: every changed line in the Changes view, comments on lines that go to
+  the agent as one message, and the file opens at the line in an editor each person chooses. A finished task with
+  changes docks beside the pier with crates aboard and says "Done, ready for your review".
 - **2026-12-29** — Signs on the map stay whole at its edges and off the bridges of other islands
   (`links/sign-places.ts`). A bridge that ran behind a third island's sign made that island look joined.
   A sign that can't stay over its island goes below it, or slides aside.
@@ -267,6 +270,12 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
   while an agent runs in it. Measured on SDK 0.3.352: the full settings ran the project's `SessionStart` hook and
   MCP server before any message.
 - **2026-12-30** — **The model isn't saved here.** Claude Code brings it back when a session continues.
+- **2026-12-30** — **A copy's changes are counted from where its branch left the project**, committed or not. A
+  folder without its own copy shows what isn't committed, whoever changed it, so such a task never docks.
+- **2026-12-30** — **No editor is assumed.** The choice is an app picked in a file dialog, saved in `editor.json`; until
+  then the Mac's default text editor opens. Terminals are refused, because they would run the file.
+- **2026-12-30** — **`@pierre/diffs` draws the changed lines** (Apache-2.0), loaded when the view opens. Unsent comments
+  live only in the open window: a reload loses them.
 - **2026-12-26** — **A project nobody set asks first**, and the map counts how many aren't set. Nothing on disk
   says which projects are a client's, so the app doesn't guess.
 - **2026-12-26** — **Pushes are caught by the `PreToolUse` hook returning `ask`**, which reaches `canUseTool` in
@@ -618,6 +627,10 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **`git diff` leaves out new files.** `git add --intent-to-add` lists them, through a throwaway
+  `GIT_INDEX_FILE` so the agent's own index stays as it was.
+- **A squash merge makes a new commit, so ancestry says the work isn't merged.** `git merge-tree` tells: merging it
+  again would change nothing. Once the same lines change again in the project, that no longer works.
 - **Pixi's `preference: "webgl"` still falls back to other renderers.** Pass an array
   (`["webgl"]`) to allow only the ones listed; `init()` then rejects when none is available.
 - **`x * bigPrime` loses its low bits past 2^53.** Hashes of 32-bit seeds need `Math.imul`.

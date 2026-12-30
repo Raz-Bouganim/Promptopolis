@@ -18,6 +18,8 @@ interface TaskListProps {
   /** The finished work you have looked at. */
   seen: SeenNeeds;
   copies: Copies;
+  /** The agents whose work is ready to review. */
+  ready: ReadonlySet<string>;
   /** Sessions Promptopolis only watches. */
   outside: readonly OutsideSession[];
   selectedId: string | null;
@@ -35,6 +37,7 @@ export function TaskList({
   agents,
   seen,
   copies,
+  ready,
   outside,
   selectedId,
   labelOf,
@@ -51,6 +54,7 @@ export function TaskList({
       task={task}
       home={labelOf(task.agent.project)}
       leftBehind={leftBehindBy(task.agent, copies)}
+      isReady={ready.has(task.agent.id)}
       selectedId={selectedId}
       onSelect={onSelect}
     />
@@ -102,19 +106,28 @@ interface TaskEntryProps {
   task: Task;
   home: string;
   leftBehind: string | null;
+  isReady: boolean;
   selectedId: string | null;
   onSelect: (agentId: string) => void;
 }
 
-function TaskEntry({ task, home, leftBehind, selectedId, onSelect }: TaskEntryProps): JSX.Element {
+function TaskEntry({
+  task,
+  home,
+  leftBehind,
+  isReady,
+  selectedId,
+  onSelect,
+}: TaskEntryProps): JSX.Element {
   const { agent, helpers } = task;
+  const activity = isReady ? "Done, ready for your review" : agentActivity(agent);
   return (
     <li>
       <AgentRow
         agent={agent}
         title={taskTitle(agent)}
         home={`${agent.name}, ${home}`}
-        activity={leftBehind ? `Ended. Its copy holds ${leftBehind}` : agentActivity(agent)}
+        activity={leftBehind ? `Ended. Its copy holds ${leftBehind}` : activity}
         isSelected={agent.id === selectedId}
         onSelect={() => onSelect(agent.id)}
       />

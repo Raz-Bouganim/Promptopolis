@@ -12,7 +12,13 @@ it("finds the copy around a folder and the project it came from", () => {
 });
 
 it("says what would be lost with a copy", () => {
-  const clean = { branch: "b", changedFiles: 0, unsavedCommits: 0, ignored: [".env"] };
+  const clean = {
+    branch: "b",
+    changedFiles: 0,
+    unsavedCommits: 0,
+    hasChanges: false,
+    ignored: [".env"],
+  };
   expect(unsavedWork(clean)).toBeNull();
   expect(unsavedWork({ ...clean, changedFiles: 1 })).toBe("1 changed file");
   expect(unsavedWork({ ...clean, changedFiles: 2, unsavedCommits: 1 })).toBe(
