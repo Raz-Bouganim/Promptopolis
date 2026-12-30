@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
 import { knownClasses } from "../../../core/agent-class/registry.ts";
 import { freeName, isNameTaken, suggestedName } from "../../../core/agent-names.ts";
+import type { OwnSettings } from "../../../core/own-settings.ts";
 import type { RosterMember } from "../../../core/roster.ts";
 import type { WorldState } from "../../../core/world.ts";
 import { useWorkplace, type Workplace } from "./use-workplace.ts";
+import { useOwnSettings } from "./use-own-settings.ts";
 import { useRoster, type Roster } from "./use-roster.ts";
 
 /** The form that starts an agent. What is typed stays while the form is closed. */
@@ -20,6 +22,8 @@ export interface NewAgent {
   folder: string;
   /** The project the folder belongs to, or `""` for none yet. */
   project: string;
+  /** What the project brings along for Claude Code. */
+  ownSettings: OwnSettings;
   workplace: Workplace;
   task: string;
   setName: (name: string) => void;
@@ -37,6 +41,7 @@ export interface NewAgent {
 
 export function useNewAgent(
   world: WorldState,
+  trusted: readonly string[],
   onStarted: (agentId: string, project: string) => void,
 ): NewAgent {
   // `null` until typed, so the field follows the next free name.
@@ -44,7 +49,8 @@ export function useNewAgent(
   const [memberName, setMemberName] = useState<string | null>(null);
   const [newClass, setNewClass] = useState(knownClasses()[0] ?? "Worker");
   const [{ folder, project }, setPlace] = useState({ folder: "", project: "" });
-  const roster = useRoster(folder || null);
+  const ownSettings = useOwnSettings(folder, trusted);
+  const roster = useRoster(folder || null, ownSettings.isTrusted);
   const [task, setTask] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -120,6 +126,7 @@ export function useNewAgent(
     member,
     folder,
     project,
+    ownSettings,
     workplace,
     task,
     setName: setTypedName,

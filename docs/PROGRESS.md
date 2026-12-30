@@ -101,6 +101,10 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   SDK quirks), `agent-color.ts` (`agentHue()` / `agentColor()`). The raw-log panel
   (`components/RawLog.tsx`) deliberately does *not* use `bubbleLine` — its own literal
   `firstLine` keeps the log faithful.
+- Trusting a project: what a project brings along for Claude Code (settings, hooks, MCP servers, agents,
+  `CLAUDE.md`) loads only once the user trusts it, because it can run commands without asking.
+  `main/project-trust.ts` `isTrusted()` decides: trusted here (`trusted` in `town.json`) or already in
+  Claude Code (`~/.claude.json`, read only). Anything new that runs a project's own code asks it too.
 - Roles: `src/core/agent-class/` — one `AgentClassPolicy` per role (`worker.ts`, `lookout.ts`),
   `shared-work.ts` (which calls are a push or a pull request) and `registry.ts`. The field is still
   called `agentClass`, in events and saved files. Permissions per project: `core/trust.ts`, saved as

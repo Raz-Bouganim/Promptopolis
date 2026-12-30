@@ -10,9 +10,18 @@ interface TrustPanelProps {
   projects: readonly TownPlace[];
   trust: TrustChoices;
   onChoose: (project: string, trust: Trust) => void;
+  /** Projects whose own Claude settings load because the user said so here. */
+  trusted: readonly string[];
+  onDistrust: (project: string) => void;
 }
 
-export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.Element {
+export function TrustPanel({
+  projects,
+  trust,
+  onChoose,
+  trusted,
+  onDistrust,
+}: TrustPanelProps): JSX.Element {
   return (
     <>
       <p className={styles.note}>
@@ -37,6 +46,14 @@ export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.
               name={`Permissions in ${label}`}
               onChoose={(chosen) => onChoose(project, chosen)}
             />
+            {trusted.includes(project) && (
+              <button
+                title="Agents that start or continue from now on leave its Claude settings out."
+                onClick={() => onDistrust(project)}
+              >
+                Stop trusting its Claude settings
+              </button>
+            )}
           </li>
         ))}
       </ul>

@@ -10,6 +10,8 @@ interface ToolGateOptions {
   agentClass: string;
   owners: ToolCallOwners;
   emit: (draft: EventDraft) => void;
+  /** Whether "Always" would last: it is saved in the project's settings. */
+  canRemember: boolean;
   sessionId: () => string | null;
   requestPermission: (ask: PermissionAsk) => Promise<AskReply>;
 }
@@ -64,7 +66,9 @@ export function toolGate(opts: ToolGateOptions): ToolGate {
       input,
       // It asks again next time, so "Always" would be a false promise.
       canRemember:
-        (suggestions?.length ?? 0) > 0 && toolVerdict(agentClass, tool, input).kind !== "ask",
+        opts.canRemember &&
+        (suggestions?.length ?? 0) > 0 &&
+        toolVerdict(agentClass, tool, input).kind !== "ask",
       ...(title ? { title } : {}),
       ...(decisionReason ? { reason: decisionReason } : {}),
     });

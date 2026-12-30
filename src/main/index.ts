@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrowserWindow, app, dialog, ipcMain } from "electron";
+import { findOwnSettings } from "../agent/own-settings.ts";
 import { readOutsideSessions } from "../agent/outside-sessions.ts";
 import { readPastChecks } from "../agent/past-checks.ts";
 import { findProjectLinks } from "../agent/project-links.ts";
@@ -23,7 +24,14 @@ import { canBeCopied, readCopies } from "../agent/task-copies.ts";
 import { readUnpushed } from "../agent/unpushed-commits.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
-import { addProject, hideProject, type OutsideReading, type TownChoices } from "../core/town.ts";
+import type { OwnSettings } from "../core/own-settings.ts";
+import {
+  addProject,
+  hideProject,
+  setTrusted,
+  type OutsideReading,
+  type TownChoices,
+} from "../core/town.ts";
 import { isTrust, trustIn } from "../core/trust.ts";
 import { introduction, youFrom, type You } from "../core/you.ts";
 import {
@@ -35,6 +43,7 @@ import {
   type SaveToRosterRequest,
   type SaveToRosterResult,
   type SetTrustRequest,
+  type SetTrustedRequest,
   type SpawnRequest,
   type SpawnResult,
   type StopAgentRequest,
@@ -43,6 +52,7 @@ import {
 import { AgentSupervisor } from "./agent-supervisor.ts";
 import { Alerts } from "./alerts.ts";
 import { notify } from "./notify.ts";
+import { isTrusted } from "./project-trust.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 import { adoptShellEnvironment } from "./shell-environment.ts";
 import { slug } from "./spawn-id.ts";
@@ -130,6 +140,7 @@ const supervisor = new AgentSupervisor({
   },
   introduction: () => introduction(loadYou()),
   trustIn: (project) => trustIn(readTownChoices(townFile()).trust, project),
+  isTrusted: (project) => isTrusted(project, townFile()),
   onEvent: (event) => alerts.observe(event),
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
@@ -160,6 +171,10 @@ function setTrust({ project, trust }: SetTrustRequest): TownChoices {
   const choices = changeTown((town) => ({ ...town, trust: { ...town.trust, [project]: trust } }));
   supervisor.setTrust(project, trust);
   return choices;
+}
+
+function readOwnSettings(folder: string): OwnSettings {
+  return { files: findOwnSettings(folder), isTrusted: isTrusted(projectRoot(folder), townFile()) };
 }
 
 async function pickFolder(): Promise<PickedFolder | null> {
@@ -288,13 +303,20 @@ void app.whenReady().then(async () => {
   );
   ipcMain.handle(IPC.setTrust, (_evt, req: SetTrustRequest) => setTrust(req));
 
+  ipcMain.handle(IPC.readOwnSettings, (_evt, folder: string) => readOwnSettings(folder));
+  ipcMain.handle(IPC.setTrusted, (_evt, { project, isTrusted }: SetTrustedRequest) =>
+    changeTown((choices) => setTrusted(choices, project, isTrusted)),
+  );
+
   ipcMain.handle(IPC.canBeCopied, (_evt, folder: string) => canBeCopied(folder));
   ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));
   ipcMain.handle(IPC.removeCopy, (_evt, path: string) => supervisor.removeCopy(path));
 
   ipcMain.handle(IPC.loadYou, loadYou);
   ipcMain.handle(IPC.saveYou, (_evt, you: unknown) => saveYou(you));
-  ipcMain.handle(IPC.loadRoster, (_evt, folder: string | null) => readRoster(folder));
+  ipcMain.handle(IPC.loadRoster, (_evt, folder: string | null) =>
+    readRoster(folder !== null && isTrusted(projectRoot(folder), townFile()) ? folder : null),
+  );
   ipcMain.handle(
     IPC.saveToRoster,
     (_evt, { draft, project }: SaveToRosterRequest): SaveToRosterResult =>

@@ -50,6 +50,8 @@ export interface TownChoices extends LinkChoices {
   readonly added: readonly string[];
   readonly berths: Berths;
   readonly trust: TrustChoices;
+  /** Projects whose own Claude settings agents may load. */
+  readonly trusted: readonly string[];
 }
 
 export const NO_CHOICES: TownChoices = {
@@ -57,6 +59,7 @@ export const NO_CHOICES: TownChoices = {
   added: [],
   berths: {},
   trust: {},
+  trusted: [],
   joined: [],
   apart: [],
 };
@@ -220,6 +223,11 @@ export function addProject(choices: TownChoices, path: string): TownChoices {
     hidden: without(choices.hidden, path),
     added: [...without(choices.added, path), path],
   };
+}
+
+export function setTrusted(choices: TownChoices, path: string, isTrusted: boolean): TownChoices {
+  const others = without(choices.trusted, path);
+  return { ...choices, trusted: isTrusted ? [...others, path] : others };
 }
 
 function without(paths: readonly string[], path: string): string[] {
