@@ -13,9 +13,10 @@ export interface Roster {
  * The agents saved for a folder. Read again whenever the window gets the focus back, because
  * the files are also edited outside the app.
  *
- * @param folder - `null` for only the user's own
+ * @param folder    - `null` for only the user's own
+ * @param isTrusted - whether the folder's agents count, so a change is read again
  */
-export function useRoster(folder: string | null): Roster {
+export function useRoster(folder: string | null, isTrusted: boolean): Roster {
   const [members, setMembers] = useState<readonly RosterMember[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const latestRead = useRef(0);
@@ -39,7 +40,7 @@ export function useRoster(folder: string | null): Roster {
     reread();
     window.addEventListener("focus", reread);
     return () => window.removeEventListener("focus", reread);
-  }, [read]);
+  }, [read, isTrusted]);
 
   return {
     members,
