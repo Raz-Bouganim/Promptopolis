@@ -35,7 +35,7 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
 | Part | Its place |
 |---|---|
 | Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
-| Pull requests: commit, open, checks, merge | `components/work/branch/` |
+| Pull requests: commit, open, checks, merge (built) | `components/work/branch/` |
 | Run: terminal, run and test buttons, website preview | `components/work/run/` |
 | Better messages: images, file picker, commands, model choice | `MessageForm`, `use-messages.ts` |
 
@@ -139,6 +139,11 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-30** — Run view: buttons for the project's own run and test commands, a terminal in the agent's folder,
   and a preview of the website it serves. Commands need a trusted project, and main reads the script again
   on every click: one that changed since it was shown is refused. Closing the window ends them all.
+- **2026-12-30** — A task's work goes from changed files to merged in the Branch view: pick files and commit, push
+  and open a pull request, follow its checks, merge on a second click. `agent/work-branch.ts` runs git and
+  `agent/github.ts` the user's own `gh`; `main/branch-work.ts` does one thing at a time per folder and keeps a
+  failure while no view is open. A merge names the commit you saw, so GitHub refuses it when a newer one was
+  pushed. Pull requests from a fork aren't found, and a push only ever goes to `origin`.
 - **2026-12-29** — Signs on the map stay whole at its edges and off the bridges of other islands
   (`links/sign-places.ts`). A bridge that ran behind a third island's sign made that island look joined.
   A sign that can't stay over its island goes below it, or slides aside.

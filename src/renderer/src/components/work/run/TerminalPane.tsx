@@ -39,13 +39,13 @@ export function TerminalPane({
           </button>
         ))}
         {command !== null && ending === null && (
-          <button onClick={() => window.promptopolis.stopTerminal(id)}>Stop</button>
+          <button onClick={() => window.promptopolis.run.stopTerminal(id)}>Stop</button>
         )}
         {ending !== null && onRunAgain && <button onClick={onRunAgain}>Run again</button>}
         {(command === null || ending !== null) && (
           <button
             title={ending === null ? "Also stops what runs in it" : undefined}
-            onClick={() => window.promptopolis.closeTerminal(id)}
+            onClick={() => window.promptopolis.run.closeTerminal(id)}
           >
             Close
           </button>

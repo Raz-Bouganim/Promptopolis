@@ -47,7 +47,7 @@ export function useTerminal(
   useEffect(() => {
     const element = ref.current;
     if (!element || !window.promptopolis) return;
-    const { promptopolis } = window;
+    const { run } = window.promptopolis;
     const terminal = new Terminal({
       theme: THEME,
       fontFamily: getComputedStyle(element).getPropertyValue("--font-code"),
@@ -77,12 +77,12 @@ export function useTerminal(
     /** A program's questions to the terminal were answered when they were first shown. */
     let isRepeating = false;
     terminal.onData((text) => {
-      if (!isRepeating) promptopolis.typeInTerminal(id, text);
+      if (!isRepeating) run.typeInTerminal(id, text);
     });
-    terminal.onResize((size) => promptopolis.resizeTerminal(id, size));
+    terminal.onResize((size) => run.resizeTerminal(id, size));
 
     let hasStarted = false;
-    const detach = promptopolis.attachTerminal(id, ({ text, kind }) => {
+    const detach = run.attachTerminal(id, ({ text, kind }) => {
       if (kind === "start") {
         hasStarted = true;
         isRepeating = true;
@@ -91,14 +91,14 @@ export function useTerminal(
           isRepeating = false;
         });
       } else if (hasStarted) {
-        terminal.write(text, () => promptopolis.terminalShown(id, text.length));
+        terminal.write(text, () => run.terminalShown(id, text.length));
       }
     });
 
     const resize = new ResizeObserver(() => fit.fit());
     resize.observe(element);
     fit.fit();
-    promptopolis.resizeTerminal(id, { cols: terminal.cols, rows: terminal.rows });
+    run.resizeTerminal(id, { cols: terminal.cols, rows: terminal.rows });
     if (hasFocus) terminal.focus();
 
     return () => {

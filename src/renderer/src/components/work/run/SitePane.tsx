@@ -52,8 +52,8 @@ export function SitePane({ folder, site }: SitePaneProps): JSX.Element {
   );
 }
 
-function act(action: Parameters<typeof window.promptopolis.siteAction>[0]): void {
-  window.promptopolis.siteAction(action);
+function act(action: Parameters<typeof window.promptopolis.run.siteAction>[0]): void {
+  window.promptopolis.run.siteAction(action);
 }
 
 function Page(): JSX.Element {
@@ -61,7 +61,7 @@ function Page(): JSX.Element {
   useSitePlace(ref);
   useEffect(
     () =>
-      window.promptopolis.onAppKey((key) => {
+      window.promptopolis.run.onAppKey((key) => {
         // As if it was pressed here, so the app's keys are listed in one place.
         const code = /\d/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`;
         window.dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey: true }));
@@ -75,7 +75,7 @@ function AddressForm({ folder, url }: { folder: string; url: string | null }): J
   const [address, setAddress] = useState(url === null ? "" : siteLabel(url));
   const [isRefused, setIsRefused] = useState(false);
   const go = async (): Promise<void> => {
-    const isOpen = await window.promptopolis.openSite(folder, address).catch(() => false);
+    const isOpen = await window.promptopolis.run.openSite(folder, address).catch(() => false);
     setIsRefused(!isOpen);
   };
   return (

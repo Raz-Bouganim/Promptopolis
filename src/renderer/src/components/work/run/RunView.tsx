@@ -32,7 +32,7 @@ export function RunView({ agent, trusted, onTrustProject }: WorkViewProps): JSX.
   const showSite = useCallback(
     (url: string): void => {
       setChosen(SITE);
-      void window.promptopolis.openSite(folder, url);
+      void window.promptopolis.run.openSite(folder, url);
     },
     [folder],
   );

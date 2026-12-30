@@ -38,7 +38,11 @@ export function useRun(folder: string, trusted: readonly string[]): RunModel {
 
   useEffect(() => {
     if (!window.promptopolis) return;
-    return pollWhileVisible(() => window.promptopolis.readCommands(folder), setProject, PAUSE_MS);
+    return pollWhileVisible(
+      () => window.promptopolis.run.readCommands(folder),
+      setProject,
+      PAUSE_MS,
+    );
   }, [folder, trusted]);
 
   const start = async (starting: Promise<StartResult>): Promise<string | null> => {
@@ -52,17 +56,17 @@ export function useRun(folder: string, trusted: readonly string[]): RunModel {
     terminals: terminals.filter((t) => t.folder === folder),
     site: site?.folder === folder ? site : null,
     problem,
-    run: (command) => start(window.promptopolis.runCommand({ folder, command })),
-    openShell: () => start(window.promptopolis.openShell(folder)),
+    run: (command) => start(window.promptopolis.run.runCommand({ folder, command })),
+    openShell: () => start(window.promptopolis.run.openShell(folder)),
   };
 }
 
-const readTerminals = (): Promise<TerminalInfo[]> => window.promptopolis.listTerminals();
+const readTerminals = (): Promise<TerminalInfo[]> => window.promptopolis.run.listTerminals();
 const watchTerminals = (take: (all: TerminalInfo[]) => void): (() => void) =>
-  window.promptopolis.onTerminals(take);
-const readSite = (): Promise<SiteState | null> => window.promptopolis.readSite();
+  window.promptopolis.run.onTerminals(take);
+const readSite = (): Promise<SiteState | null> => window.promptopolis.run.readSite();
 const watchSite = (take: (site: SiteState | null) => void): (() => void) =>
-  window.promptopolis.onSite(take);
+  window.promptopolis.run.onSite(take);
 
 /**
  * A value `main/` owns, and its changes.

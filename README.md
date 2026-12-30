@@ -4,8 +4,9 @@ A desktop app that drives the Claude Code you already have and shows your parall
 map. Each project is a building, each kind of work is a room, and permission prompts are
 encounters you actually read.
 
-Promptopolis runs entirely on your machine. It launches your own installed, already-signed-in
-`claude` and never sees, stores or proxies a credential. There is no server and no account.
+Promptopolis launches your own installed, already-signed-in `claude` and never sees, stores or
+proxies a credential. It has no server, no account and no tracking of its own. Claude Code does send
+your work to Anthropic: see [Privacy](#privacy).
 
 > Status: early development. There is no download yet: you build the Mac app yourself, with one
 > command.
@@ -27,6 +28,22 @@ joined islands stay: they are in `~/Library/Application Support/Promptopolis`, w
 uses too. macOS can ask again for access to your folders after an update, because the app isn't
 signed with an Apple developer account. For the same reason, a copy sent to another Mac is
 blocked there until its owner allows it in System Settings > Privacy & Security.
+
+## Privacy
+
+- **What leaves your computer.** Promptopolis itself sends none of your work. (On Windows and Linux,
+  Electron can download a spelling dictionary from Google.) The agents are Claude Code, which
+  sends your messages and what the agents read to Anthropic, or to the provider you set up. How long
+  that is kept, and whether it trains models, depends on your Claude account:
+  [Claude Code's data usage](https://code.claude.com/docs/en/data-usage). Agents can also use the
+  network through the commands and tools you allow.
+- **What stays on it.** Promptopolis logs every session as plain text: your messages, the commands and
+  the files agents write. On a Mac the logs are in `~/Library/Application Support/Promptopolis/sessions`.
+- **How to delete it.** Event log > Delete removes the logs of ended sessions. To remove everything,
+  quit the app and delete the `Promptopolis` folder above. Claude Code keeps its own history in
+  `~/.claude/projects`, for 30 days unless you change that.
+
+What Promptopolis asks you first, and how to report a security problem: [`SECURITY.md`](SECURITY.md).
 
 ## Run from source
 

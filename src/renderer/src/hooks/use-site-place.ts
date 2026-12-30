@@ -21,7 +21,7 @@ export function useSitePlace(ref: RefObject<HTMLElement>): void {
     let isClear = false;
     const place = (): void => {
       const { x, y, width, height } = element.getBoundingClientRect();
-      window.promptopolis.placeSite(isClear ? { x, y, width, height } : null);
+      window.promptopolis.run.placeSite(isClear ? { x, y, width, height } : null);
     };
     const options: VisibilityObserverInit = {
       trackVisibility: true,
@@ -43,7 +43,7 @@ export function useSitePlace(ref: RefObject<HTMLElement>): void {
       cover.disconnect();
       size.disconnect();
       document.removeEventListener("scroll", place, true);
-      window.promptopolis.placeSite(null);
+      window.promptopolis.run.placeSite(null);
     };
   }, [ref]);
 }
