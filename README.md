@@ -31,8 +31,10 @@ blocked there until its owner allows it in System Settings > Privacy & Security.
 
 ## Privacy
 
-- **What leaves your computer.** Promptopolis itself sends none of your work. (On Windows and Linux,
-  Electron can download a spelling dictionary from Google.) The agents are Claude Code, which
+- **What leaves your computer.** Promptopolis itself sends your work only when you click to push it or to
+  open a pull request: then it goes to your project's own git remote and GitHub, with your own
+  sign-in. While a task's Branch view is open, it also asks GitHub about that branch. (On Windows and
+  Linux, Electron can download a spelling dictionary from Google.) The agents are Claude Code, which
   sends your messages and what the agents read to Anthropic, or to the provider you set up. How long
   that is kept, and whether it trains models, depends on your Claude account:
   [Claude Code's data usage](https://code.claude.com/docs/en/data-usage). Agents can also use the
