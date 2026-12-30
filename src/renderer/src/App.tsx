@@ -1,4 +1,5 @@
-// The app shell: the tasks beside the map, and over the map whoever you are talking to.
+// The app shell: the tasks beside the map, and whoever you are talking to, in a box over the map
+// or on the work screen beside it.
 // It owns what is selected and what is open. Verified live via the stub.
 
 import { useEffect, useRef, useState } from "react";
@@ -10,9 +11,7 @@ import { trustIn } from "../../core/trust.ts";
 import type { AgentState } from "../../core/world.ts";
 import styles from "./App.module.css";
 import { AddProject } from "./components/AddProject.tsx";
-import { AgentFocus } from "./components/AgentFocus.tsx";
 import { BudgetGauge } from "./components/BudgetGauge.tsx";
-import { CopyNote } from "./components/CopyNote.tsx";
 import { DialogueBox } from "./components/DialogueBox.tsx";
 import { MapActions } from "./components/MapActions.tsx";
 import { MapGuide } from "./components/MapGuide.tsx";
@@ -25,21 +24,26 @@ import { YourRow } from "./components/YourRow.tsx";
 import { ProjectLinks } from "./components/ProjectLinks.tsx";
 import { RawLog } from "./components/RawLog.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
+import type { Talk } from "./components/talk.ts";
 import { TaskList } from "./components/TaskList.tsx";
 import { WorldMap } from "./components/WorldMap.tsx";
 import { TrustPanel } from "./components/TrustPanel.tsx";
+import { WorkScreen } from "./components/work/WorkScreen.tsx";
+import { WORK_VIEWS } from "./components/work/work-views.ts";
+import { cx } from "./cx.ts";
 import { useAsks } from "./hooks/use-asks.ts";
 import { useCopies } from "./hooks/use-copies.ts";
 import { useHeight } from "./hooks/use-height.ts";
 import { useMessages } from "./hooks/use-messages.ts";
 import { useNeeds } from "./hooks/use-needs.ts";
 import { useNewAgent } from "./hooks/use-new-agent.ts";
+import { useShortcuts } from "./hooks/use-shortcuts.ts";
 import { useTown } from "./hooks/use-town.ts";
+import { useWorkScreen } from "./hooks/use-work-screen.ts";
 import { useWorld } from "./hooks/use-world.ts";
 import { useYou } from "./hooks/use-you.ts";
-import { isField, isNextKey } from "./next-key.ts";
 
-type Panel = "agent" | "log" | "projects" | "links" | "guide" | "roster" | "permissions";
+type Panel = "log" | "projects" | "links" | "guide" | "roster" | "permissions";
 
 /** What is filled in over the map. */
 type Form =
@@ -60,8 +64,9 @@ export function App(): JSX.Element {
   const [putOff, setPutOff] = useState<readonly string[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const work = useWorkScreen();
   const [boxRef, boxHeight] = useHeight();
-  const speakerRef = useRef<HTMLDivElement>(null);
+  const speakerRef = useRef<HTMLElement>(null);
   /** How often you were brought to an agent, by the next key or a notification. */
   const [jumps, setJumps] = useState(0);
   const cornerRef = useRef<HTMLDivElement>(null);
@@ -90,7 +95,9 @@ export function App(): JSX.Element {
   };
   const visit = (project: string): void => {
     enter(project);
-    if (agent?.project !== project) setSelectedId(null);
+    if (agent?.project === project) return;
+    setSelectedId(null);
+    work.close();
   };
   const talkTo = (id: string): void => {
     setSelectedId(id);
@@ -128,21 +135,26 @@ export function App(): JSX.Element {
   const toggle = (next: Panel): void => setPanel(panel === next ? null : next);
   const closePanel = (): void => setPanel(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (next && isNextKey(e, isField(e.target))) {
-        e.preventDefault();
-        jumpTo(next.agentId);
-        return;
-      }
-      if (e.key !== "Escape" || e.isComposing) return;
+  /** Forms are filled in over the map, so the work screen makes way for them. */
+  const workView = agent && !form ? work.view : null;
+  /** Selects the agent too: one that only came up with its request would leave with the answer. */
+  const openWork = (a: AgentState, digit: number): void => {
+    const view = WORK_VIEWS[digit - 1];
+    if (!view) return;
+    setSelectedId(a.id);
+    work.show(view.id);
+  };
+  useShortcuts({
+    goToNext: next ? () => jumpTo(next.agentId) : null,
+    showView: agent && !form ? (digit) => openWork(agent, digit) : null,
+    toggleMap: workView ? work.toggleMap : null,
+    goBack: () => {
       if (panel) closePanel();
       else if (form) closeForm();
+      else if (workView) work.close();
       else if (agent) stopTalking();
       else town.leave();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    },
   });
 
   useEffect(() => window.promptopolis?.onShowAgent(jumpTo));
@@ -152,8 +164,27 @@ export function App(): JSX.Element {
     if (jumps > 0) speakerRef.current?.focus();
   }, [jumps]);
 
+  const talk: Talk | null = agent
+    ? {
+        agent,
+        home: labelOf(agent.project),
+        trust: trustIn(town.trust, agent.project),
+        asks: asksOf(agent.id),
+        onAnswer: asks.answer,
+        messages,
+        copies,
+        onSaveToRoster: isUnsaved(agent) ? () => saveAgent(agent) : null,
+      }
+    : null;
+
   return (
-    <div className={styles.app}>
+    <div
+      className={cx(
+        styles.app,
+        workView !== null && styles.working,
+        workView !== null && work.isMapHidden && styles.mapHidden,
+      )}
+    >
       <TaskList
         agents={agents}
         seen={needs.seen}
@@ -216,7 +247,7 @@ export function App(): JSX.Element {
             />
           )}
         </MapActions>
-        {(form ?? agent) && (
+        {(form ?? (agent && !workView)) && (
           <div className={`paper ${styles.box}`} ref={boxRef}>
             {form?.kind === "you" && (
               <YouForm you={yourself.you} onSave={yourself.save} onClose={closeForm} />
@@ -244,18 +275,11 @@ export function App(): JSX.Element {
                 onClose={closeForm}
               />
             )}
-            {!form && agent && (
+            {!form && talk && (
               <DialogueBox
                 boxRef={speakerRef}
-                agent={agent}
-                home={labelOf(agent.project)}
-                asks={asksOf(agent.id)}
-                messages={messages}
-                trust={trustIn(town.trust, agent.project)}
-                copyNote={<CopyNote key={agent.id} agent={agent} copies={copies} />}
-                onAnswer={asks.answer}
-                onDetails={() => toggle("agent")}
-                onSaveToRoster={isUnsaved(agent) ? () => saveAgent(agent) : undefined}
+                talk={talk}
+                onOpenWork={() => openWork(talk.agent, 1)}
                 onClose={stopTalking}
               />
             )}
@@ -263,10 +287,8 @@ export function App(): JSX.Element {
         )}
       </main>
 
-      {panel === "agent" && agent && (
-        <SidePanel title={agent.name} onClose={closePanel}>
-          <AgentFocus key={agent.id} agent={agent} />
-        </SidePanel>
+      {talk && workView && (
+        <WorkScreen boxRef={speakerRef} talk={talk} view={workView} screen={work} />
       )}
       {panel === "roster" && (
         <SidePanel title="Roster" onClose={closePanel}>

@@ -12,9 +12,10 @@ name, window title, icon, favicon, color tokens), and the GitHub repo is now
 PokeHub. CI must be green to merge into `main` (ruleset). `docs/STANDARDS.md` is the
 code-conventions authority; keep `npm run check` green before every commit.
 
-**START HERE next session:** **Wave 1, safe to leave running**, approved on 2026-12-26. The goal is
-to work in Promptopolis all day (`VISION.md`, "Direction" and "Build order"). One thread per part,
-each with its own PR:
+**START HERE next session:** wave 2, below. The goal is to work in Promptopolis all day (`VISION.md`,
+"Direction" and "Build order"). One thread per part, each with its own PR.
+
+**Wave 1, safe to leave running**, approved on 2026-12-26, is merged:
 
 1. Tasks (PR 40) — a git worktree and branch per task, one task list across islands, each task a boat. A
    copy with unsaved work is never deleted.
@@ -27,7 +28,25 @@ each with its own PR:
    Continue goes on with it. Built.
 
 Done when three tasks run in one project, the app is closed and reopened, and all three continue.
-Waves 2-4 are proposed, not approved.
+
+**Wave 2, finish the work here**, approved on 2026-12-29. The work screen is built. Four parts
+follow in parallel, one PR each, and each has its own place so they don't meet in the same files:
+
+| Part | Its place |
+|---|---|
+| Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
+| Pull requests: commit, open, checks, merge | `components/work/branch/` |
+| Run: terminal, run and test buttons, website preview | `components/work/run/` |
+| Better messages: images, file picker, commands, model choice | `MessageForm`, `use-messages.ts` |
+
+- A view gets the agent and `copies`. Anything more it reads in a hook of its own, not through `App.tsx`.
+- New channels go in their own `shared/<part>-ipc.ts` and `main/<part>-handlers.ts`, so `shared/ipc.ts`,
+  `preload/index.ts` and `main/index.ts` get a line each.
+- A view that needs a key for itself, such as Escape in a terminal, calls `preventDefault()` on it.
+  The app's shortcuts leave such a key alone.
+- A view is unmounted when you open another one or another agent, so what must go on lives in `main/`.
+
+Waves 3-4 are proposed, not approved.
 
 Phase 3 (World) is done: truthful map, honest agents, your town, engine update, terminal agents, the
 island map, you and your roster ("Done" below). Replay, levels and badges are postponed.
@@ -46,10 +65,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   open) + `components/`, each `.tsx` with a co-located `*.module.css`, + `hooks/` +
   `styles/global.css` (tokens, buttons and fields, `.room`/`.status-*`, imported **before** any
   component module in `main.tsx` so modules can override). `Crew` is the column beside the map.
-  Over the map lie `MapActions` and one box: `DialogueBox` (with `AskForm`, `QuestionForm` or
-  `MessageForm`) or a form (`NewAgentForm`, `SaveAgentForm`, `YouForm`, all in `BoxForm`).
-  `SidePanel` holds the conversation (`AgentFocus`), `RawLog`, the projects, `RosterPanel` or
-  `MapGuide`. `.paper` is the cream surface: it redefines the color tokens.
+  Over the map lie `MapActions` and one box: `DialogueBox` or a form (`NewAgentForm`,
+  `SaveAgentForm`, `YouForm`, all in `BoxForm`). `SidePanel` holds `RawLog`, the projects,
+  `RosterPanel` or `MapGuide`. The work screen (`components/work/`) takes the place beside the map,
+  which shrinks to a strip or hides. It and `DialogueBox` share `AgentHead`, `AgentAsk` and `AgentFoot`
+  (with `MessageForm`). Keys: `shortcuts.ts` says which key means what, `use-shortcuts.ts` listens. `.paper` is the cream surface: it redefines the color tokens.
   A new thing on the map needs its line in `MapGuide`. `use-town.ts` holds the town and
   which island is open (`null` = the whole sea). `WorldMap` shows both, on one canvas; `IslandSigns` puts a DOM
   button over each island, and is a plain list of projects when there is no WebGL.
@@ -106,6 +126,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 - **2026-12-29** — Signs on the map stay whole at its edges and off the bridges of other islands
   (`links/sign-places.ts`). A bridge that ran behind a third island's sign made that island look joined.
   A sign that can't stay over its island goes below it, or slides aside.
+- **2026-12-29** — A work screen beside the map: conversation, changes, branch, run and journal of one task,
+  with what the log and git already say. 1 to 5 opens it, M hides the map, Escape goes back. It replaces the
+  conversation side panel, whose short list of recent tools was the end of the journal.
 - **2026-12-27** — Sessions survive closing the app. Closing writes `agent.suspended`, not `agent.exited`, and
   the next launch shows every session whose log has no `agent.exited` and that Claude Code still has
   (`agent/open-sessions.ts`). Nothing starts by itself: the first message resumes the session in the same log and

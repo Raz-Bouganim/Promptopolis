@@ -37,8 +37,8 @@ after the spike.
 - All art original or CC0. No Nintendo assets, names or fonts.
 
 ## Current phase
-**Wave 1 — safe to leave running**, approved 2026-12-26. Promptopolis is becoming the app to work in
-all day (`VISION.md`, "Direction"). Waves 2-4 are proposed only: don't start them without approval.
+**Wave 2 — finish the work here**, approved 2026-12-29. Promptopolis is becoming the app to work in
+all day (`VISION.md`, "Direction"). Waves 3-4 are proposed only: don't start them without approval.
 The steps are in `docs/PROGRESS.md`. Phases 0-3 are done, except replay and progression (postponed).
 
 ## Session hygiene

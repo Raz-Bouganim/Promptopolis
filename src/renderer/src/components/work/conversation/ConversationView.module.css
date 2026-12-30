@@ -1,0 +1,34 @@
+.conversation {
+  max-width: 80ch;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-bottom: 12px;
+  color: var(--fg-dim);
+}
+
+.turn {
+  margin-bottom: 14px;
+}
+
+.role {
+  margin-bottom: 2px;
+  color: var(--fg-dim);
+  font-size: 14px;
+}
+
+.yours .role {
+  color: var(--status-ok);
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
