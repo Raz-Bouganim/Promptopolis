@@ -24,7 +24,8 @@ export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.
         It can miss something. The file tools stay inside the project.
       </p>
       <p className={styles.note}>
-        A push or a pull request asks you in both. A change here also reaches agents that are
+        Pushing, opening or merging a pull request, publishing and deploying ask you in both. A
+        command hidden in a script can slip through. A change here also reaches agents that are
         already working. Promptopolis can&apos;t tell which projects belong to a client, so each one
         asks until you set it.
       </p>

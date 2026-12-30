@@ -11,14 +11,14 @@ describe("classGuide", () => {
       "Read and search the project": "yes",
       "Change files": "no",
       "Run commands": "no",
-      "Push and pull requests": "no",
+      "Push, publish and deploy": "no",
       "Start subagents": "no",
       "Use your skills": "limited",
     });
     expect(levels("Worker")).toMatchObject({
       "Change files": "yes",
       "Run commands": "yes",
-      "Push and pull requests": "limited",
+      "Push, publish and deploy": "limited",
       "Use your skills": "yes",
     });
   });
