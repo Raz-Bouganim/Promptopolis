@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { knownClasses } from "../../core/agent-class/registry.ts";
 import { nextNeed } from "../../core/needs.ts";
+import { readyForReview } from "../../core/review.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
 import { trustIn } from "../../core/trust.ts";
@@ -29,6 +30,7 @@ import { TaskList } from "./components/TaskList.tsx";
 import { WorldMap } from "./components/WorldMap.tsx";
 import { TrustPanel } from "./components/TrustPanel.tsx";
 import { WorkScreen } from "./components/work/WorkScreen.tsx";
+import type { WorkViewId } from "./components/work/work-view.ts";
 import { WORK_VIEWS } from "./components/work/work-views.ts";
 import { cx } from "./cx.ts";
 import { useAsks } from "./hooks/use-asks.ts";
@@ -78,6 +80,7 @@ export function App(): JSX.Element {
 
   const agents = agentList(world);
   const copies = useCopies(agents);
+  const ready = readyForReview(agents, copies.states);
   const nextAsk = asks.open.find((e) => !putOff.includes(e.id));
   const talkingId = selectedId ?? nextAsk?.ask.agentId;
   const agent = talkingId === undefined ? undefined : world.agents[talkingId];
@@ -138,15 +141,17 @@ export function App(): JSX.Element {
   /** Forms are filled in over the map, so the work screen makes way for them. */
   const workView = agent && !form ? work.view : null;
   /** Selects the agent too: one that only came up with its request would leave with the answer. */
-  const openWork = (a: AgentState, digit: number): void => {
-    const view = WORK_VIEWS[digit - 1];
-    if (!view) return;
+  const openWork = (a: AgentState, view: WorkViewId): void => {
     setSelectedId(a.id);
-    work.show(view.id);
+    work.show(view);
+  };
+  const openNumbered = (a: AgentState, digit: number): void => {
+    const view = WORK_VIEWS[digit - 1];
+    if (view) openWork(a, view.id);
   };
   useShortcuts({
     goToNext: next ? () => jumpTo(next.agentId) : null,
-    showView: agent && !form ? (digit) => openWork(agent, digit) : null,
+    showView: agent && !form ? (digit) => openNumbered(agent, digit) : null,
     toggleMap: workView ? work.toggleMap : null,
     goBack: () => {
       if (panel) closePanel();
@@ -189,6 +194,7 @@ export function App(): JSX.Element {
         agents={agents}
         seen={needs.seen}
         copies={copies.states}
+        ready={ready}
         outside={town.buildings.flatMap((b) => b.outside)}
         selectedId={agent?.id ?? null}
         labelOf={labelOf}
@@ -214,6 +220,7 @@ export function App(): JSX.Element {
       <main className={styles.map}>
         <WorldMap
           buildings={town.buildings}
+          ready={ready}
           unpushed={town.unpushed}
           links={town.links}
           open={town.open?.project ?? null}
@@ -279,7 +286,8 @@ export function App(): JSX.Element {
               <DialogueBox
                 boxRef={speakerRef}
                 talk={talk}
-                onOpenWork={() => openWork(talk.agent, 1)}
+                isReady={ready.has(talk.agent.id)}
+                onOpenWork={(view) => openWork(talk.agent, view)}
                 onClose={stopTalking}
               />
             )}

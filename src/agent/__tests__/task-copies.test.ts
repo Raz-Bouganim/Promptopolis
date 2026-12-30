@@ -54,8 +54,25 @@ describe("readCopies", () => {
     writeFileSync(join(copy, ".env"), "");
     commit(copy);
     expect(await readCopies([copy])).toEqual({
-      [copy]: { branch: BRANCH, changedFiles: 1, unsavedCommits: 1, ignored: [".env"] },
+      [copy]: {
+        branch: BRANCH,
+        changedFiles: 1,
+        unsavedCommits: 1,
+        hasChanges: true,
+        ignored: [".env"],
+      },
     });
+  });
+
+  it("tells changes from commits, until the project has them", async () => {
+    commit(copy);
+    expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: false } });
+    writeFileSync(join(copy, "new.ts"), "");
+    git(copy, "add", ".");
+    commit(copy);
+    expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: true } });
+    git(project, "merge", BRANCH);
+    expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: false } });
   });
 
   it("counts commits on no branch at all", async () => {

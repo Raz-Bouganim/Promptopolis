@@ -13,8 +13,11 @@ import {
   type PromptopolisBridge,
   type SpawnRequest,
 } from "../shared/ipc.ts";
+import { reviewBridge } from "./review-bridge.ts";
 
 const bridge: PromptopolisBridge = {
+  review: reviewBridge,
+
   spawnAgent: (req: SpawnRequest) => ipcRenderer.invoke(IPC.spawnAgent, req),
 
   stopAgent: (agentId: string) => ipcRenderer.send(IPC.stopAgent, { agentId }),

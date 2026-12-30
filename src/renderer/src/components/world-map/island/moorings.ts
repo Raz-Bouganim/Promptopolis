@@ -3,8 +3,10 @@ import type { IslandLayout } from "./layout.ts";
 import type { Point } from "./paths.ts";
 import { pierOf } from "./terrain.ts";
 
+/** From the pier, nearest first. The one at -24 lies against it. */
+const DOCKS: readonly number[] = [-24, -54];
 /** From the pier, nearest first. Your own ship lies in the gap. */
-const COLUMNS: readonly number[] = [-34, -64, 100, -94, 130, -124, 160, -154, 190];
+const MOORINGS: readonly number[] = [-94, 100, -124, 130, -154, 160, 190];
 const ROWS = 3;
 const ROW_GAP = 32;
 /** Half a boat's length, and the water it needs behind it. */
@@ -12,8 +14,17 @@ const HULL: Point = { x: 13, y: 12 };
 /** How far from the pier's height to look for the shore. */
 const SEARCH = { from: -50, to: 110 };
 
-/** Where tasks' boats lie, by their waterline, in the order they fill up. */
+/** Where boats with work to review lie, by their waterline, in the order they fill up. */
+export function docksOf(layout: IslandLayout): readonly Point[] {
+  return spotsIn(layout, DOCKS);
+}
+
+/** Where the other tasks' boats lie, likewise. */
 export function mooringsOf(layout: IslandLayout): readonly Point[] {
+  return spotsIn(layout, MOORINGS);
+}
+
+function spotsIn(layout: IslandLayout, columns: readonly number[]): readonly Point[] {
   const pier = pierOf(layout);
   const land = landOf(layout);
   const isAfloat = ({ x, y }: Point): boolean =>
@@ -21,7 +32,7 @@ export function mooringsOf(layout: IslandLayout): readonly Point[] {
   const isInPicture = ({ x, y }: Point): boolean =>
     x > HULL.x && x < layout.width - HULL.x && y < layout.height;
 
-  const firstRow = COLUMNS.flatMap((dx) => {
+  const firstRow = columns.flatMap((dx) => {
     const x = pier.x + dx;
     // From the sea inward, so a bay or a lake behind the coast isn't taken for open water.
     let y = pier.y + SEARCH.to;

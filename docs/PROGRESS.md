@@ -29,7 +29,7 @@ code-conventions authority; keep `npm run check` green before every commit.
 
 Done when three tasks run in one project, the app is closed and reopened, and all three continue.
 
-**Wave 2, finish the work here**, approved on 2026-12-29. The work screen is built. Four parts
+**Wave 2, finish the work here**, approved on 2026-12-29. The work screen and Review are built. Four parts
 follow in parallel, one PR each, and each has its own place so they don't meet in the same files:
 
 | Part | Its place |
@@ -123,6 +123,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-30** — Review a task's changes: every changed line in the Changes view, comments on lines that go to
+  the agent as one message, and the file opens at the line in an editor each person chooses. A finished task with
+  changes docks beside the pier with crates aboard and says "Done, ready for your review".
 - **2026-12-29** — A work screen beside the map: conversation, changes, branch, run and journal of one task,
   with what the log and git already say. 1 to 5 opens it, M hides the map, Escape goes back. It replaces the
   conversation side panel, whose short list of recent tools was the end of the journal.
@@ -227,6 +230,12 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-30** — **A copy's changes are counted from where its branch left the project**, committed or not. A
+  folder without its own copy shows what isn't committed, whoever changed it, so such a task never docks.
+- **2026-12-30** — **No editor is assumed.** The choice is an app picked in a file dialog, saved in `editor.json`; until
+  then the Mac's default text editor opens. Terminals are refused, because they would run the file.
+- **2026-12-30** — **`@pierre/diffs` draws the changed lines** (Apache-2.0), loaded when the view opens. Unsent comments
+  live only in the open window: a reload loses them.
 - **2026-12-26** — **A project nobody set asks first**, and the map counts how many aren't set. Nothing on disk
   says which projects are a client's, so the app doesn't guess.
 - **2026-12-26** — **Pushes are caught by the `PreToolUse` hook returning `ask`**, which reaches `canUseTool` in
@@ -578,6 +587,9 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 _Things learned the hard way. One line each — what broke, and what fixed it._
 
+- **`git diff` leaves out new files.** `git add --intent-to-add` lists them, through a throwaway
+  `GIT_INDEX_FILE` so the agent's own index stays as it was.
+- **A squash merge leaves a branch's changes "not in the project"**, because the commits differ. Such a task stays docked.
 - **Pixi's `preference: "webgl"` still falls back to other renderers.** Pass an array
   (`["webgl"]`) to allow only the ones listed; `init()` then rejects when none is available.
 - **`x * bigPrime` loses its low bits past 2^53.** Hashes of 32-bit seeds need `Math.imul`.

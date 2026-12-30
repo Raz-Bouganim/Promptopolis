@@ -25,6 +25,10 @@ const SIGNS: readonly Entry[] = [
   { thing: "A boat", meaning: "A task, with its sail in its agent’s color" },
   { thing: "Sail up, sail down", meaning: "Its agent is at work, or waits for your next message" },
   { thing: "A yellow or red flag on a boat", meaning: "The task needs your answer, or it failed" },
+  {
+    thing: "A boat at the pier, with crates on deck",
+    meaning: "Its task is done, and its own copy holds changes for you to review",
+  },
   { thing: "You, in the captain’s cap", meaning: "The island you have open" },
   { thing: "A small person", meaning: "A helper another agent started" },
   { thing: "A lit place", meaning: "Somebody is working there now" },
@@ -59,6 +63,10 @@ const CONTROLS: readonly Entry[] = [
     thing: "1 to 5, or Command and the number while typing",
     meaning:
       "Open the work screen of the agent you talk to: conversation, changes, branch, run, journal",
+  },
+  {
+    thing: "Arrow keys, Enter and O in a changed file",
+    meaning: "Move over its lines, comment on one, open it in your editor",
   },
   { thing: "M, or Command+B while typing", meaning: "Hide the map beside the work screen" },
   { thing: "Drag or arrow keys", meaning: "Move the map" },

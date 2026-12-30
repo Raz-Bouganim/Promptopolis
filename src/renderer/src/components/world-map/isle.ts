@@ -9,7 +9,7 @@ import { createIslandScene, type IslandScene } from "./island-scene.ts";
 import type { IslandStudio } from "./island-studio.ts";
 import { islandLayout, type IslandLayout, type IslandLinks, NO_LINKS } from "./island/layout.ts";
 import { isSameLook, type IslandLook } from "./island/look.ts";
-import { mooringsOf } from "./island/moorings.ts";
+import { docksOf, mooringsOf } from "./island/moorings.ts";
 import type { Point, Rect } from "./island/paths.ts";
 import { pierOf } from "./island/terrain.ts";
 import { berthSpot } from "./sea/geography.ts";
@@ -22,6 +22,8 @@ export interface IslandModel {
   readonly look: IslandLook;
   readonly berth: number;
   readonly agents: readonly AgentState[];
+  /** The agents whose work is ready to review. */
+  readonly ready: ReadonlySet<string>;
   /** Commits not pushed yet. */
   readonly unpushed: number;
   /** The last test or build an agent ran here failed. */
@@ -34,7 +36,9 @@ export class Isle implements Extent {
   layout: IslandLayout;
   readonly company: Company;
   readonly fleet = new Fleet();
-  /** Where the tasks' boats lie, in the island's own art pixels. */
+  /** Where boats with work to review lie, in the island's own art pixels. */
+  docks: readonly Point[];
+  /** Where the other tasks' boats lie, likewise. */
   moorings: readonly Point[];
   /** The middle of the island in the sea. */
   readonly center: Point;
@@ -65,6 +69,7 @@ export class Isle implements Extent {
     this.look = look;
     this.layout = islandLayout(look);
     this.company = new Company(this.layout);
+    this.docks = docksOf(this.layout);
     this.moorings = mooringsOf(this.layout);
     this.center = berthSpot(berth);
     this.radius = this.layout.radius;
@@ -89,9 +94,9 @@ export class Isle implements Extent {
     };
   }
 
-  show({ look, agents, unpushed, isStormy }: IslandModel): void {
+  show({ look, agents, ready, unpushed, isStormy }: IslandModel): void {
     this.company.show(agents);
-    this.fleet.show(agents);
+    this.fleet.show(agents, ready);
     this.look = look;
     this.unpushed = unpushed;
     this.isStormy = isStormy;
@@ -101,6 +106,7 @@ export class Isle implements Extent {
   link(links: IslandLinks): void {
     this.links = links;
     this.layout = { ...this.layout, ...links };
+    this.docks = docksOf(this.layout);
     this.moorings = mooringsOf(this.layout);
     this.#linkLook = JSON.stringify(links);
   }
@@ -129,7 +135,8 @@ export class Isle implements Extent {
   /** The boats close up, in the island's own art pixels. */
   get mooredBoats(): PlacedBoat[] {
     return this.fleet.boats.flatMap((boat) => {
-      const at = this.moorings[boat.slot % this.moorings.length];
+      const spots = boat.isDocked && this.docks.length > 0 ? this.docks : this.moorings;
+      const at = spots[boat.slot % spots.length];
       return at ? [{ boat, at }] : [];
     });
   }

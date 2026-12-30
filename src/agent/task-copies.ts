@@ -12,6 +12,7 @@ import {
   type CopyState,
   type RemoveCopyResult,
 } from "../core/copies.ts";
+import { forkPoint } from "./fork-point.ts";
 import { git } from "./git.ts";
 
 const COPIES_FOLDER = ".claude/worktrees/";
@@ -47,24 +48,38 @@ export async function readCopies(paths: readonly string[]): Promise<Copies> {
   );
 }
 
+/** Whether git answers for a folder as a copy. Without its own `.git`, it means the project around it. */
+export function isCopy(path: string): boolean {
+  return copyAround(path) === path && existsSync(resolve(path, ".git"));
+}
+
 /** @returns `null` when the copy is gone */
 async function readCopy(path: string): Promise<CopyState | null> {
   if (!existsSync(path)) return null;
-  // Without its own `.git`, git would answer for the project around it.
-  if (copyAround(path) !== path || !existsSync(resolve(path, ".git"))) {
-    throw new Error(`${path} is not a copy`);
-  }
+  if (!isCopy(path)) throw new Error(`${path} is not a copy`);
   const status = await git(path, ...SHOW_NEW_FILES, "status", "--porcelain", "--ignored");
   const lines = status.split("\n").filter(Boolean);
   const branch = (await git(path, "branch", "--show-current")) || null;
   const others = branch === null ? [] : [`--exclude=${branch}`];
   const unsaved = ["rev-list", "--count", "HEAD", "--not", ...others, "--branches", "--remotes"];
+  const changedFiles = lines.filter((line) => !line.startsWith("!!")).length;
   return {
     branch,
-    changedFiles: lines.filter((line) => !line.startsWith("!!")).length,
+    changedFiles,
     unsavedCommits: Number(await git(path, ...unsaved)),
+    hasChanges: changedFiles > 0 || (await hasOwnFiles(path)),
     ignored: lines.filter((line) => line.startsWith("!!")).map((line) => line.slice(3)),
   };
+}
+
+/** Whether what a copy has committed differs from where it started. */
+async function hasOwnFiles(path: string): Promise<boolean> {
+  const start = await forkPoint(path);
+  if (start === null) return true;
+  const [now, before] = await Promise.all(
+    ["HEAD", start].map((commit) => git(path, "rev-parse", `${commit}^{tree}`)),
+  );
+  return now !== before;
 }
 
 /** Removes a copy with no unsaved work, and its branch when another one holds its commits. */
