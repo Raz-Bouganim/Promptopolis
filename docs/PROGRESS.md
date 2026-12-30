@@ -123,6 +123,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-29** — Signs on the map stay whole at its edges and off the bridges of other islands
+  (`links/sign-places.ts`). A bridge that ran behind a third island's sign made that island look joined.
+  A sign that can't stay over its island goes below it, or slides aside.
 - **2026-12-29** — A work screen beside the map: conversation, changes, branch, run and journal of one task,
   with what the log and git already say. 1 to 5 opens it, M hides the map, Escape goes back. It replaces the
   conversation side panel, whose short list of recent tools was the end of the journal.
