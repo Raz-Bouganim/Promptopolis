@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,6 +149,25 @@ describe("AgentSupervisor across launches", () => {
     kept.delete(started[1]!.sessionId!);
 
     expect(await launch().restore()).toEqual([]);
+  });
+
+  it("deletes the logs of ended sessions only, once it knows which are open", async () => {
+    const before = launch();
+    const ended = await startIn(before);
+    const closed = await startIn(before);
+    await before.stop(ended.agentId);
+    await close(before);
+
+    const after = launch();
+    await expect(after.deleteEndedLogs()).rejects.toThrow();
+    await after.restore();
+    const running = await startIn(after);
+    expect(await after.endedLogs()).toMatchObject({ sessions: 1 });
+    await after.deleteEndedLogs();
+    expect(await after.endedLogs()).toEqual({ sessions: 0, bytes: 0 });
+    const left = [ended, closed, running].map(({ logPath }) => existsSync(logPath));
+    expect(left).toEqual([false, true, true]);
+    await close(after);
   });
 
   it("ends a closed session for good", async () => {

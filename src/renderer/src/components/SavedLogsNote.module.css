@@ -1,0 +1,16 @@
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  color: var(--fg-dim);
+}
+
+.note p {
+  margin: 0;
+}
+
+.note p:first-child {
+  flex-basis: 100%;
+}
