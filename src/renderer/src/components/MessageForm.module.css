@@ -1,16 +1,8 @@
-.form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: end;
+.send {
+  margin-inline-start: auto;
 }
 
-.form textarea {
-  resize: none;
-}
-
-.form p {
-  grid-column: 1 / -1;
-  margin: 0;
+.problem {
+  margin: 8px 0 0;
   color: var(--status-bad);
 }

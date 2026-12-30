@@ -87,7 +87,9 @@ function summarize(e: PromptopolisEvent): string {
     case "agent.message":
       return firstLine(e.text);
     case "agent.prompt":
-      return `“${firstLine(e.text)}”`;
+      return [`“${firstLine(e.text)}”`, ...(e.images ?? [])].join(" + ");
+    case "model.set":
+      return e.model;
     case "agent.turn_finished":
       return [`turn ${e.outcome ?? "finished"}`, e.reason].filter(Boolean).join(": ");
     case "agent.stream_closed":

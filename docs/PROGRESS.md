@@ -37,7 +37,7 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
 | Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
 | Pull requests: commit, open, checks, merge (built) | `components/work/branch/` |
 | Run: terminal, run and test buttons, website preview | `components/work/run/` |
-| Better messages: images, file picker, commands, model choice | `MessageForm`, `use-messages.ts` |
+| Better messages (built): images, file picker, commands, model choice | `components/message/`, `MessageForm`, `use-messages.ts` |
 
 - A view gets the agent and `copies`. Anything more it reads in a hook of its own, not through `App.tsx`.
 - New channels go in their own `shared/<part>-ipc.ts` and `main/<part>-handlers.ts`, so `shared/ipc.ts`,
@@ -130,6 +130,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-30** — A message can carry images (picked, pasted or dropped), name project files with `@`, start
+  with a `/` command and switch the model, in the message box and in New task (`components/message/`). Claude
+  Code does the work behind all four; `model.set` logs which model answers.
 - **2026-12-30** — A task's work goes from changed files to merged in the Branch view: pick files and commit, push
   and open a pull request, follow its checks, merge on a second click. `agent/work-branch.ts` runs git and
   `agent/github.ts` the user's own `gh`; `main/branch-work.ts` does one thing at a time per folder and keeps a
@@ -245,6 +248,14 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-30** — **The log keeps an image's name, not the image.** Claude Code keeps the image in its own
+  session. Images are shrunk to 2000 px in the window, because Claude Code refuses larger ones it can't shrink.
+- **2026-12-30** — **Commands and models come from a running agent of the project, or else from a Claude Code
+  started only to ask** (`agent/session-choices.ts`). That one loads only the user's settings, without hooks or MCP
+  servers, because a project's settings can run commands. So a project's own commands are listed only
+  while an agent runs in it. Measured on SDK 0.3.352: the full settings ran the project's `SessionStart` hook and
+  MCP server before any message.
+- **2026-12-30** — **The model isn't saved here.** Claude Code brings it back when a session continues.
 - **2026-12-30** — **A copy's changes are counted from where its branch left the project**, committed or not. A
   folder without its own copy shows what isn't committed, whoever changed it, so such a task never docks.
 - **2026-12-30** — **No editor is assumed.** The choice is an app picked in a file dialog, saved in `editor.json`; until

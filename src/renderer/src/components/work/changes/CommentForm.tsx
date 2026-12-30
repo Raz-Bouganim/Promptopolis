@@ -1,6 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { ReviewComment } from "../../../../../core/review-comments.ts";
-import { submitOnEnter } from "../../MessageForm.tsx";
 import styles from "./Comment.module.css";
 
 interface CommentFormProps {
@@ -51,4 +50,11 @@ export function CommentForm({
       </div>
     </form>
   );
+}
+
+/** Shift+Enter starts a new line, and so does Enter while an input method is composing. */
+function submitOnEnter(e: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  e.currentTarget.form?.requestSubmit();
 }

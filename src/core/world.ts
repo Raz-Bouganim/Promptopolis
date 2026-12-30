@@ -83,6 +83,8 @@ export interface TranscriptEntry {
   readonly seq: number;
   readonly role: "user" | "assistant";
   readonly text: string;
+  /** The names of the images sent with it. */
+  readonly images?: readonly string[];
 }
 
 /** Newest `TRANSCRIPT_LIMIT` turns are kept on `AgentState`; older turns stay in
@@ -106,6 +108,8 @@ export interface AgentState {
   readonly parentAgentId: string | null;
   /** How its calls are decided. `null` until reported; always `null` for a subagent. */
   readonly permissionMode: Trust | null;
+  /** What it answers with. `null` until reported; always `null` for a subagent. */
+  readonly model: string | null;
   readonly location: Location;
   readonly status: AgentStatus;
   readonly thought: string | null;
