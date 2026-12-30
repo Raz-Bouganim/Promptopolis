@@ -96,8 +96,8 @@ npm ci
 npm run install:mac   # builds the app and puts it in Applications
 ```
 
-Open Promptopolis from Applications. Your projects are already on the map, from Claude Code's own history.
-Click an island to go there, then choose **New task here**.
+Open Promptopolis from Applications. Your latest projects are already on the map, from Claude Code's own
+history. Click an island to go there, then choose **New task here**.
 
 To update, quit the app, run `git pull` and then the same two commands. Your character, map and
 joined islands stay: they are in `~/Library/Application Support/Promptopolis`, which `npm run dev`
