@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ interface SeenOptions {
   sessionId?: string;
   resume?: string;
   permissionMode?: string;
+  settingSources?: string[];
 }
 
 /** The sessions Claude Code still has. */
@@ -40,12 +41,14 @@ type Supervisor = InstanceType<typeof AgentSupervisor>;
 let dir: string;
 let project: string;
 let trust: Trust;
+let isTrusted: boolean;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "supervisor-"));
   project = join(dir, "shop");
   mkdirSync(project);
   trust = "ask";
+  isTrusted = true;
   kept.clear();
   started.length = 0;
 });
@@ -57,6 +60,7 @@ function launch(): Supervisor {
     sessionsDir: join(dir, "sessions"),
     introduction: () => null,
     trustIn: () => trust,
+    isTrusted: () => isTrusted,
     onEvent: () => undefined,
     agentEventChannel: "event",
     permissionAskChannel: "ask",
@@ -147,6 +151,25 @@ describe("AgentSupervisor across launches", () => {
     expect(await launch().restore()).toEqual([]);
   });
 
+  it("deletes the logs of ended sessions only, once it knows which are open", async () => {
+    const before = launch();
+    const ended = await startIn(before);
+    const closed = await startIn(before);
+    await before.stop(ended.agentId);
+    await close(before);
+
+    const after = launch();
+    await expect(after.deleteEndedLogs()).rejects.toThrow();
+    await after.restore();
+    const running = await startIn(after);
+    expect(await after.endedLogs()).toMatchObject({ sessions: 1 });
+    await after.deleteEndedLogs();
+    expect(await after.endedLogs()).toEqual({ sessions: 0, bytes: 0 });
+    const left = [ended, closed, running].map(({ logPath }) => existsSync(logPath));
+    expect(left).toEqual([false, true, true]);
+    await close(after);
+  });
+
   it("ends a closed session for good", async () => {
     const before = launch();
     const { agentId } = await startIn(before);
@@ -178,5 +201,38 @@ describe("AgentSupervisor across launches", () => {
     expect(await after.followUp(agentId, "Go on")).toEqual({ ok: true });
     await close(after);
     rmSync(dir, { recursive: true });
+  });
+});
+
+describe("AgentSupervisor in a project the user hasn't trusted", () => {
+  const saveMember = (): void => {
+    const agents = join(project, ".claude", "agents");
+    mkdirSync(agents, { recursive: true });
+    writeFileSync(join(agents, "rowan.md"), "---\nname: Rowan\ndescription: Reads\n---\n");
+  };
+
+  it("loads the project's settings only once it is trusted, also in a continued session", async () => {
+    isTrusted = false;
+    const supervisor = launch();
+    const { agentId } = await startIn(supervisor);
+    await close(supervisor);
+    isTrusted = true;
+    await supervisor.followUp(agentId, "Go on");
+    expect(started.map((o) => o.settingSources)).toEqual([["user"], undefined]);
+    await close(supervisor);
+  });
+
+  it("neither starts nor continues an agent saved in the project", async () => {
+    saveMember();
+    const supervisor = launch();
+    const member = { ...request, cwd: project, rosterName: "Rowan" };
+    const { agentId, logPath } = await supervisor.spawn(member);
+    await vi.waitFor(() => expect(logOf(logPath).some(isStart)).toBe(true));
+    await close(supervisor);
+
+    isTrusted = false;
+    await expect(supervisor.spawn(member)).rejects.toThrow("Rowan");
+    expect(await supervisor.followUp(agentId, "Go on")).toMatchObject({ ok: false });
+    expect(started).toHaveLength(1);
   });
 });

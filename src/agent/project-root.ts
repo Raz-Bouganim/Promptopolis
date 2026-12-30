@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 /**
@@ -28,8 +28,17 @@ function mainCheckout(git: string): string | null {
   }
   const target = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1];
   if (!target) return null;
-  const main = /^(.+)[/\\]\.git[/\\]worktrees[/\\][^/\\]+$/.exec(
-    resolve(dirname(git), target),
-  )?.[1];
-  return main !== undefined && existsSync(main) ? main : null;
+  const entry = resolve(dirname(git), target);
+  const main = /^(.+)[/\\]\.git[/\\]worktrees[/\\][^/\\]+$/.exec(entry)?.[1];
+  return main !== undefined && isWorktreeOf(entry, git) ? main : null;
+}
+
+/** Both sides have to agree, or any folder could pass for a project the user trusts. */
+function isWorktreeOf(entry: string, git: string): boolean {
+  try {
+    const back = readFileSync(join(entry, "gitdir"), "utf8").trim();
+    return realpathSync(resolve(entry, back)) === realpathSync(git);
+  } catch {
+    return false;
+  }
 }

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { knownClasses } from "../../core/agent-class/registry.ts";
 import { nextNeed } from "../../core/needs.ts";
+import { areLeftOut } from "../../core/own-settings.ts";
 import { readyForReview } from "../../core/review.ts";
 import type { RosterDraft } from "../../core/roster.ts";
 import { agentList } from "../../core/selectors.ts";
@@ -24,6 +25,7 @@ import { YouForm } from "./components/YouForm.tsx";
 import { YourRow } from "./components/YourRow.tsx";
 import { ProjectLinks } from "./components/ProjectLinks.tsx";
 import { RawLog } from "./components/RawLog.tsx";
+import { SavedLogsNote } from "./components/SavedLogsNote.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
 import type { Talk } from "./components/talk.ts";
 import { TaskList } from "./components/TaskList.tsx";
@@ -72,7 +74,7 @@ export function App(): JSX.Element {
   /** How often you were brought to an agent, by the next key or a notification. */
   const [jumps, setJumps] = useState(0);
   const cornerRef = useRef<HTMLDivElement>(null);
-  const newAgent = useNewAgent(world, (agentId, project) => {
+  const newAgent = useNewAgent(world, town.trusted, (agentId, project) => {
     setSelectedId(agentId);
     setForm(null);
     town.enter(project);
@@ -279,6 +281,7 @@ export function App(): JSX.Element {
                 role={yourself.you?.role ?? ""}
                 trust={town.trust}
                 onTrust={town.setTrust}
+                onTrustSettings={(project) => town.setTrusted(project, true)}
                 onClose={closeForm}
               />
             )}
@@ -304,6 +307,7 @@ export function App(): JSX.Element {
             roster={roster}
             agents={agents}
             project={rosterProject}
+            areAgentsLeftOut={areLeftOut(newAgent.ownSettings)}
             onStart={(member) => {
               newAgent.setMember(member.name);
               startTask();
@@ -331,6 +335,7 @@ export function App(): JSX.Element {
             selectedId={agent?.id ?? null}
             selectedName={agent?.name}
           />
+          <SavedLogsNote />
         </SidePanel>
       )}
       {panel === "projects" && (
@@ -356,7 +361,13 @@ export function App(): JSX.Element {
       )}
       {panel === "permissions" && (
         <SidePanel title="Permissions" onClose={closePanel}>
-          <TrustPanel projects={town.buildings} trust={town.trust} onChoose={town.setTrust} />
+          <TrustPanel
+            projects={town.buildings}
+            trust={town.trust}
+            onChoose={town.setTrust}
+            trusted={town.trusted}
+            onDistrust={(project) => town.setTrusted(project, false)}
+          />
         </SidePanel>
       )}
       {panel === "guide" && (

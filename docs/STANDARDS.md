@@ -78,7 +78,7 @@ same job:
   shared `AgentClassPolicy` type. `registry.ts` maps a name, former class names
   included, to its policy. What must always ask, whatever the role or the project's
   permissions, is decided in one place: `toolVerdict()`, with `shared-work.ts`
-  recognizing pushes and pull requests.
+  recognizing work that is pushed, published or deployed.
 
 **Singletons:** banned in `core/` and anything replay-touching (kills
 determinism). One injected instance in `main/` is allowed.

@@ -10,9 +10,18 @@ interface TrustPanelProps {
   projects: readonly TownPlace[];
   trust: TrustChoices;
   onChoose: (project: string, trust: Trust) => void;
+  /** Projects whose own Claude settings load because the user said so here. */
+  trusted: readonly string[];
+  onDistrust: (project: string) => void;
 }
 
-export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.Element {
+export function TrustPanel({
+  projects,
+  trust,
+  onChoose,
+  trusted,
+  onDistrust,
+}: TrustPanelProps): JSX.Element {
   return (
     <>
       <p className={styles.note}>
@@ -24,7 +33,8 @@ export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.
         It can miss something. The file tools stay inside the project.
       </p>
       <p className={styles.note}>
-        A push or a pull request asks you in both. A change here also reaches agents that are
+        Pushing, opening or merging a pull request, publishing and deploying ask you in both. A
+        command hidden in a script can slip through. A change here also reaches agents that are
         already working. Promptopolis can&apos;t tell which projects belong to a client, so each one
         asks until you set it.
       </p>
@@ -37,6 +47,14 @@ export function TrustPanel({ projects, trust, onChoose }: TrustPanelProps): JSX.
               name={`Permissions in ${label}`}
               onChoose={(chosen) => onChoose(project, chosen)}
             />
+            {trusted.includes(project) && (
+              <button
+                title="Agents that start or continue from now on leave its Claude settings out."
+                onClick={() => onDistrust(project)}
+              >
+                Stop trusting its Claude settings
+              </button>
+            )}
           </li>
         ))}
       </ul>

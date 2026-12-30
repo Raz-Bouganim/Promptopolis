@@ -14,14 +14,17 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { continuationOf } from "../agent/continue-session.ts";
 import { appendToLog, logPathOf, readOpenSessions } from "../agent/open-sessions.ts";
+import { deleteLogs, measureLogs } from "../agent/saved-logs.ts";
 import { hideCopiesFromGit, removeCopy } from "../agent/task-copies.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
 import { spawnAgent, type AgentHandle, type SpawnAgentOptions } from "../agent/session.ts";
 import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
+import type { RosterMember } from "../core/roster.ts";
 import type { Trust } from "../core/trust.ts";
 import { parseLog } from "../core/log.ts";
+import { NO_SAVED_LOGS, type SavedLogs } from "../core/saved-logs.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
 import { copyName, normalizeCwd, slug } from "./spawn-id.ts";
@@ -49,6 +52,8 @@ export interface SupervisorHooks {
   introduction: () => string | null;
   /** How agents in a project have their calls decided. */
   trustIn: (project: string) => Trust;
+  /** Whether agents may load what a project brings along for Claude Code. */
+  isTrusted: (project: string) => boolean;
   /** Called for every event of every agent. */
   onEvent: (event: PromptopolisEvent) => void;
   /** IPC channel name for a streamed agent event. */
@@ -79,6 +84,9 @@ export class AgentSupervisor {
   /** The folder of every session that hasn't ended, by its root agent. */
   private readonly foldersInUse = new Map<string, string>();
 
+  /** Until then, an open session's log looks like an ended one's. */
+  private isRestored = false;
+
   constructor(hooks: SupervisorHooks) {
     this.hooks = hooks;
   }
@@ -98,6 +106,7 @@ export class AgentSupervisor {
         all.push(event);
       }
     }
+    this.isRestored = true;
     return all;
   }
 
@@ -114,8 +123,7 @@ export class AgentSupervisor {
     const cwd = normalizeCwd(req.cwd);
     const project = projectRoot(cwd);
     const { rosterName } = req;
-    const member =
-      rosterName === undefined ? null : readRoster(cwd).find((m) => m.name === rosterName);
+    const member = rosterName === undefined ? null : this.findMember(rosterName, cwd, project);
     if (member === undefined) throw new Error(`no agent file for ${rosterName}`);
     if (req.hasOwnCopy) await hideCopiesFromGit(project);
 
@@ -133,12 +141,18 @@ export class AgentSupervisor {
     return { agentId, logPath, project };
   }
 
+  /** An untrusted project's agents don't count: Claude Code would run a plain agent instead. */
+  private findMember(name: string, cwd: string, project: string): RosterMember | undefined {
+    return readRoster(this.hooks.isTrusted(project) ? cwd : null).find((m) => m.name === name);
+  }
+
   private start(options: SpawnAgentOptions): void {
     const { agentId, logPath, project, cwd } = options;
     const introduction = this.hooks.introduction();
     const handle = spawnAgent({
       ...options,
       trust: this.hooks.trustIn(project ?? cwd),
+      loadsProjectSettings: this.hooks.isTrusted(project ?? cwd),
       ...(introduction !== null && { introduction }),
       onEvent: (event) => this.publish(event),
       requestPermission: (ask) =>
@@ -219,6 +233,12 @@ export class AgentSupervisor {
     const events = parseLog(readFileSync(logPath, "utf8"));
     const continuation = continuationOf(agentId, events);
     if (!continuation.ok) return continuation;
+    const { rosterName, cwd, project = cwd } = continuation.options;
+    const isLeftOut = rosterName !== undefined && !this.findMember(rosterName, cwd, project);
+    if (isLeftOut && !this.hooks.isTrusted(project)) {
+      const reason = `${rosterName} is saved in a project you haven't trusted. Trust it under New task first.`;
+      return { ok: false, reason };
+    }
     this.start({ ...continuation.options, prompt, logPath });
     return { ok: true };
   }
@@ -241,6 +261,25 @@ export class AgentSupervisor {
       return { ok: false, reason: "An agent still works in it. End its session first." };
     }
     return removeCopy(path);
+  }
+
+  /** The logs of ended sessions, which nothing needs any more. */
+  async endedLogs(): Promise<SavedLogs> {
+    if (!this.isRestored) return NO_SAVED_LOGS;
+    return measureLogs(this.hooks.sessionsDir, (path) => this.isOpenLog(path));
+  }
+
+  /** @throws when the open sessions aren't known, or a log can't be deleted */
+  async deleteEndedLogs(): Promise<void> {
+    if (!this.isRestored) throw new Error("the open sessions aren't known");
+    const deleted = new Set(
+      await deleteLogs(this.hooks.sessionsDir, (path) => this.isOpenLog(path)),
+    );
+    for (const [agentId, path] of this.logs) if (deleted.has(path)) this.logs.delete(agentId);
+  }
+
+  private isOpenLog(logPath: string): boolean {
+    return [...this.logs].some(([id, path]) => path === logPath && this.foldersInUse.has(id));
   }
 
   /** End one agent's current turn, keeping its session. */

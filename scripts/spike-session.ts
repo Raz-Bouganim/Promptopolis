@@ -42,6 +42,7 @@ const handle = spawnAgent({
   agentClass: values.class!,
   cwd: values.cwd!,
   prompt: values.prompt,
+  loadsProjectSettings: true,
   logPath,
   onEvent: (event) => {
     world = reduce(world, event);

@@ -37,6 +37,9 @@ export interface TownModel extends Town {
   unpushed: Unpushed;
   trust: TrustChoices;
   setTrust: (project: string, trust: Trust) => void;
+  /** Projects the user trusts here. */
+  trusted: readonly string[];
+  setTrusted: (project: string, isTrusted: boolean) => void;
   enter: (project: string) => void;
   leave: () => void;
   hide: (project: string) => void;
@@ -140,6 +143,9 @@ export function useTown(world: WorldState): TownModel {
     unpushed,
     trust: choices.trust,
     setTrust: (project, trust) => save(window.promptopolis.setTrust({ project, trust })),
+    trusted: choices.trusted,
+    setTrusted: (project, isTrusted) =>
+      save(window.promptopolis.setTrusted({ project, isTrusted })),
     enter: setOpenProject,
     leave: () => setOpenProject(null),
     hide: (project) => save(window.promptopolis.hideProject(project)),

@@ -8,6 +8,7 @@ import { MemberSelect } from "./MemberSelect.tsx";
 import { WorkplaceSelect } from "./WorkplaceSelect.tsx";
 import { submitOnEnter } from "./MessageForm.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
+import { OwnSettingsNote } from "./OwnSettingsNote.tsx";
 import { TrustSelect } from "./TrustSelect.tsx";
 import styles from "./NewAgentForm.module.css";
 
@@ -22,6 +23,7 @@ interface NewAgentFormProps {
   trust: TrustChoices;
   /** For every agent in the project, not only this one. */
   onTrust: (project: string, trust: Trust) => void;
+  onTrustSettings: (project: string) => void;
   onClose: () => void;
 }
 
@@ -32,6 +34,7 @@ export function NewAgentForm({
   role,
   trust,
   onTrust,
+  onTrustSettings,
   onClose,
 }: NewAgentFormProps): JSX.Element {
   const n = newAgent;
@@ -79,7 +82,7 @@ export function NewAgentForm({
             onChoose={n.setAgentClass}
           />
         </label>
-        <label title="For every agent in this project. A push or a pull request always asks you.">
+        <label title="For every agent in this project. Pushing, publishing and deploying always ask you.">
           Permissions in this project
           <TrustSelect
             value={trust[n.project]}
@@ -89,6 +92,7 @@ export function NewAgentForm({
         </label>
         <WorkplaceSelect workplace={n.workplace} />
       </div>
+      <OwnSettingsNote settings={n.ownSettings} onTrust={() => onTrustSettings(n.project)} />
       {n.member && (
         <p className={styles.note} title={n.member.description}>
           {n.member.description}
