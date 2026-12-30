@@ -6,7 +6,7 @@
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
  * it — so swapping Electron for Tauri later means rewriting only this file,
- * `window-guards.ts`, `notify.ts` and the preload.
+ * `window-guards.ts`, `notify.ts`, `run-handlers.ts`, `site-preview.ts` and the preload.
  */
 
 import { existsSync } from "node:fs";
@@ -22,6 +22,7 @@ import { projectRoot } from "../agent/project-root.ts";
 import { readRoster, saveToRoster } from "../agent/roster.ts";
 import { canBeCopied, readCopies } from "../agent/task-copies.ts";
 import { readUnpushed } from "../agent/unpushed-commits.ts";
+import type { RemoveCopyResult } from "../core/copies.ts";
 import { joinProjects, separateProjects } from "../core/links.ts";
 import { withBerths } from "../core/berths.ts";
 import type { OwnSettings } from "../core/own-settings.ts";
@@ -53,6 +54,7 @@ import { AgentSupervisor } from "./agent-supervisor.ts";
 import { Alerts } from "./alerts.ts";
 import { notify } from "./notify.ts";
 import { isTrusted } from "./project-trust.ts";
+import { handleRun } from "./run-handlers.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 import { adoptShellEnvironment } from "./shell-environment.ts";
 import { slug } from "./spawn-id.ts";
@@ -93,6 +95,7 @@ function createWindow(): void {
   });
 
   lockToAppPage(win.webContents, APP_URL);
+  run.watch(win);
 
   win.on("focus", () => alerts.clear());
 
@@ -145,6 +148,19 @@ const supervisor = new AgentSupervisor({
   agentEventChannel: IPC.agentEvent,
   permissionAskChannel: IPC.permissionAsk,
 });
+
+const run = handleRun({
+  window: () => (rendererReady() ? mainWindow : null),
+  send: sendToRenderer,
+  isTrusted: (project) => isTrusted(project, townFile()),
+});
+
+function removeCopy(path: string): Promise<RemoveCopyResult> | RemoveCopyResult {
+  if (run.terminals.isRunningIn(path)) {
+    return { ok: false, reason: "A terminal still runs in it. Close it in the Run view first." };
+  }
+  return supervisor.removeCopy(path);
+}
 
 async function loadTown(): Promise<TownData> {
   const choices = withoutMissingFolders(readTownChoices(townFile()));
@@ -310,7 +326,7 @@ void app.whenReady().then(async () => {
 
   ipcMain.handle(IPC.canBeCopied, (_evt, folder: string) => canBeCopied(folder));
   ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));
-  ipcMain.handle(IPC.removeCopy, (_evt, path: string) => supervisor.removeCopy(path));
+  ipcMain.handle(IPC.removeCopy, (_evt, path: string) => removeCopy(path));
 
   ipcMain.handle(IPC.loadYou, loadYou);
   ipcMain.handle(IPC.saveYou, (_evt, you: unknown) => saveYou(you));

@@ -1,0 +1,31 @@
+.commands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.commands select {
+  width: auto;
+}
+
+.runnable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.runnable code {
+  display: block;
+  max-width: 44ch;
+  font: 13px/1.35 var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+/* All of it can be read, because an ellipsis could hide what matters. */
+.runnable code + code {
+  max-height: 4.05em;
+  overflow-y: auto;
+  color: var(--fg-dim);
+}

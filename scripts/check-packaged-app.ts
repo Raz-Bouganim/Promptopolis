@@ -146,6 +146,15 @@ try {
   assert(Array.isArray((await ask("readOutsideSessions")).sessions));
   console.log("✓ Claude Code runs and lists sessions");
 
+  const opened = await ask("openShell", project);
+  assert(opened.ok, "no terminal opens");
+  await inPage(`window.promptopolis.typeInTerminal(${JSON.stringify(opened.id)}, "exit 7\\r")`);
+  await until("the terminal closed", async () => {
+    const terminal = (await ask("listTerminals")).find(({ id }) => id === opened.id);
+    return terminal?.ending?.exitCode === 7;
+  });
+  console.log("✓ a terminal opens and runs what is typed");
+
   await ask("spawnAgent", {
     name: "Check",
     agentClass: "Worker",

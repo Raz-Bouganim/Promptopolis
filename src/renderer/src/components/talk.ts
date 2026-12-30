@@ -17,6 +17,10 @@ export interface Talk {
   readonly onAnswer: Asks["answer"];
   readonly messages: Messages;
   readonly copies: CopiesModel;
+  /** Projects the user trusts here. */
+  readonly trusted: readonly string[];
+  /** Trusts the agent's project. */
+  readonly onTrustProject: () => void;
   /** `null` when it is in the roster already. */
   readonly onSaveToRoster: (() => void) | null;
 }

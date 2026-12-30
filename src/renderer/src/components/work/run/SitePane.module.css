@@ -1,0 +1,31 @@
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.pane p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bar form {
+  flex: 1;
+  min-width: 160px;
+}
+
+.page {
+  flex: 1;
+  min-height: 160px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--border);
+}

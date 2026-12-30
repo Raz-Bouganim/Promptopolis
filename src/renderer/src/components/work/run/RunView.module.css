@@ -1,0 +1,29 @@
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100%;
+}
+
+/* A terminal or a page fills what is left, and scrolls by itself. */
+.run:has(> section) {
+  height: 100%;
+}
+
+.run > p {
+  margin: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs button {
+  font-size: 19px;
+}
+
+.tabs button[aria-pressed="true"] {
+  background: #ffe27a;
+}

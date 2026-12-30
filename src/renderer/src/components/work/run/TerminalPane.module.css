@@ -1,0 +1,36 @@
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar span {
+  margin-inline-end: auto;
+  font-weight: 700;
+}
+
+.screen {
+  flex: 1;
+  min-height: 160px;
+  padding: 8px 4px 8px 10px;
+  background: #182237;
+}
+
+/* The terminal measures this box, so it can't have the padding. */
+.text {
+  height: 100%;
+  overflow: hidden;
+}
+
+.screen:focus-within {
+  outline: 3px solid var(--accent);
+}

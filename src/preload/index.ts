@@ -13,6 +13,7 @@ import {
   type PromptopolisBridge,
   type SpawnRequest,
 } from "../shared/ipc.ts";
+import { runBridge } from "./run-bridge.ts";
 
 const bridge: PromptopolisBridge = {
   spawnAgent: (req: SpawnRequest) => ipcRenderer.invoke(IPC.spawnAgent, req),
@@ -79,6 +80,8 @@ const bridge: PromptopolisBridge = {
   saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),
   loadRoster: (folder) => ipcRenderer.invoke(IPC.loadRoster, folder),
   saveToRoster: (req) => ipcRenderer.invoke(IPC.saveToRoster, req),
+
+  ...runBridge,
 };
 
 contextBridge.exposeInMainWorld("promptopolis", bridge);
