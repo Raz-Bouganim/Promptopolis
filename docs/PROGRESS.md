@@ -108,6 +108,12 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   `CLAUDE.md`) loads only once the user trusts it, because it can run commands without asking.
   `main/project-trust.ts` `isTrusted()` decides: trusted here (`trusted` in `town.json`) or already in
   Claude Code (`~/.claude.json`, read only). Anything new that runs a project's own code asks it too.
+- The Run view (`components/work/run/`): `main/run-handlers.ts` wires three parts. `terminals.ts` owns every
+  terminal, so they go on while no view shows them; `terminal-process.ts` starts one with node-pty, without a
+  shell around a command; `site-preview.ts` draws a website of this computer over the window, in a
+  sandboxed view without a preload. `core/run-commands.ts` lists what a project can run (a toolchain is one
+  line there), and `core/local-sites.ts` is the only judge of what the preview opens. Nothing a
+  terminal prints is written to disk.
 - Roles: `src/core/agent-class/` — one `AgentClassPolicy` per role (`worker.ts`, `lookout.ts`),
   `shared-work.ts` (which calls are a push, a change on GitHub, a release or a deploy) and `registry.ts`. The field is still
   called `agentClass`, in events and saved files. Permissions per project: `core/trust.ts`, saved as
@@ -130,6 +136,9 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-30** — Run view: buttons for the project's own run and test commands, a terminal in the agent's folder,
+  and a preview of the website it serves. Commands need a trusted project, and main reads the script again
+  on every click: one that changed since it was shown is refused. Closing the window ends them all.
 - **2026-12-30** — A message can carry images (picked, pasted or dropped), name project files with `@`, start
   with a `/` command and switch the model, in the message box and in New task (`components/message/`). Claude
   Code does the work behind all four; `model.set` logs which model answers.
@@ -245,6 +254,11 @@ _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 
 ## Decisions
 
+- **2026-12-30** — **The website preview only opens addresses on this computer**, so a page can't turn it into a
+  browser that looks like part of the app. A login that goes through another site needs the user's own
+  browser, one button away.
+- **2026-12-30** — **What a program asks a terminal is answered once.** A view that opens again gets the old output
+  marked as such, or xterm would answer the questions in it again, as if the user typed.
 - **2026-12-30** — **The log keeps an image's name, not the image.** Claude Code keeps the image in its own
   session. Images are shrunk to 2000 px in the window, because Claude Code refuses larger ones it can't shrink.
 - **2026-12-30** — **Commands and models come from a running agent of the project, or else from a Claude Code

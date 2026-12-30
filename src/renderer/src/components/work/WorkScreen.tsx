@@ -20,7 +20,7 @@ interface WorkScreenProps {
 }
 
 export function WorkScreen({ boxRef, talk, view, screen }: WorkScreenProps): JSX.Element {
-  const { agent, copies } = talk;
+  const { agent, copies, trusted, onTrustProject } = talk;
   const shown = WORK_VIEWS.find((v) => v.id === view);
   // What opened it is gone, and the keyboard with it.
   useEffect(() => boxRef.current?.focus(), [boxRef]);
@@ -53,7 +53,7 @@ export function WorkScreen({ boxRef, talk, view, screen }: WorkScreenProps): JSX
         </button>
       </nav>
       <div className={styles.view} key={`${agent.id} ${view}`}>
-        {shown && <shown.View agent={agent} copies={copies} />}
+        {shown && <shown.View {...{ agent, copies, trusted, onTrustProject }} />}
       </div>
       <div className={styles.answer}>
         <p className={`status-${agent.status}`} aria-live="polite">
