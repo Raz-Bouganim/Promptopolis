@@ -17,6 +17,7 @@ describe("town choices file", () => {
       added: ["/b"],
       berths: { "/b": 0, "/c": 3 },
       trust: { "/b": "auto", "/c": "ask" },
+      trusted: ["/b"],
       joined: [["/b", "/c"]],
       apart: [["/a", "/b"]],
     };

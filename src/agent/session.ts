@@ -49,6 +49,9 @@ export interface SpawnAgentOptions extends MessageExtras {
   rosterName?: string;
   /** Defaults to `ask`. */
   trust?: Trust;
+  /** Loads what the project brings along for Claude Code, which can run commands without
+   *  asking. Left out, only the user's own settings load. */
+  loadsProjectSettings?: boolean;
   /** Added to the system prompt. */
   introduction?: string;
   /** Absolute path for this session's NDJSON log. */
@@ -202,6 +205,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     agentClass: opts.agentClass,
     owners,
     emit,
+    canRemember: opts.loadsProjectSettings === true,
     sessionId: () => sessionId,
     requestPermission:
       opts.requestPermission ?? (() => Promise.resolve({ decision: "allow_once" })),
@@ -227,6 +231,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
         }),
         ...(opts.resume === undefined ? { sessionId: firstSessionId } : { resume: opts.resume }),
         abortController: abort,
+        ...(opts.loadsProjectSettings !== true && { settingSources: ["user"] }),
         // Without the preset the SDK sends almost no instructions.
         systemPrompt: {
           type: "preset",
@@ -338,7 +343,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
 
     async choices() {
       if (isOver || !stream) throw new Error("no process runs the session");
-      return choicesOf(stream, true);
+      return choicesOf(stream, workFolder, opts.loadsProjectSettings === true);
     },
 
     setTrust(wanted) {

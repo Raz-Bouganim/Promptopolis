@@ -10,6 +10,7 @@ import { WorkplaceSelect } from "./WorkplaceSelect.tsx";
 import { MessageField } from "./message/MessageField.tsx";
 import { ModelSelect } from "./message/ModelSelect.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
+import { OwnSettingsNote } from "./OwnSettingsNote.tsx";
 import { TrustSelect } from "./TrustSelect.tsx";
 import styles from "./NewAgentForm.module.css";
 
@@ -24,6 +25,7 @@ interface NewAgentFormProps {
   trust: TrustChoices;
   /** For every agent in the project, not only this one. */
   onTrust: (project: string, trust: Trust) => void;
+  onTrustSettings: (project: string) => void;
   onClose: () => void;
 }
 
@@ -34,10 +36,11 @@ export function NewAgentForm({
   role,
   trust,
   onTrust,
+  onTrustSettings,
   onClose,
 }: NewAgentFormProps): JSX.Element {
   const n = newAgent;
-  const choices = useSessionChoices(n.folder);
+  const choices = useSessionChoices(n.folder, { isTrusted: n.ownSettings.isTrusted });
   const { onlyFolderBecause, wantsCopy } = n.workplace;
   return (
     <BoxForm
@@ -93,6 +96,7 @@ export function NewAgentForm({
         </label>
         <WorkplaceSelect workplace={n.workplace} />
       </div>
+      <OwnSettingsNote settings={n.ownSettings} onTrust={() => onTrustSettings(n.project)} />
       {n.member && (
         <p className={styles.note} title={n.member.description}>
           {n.member.description}

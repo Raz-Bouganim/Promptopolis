@@ -14,7 +14,7 @@ export function MessageForm({ agent, messages }: MessageFormProps): JSX.Element 
   const { id, name, cwd, model, isSuspended } = agent;
   const problem = messages.problemFor(id);
   const draft = messages.draftFor(id);
-  const choices = useSessionChoices(cwd, !isSuspended);
+  const choices = useSessionChoices(cwd, { agentId: isSuspended ? undefined : id });
   return (
     <form
       onSubmit={(e) => {

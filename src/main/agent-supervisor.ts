@@ -17,14 +17,15 @@ import { appendToLog, logPathOf, readOpenSessions } from "../agent/open-sessions
 import { hideCopiesFromGit, removeCopy } from "../agent/task-copies.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
-import { readUserChoices } from "../agent/session-choices.ts";
+import { readChoices } from "../agent/session-choices.ts";
 import { spawnAgent, type AgentHandle, type SpawnAgentOptions } from "../agent/session.ts";
 import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
+import type { RosterMember } from "../core/roster.ts";
 import type { Trust } from "../core/trust.ts";
 import { parseLog } from "../core/log.ts";
 import type { SessionChoices } from "../core/session-choices.ts";
-import type { MessageExtras } from "../shared/messages-ipc.ts";
+import type { MessageExtras, ReadChoicesRequest } from "../shared/messages-ipc.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
 import { copyName, normalizeCwd, slug } from "./spawn-id.ts";
@@ -52,6 +53,8 @@ export interface SupervisorHooks {
   introduction: () => string | null;
   /** How agents in a project have their calls decided. */
   trustIn: (project: string) => Trust;
+  /** Whether agents may load what a project brings along for Claude Code. */
+  isTrusted: (project: string) => boolean;
   /** Called for every event of every agent. */
   onEvent: (event: PromptopolisEvent) => void;
   /** IPC channel name for a streamed agent event. */
@@ -117,8 +120,7 @@ export class AgentSupervisor {
     const cwd = normalizeCwd(req.cwd);
     const project = projectRoot(cwd);
     const { rosterName } = req;
-    const member =
-      rosterName === undefined ? null : readRoster(cwd).find((m) => m.name === rosterName);
+    const member = rosterName === undefined ? null : this.findMember(rosterName, cwd, project);
     if (member === undefined) throw new Error(`no agent file for ${rosterName}`);
     if (req.hasOwnCopy) await hideCopiesFromGit(project);
 
@@ -138,12 +140,18 @@ export class AgentSupervisor {
     return { agentId, logPath, project };
   }
 
+  /** An untrusted project's agents don't count: Claude Code would run a plain agent instead. */
+  private findMember(name: string, cwd: string, project: string): RosterMember | undefined {
+    return readRoster(this.hooks.isTrusted(project) ? cwd : null).find((m) => m.name === name);
+  }
+
   private start(options: SpawnAgentOptions): void {
     const { agentId, logPath, project, cwd } = options;
     const introduction = this.hooks.introduction();
     const handle = spawnAgent({
       ...options,
       trust: this.hooks.trustIn(project ?? cwd),
+      loadsProjectSettings: this.hooks.isTrusted(project ?? cwd),
       ...(introduction !== null && { introduction }),
       onEvent: (event) => this.publish(event),
       requestPermission: (ask) =>
@@ -233,23 +241,28 @@ export class AgentSupervisor {
     const events = parseLog(readFileSync(logPath, "utf8"));
     const continuation = continuationOf(agentId, events);
     if (!continuation.ok) return continuation;
+    const { rosterName, cwd, project = cwd } = continuation.options;
+    const isLeftOut = rosterName !== undefined && !this.findMember(rosterName, cwd, project);
+    if (isLeftOut && !this.hooks.isTrusted(project)) {
+      const reason = `${rosterName} is saved in a project you haven't trusted. Trust it under New task first.`;
+      return { ok: false, reason };
+    }
     this.start({ ...continuation.options, ...extras, prompt, logPath });
     return { ok: true };
   }
 
   /**
-   * What a message to an agent in this folder can use. An agent already running in the project
-   * also knows the project's own commands.
+   * What a message can use. A running agent answers for itself, because it keeps what it
+   * started with when the user changes their mind about the project.
    */
-  async choicesIn(folder: string): Promise<SessionChoices> {
-    const project = projectRoot(folder);
-    const running = [...this.agents.values()].find((a) => a.project === project && a.isRunning());
+  async choicesFor({ folder, agentId }: ReadChoicesRequest): Promise<SessionChoices> {
+    const handle = agentId === undefined ? undefined : this.agents.get(agentId);
     try {
-      if (running) return await running.choices();
+      if (handle?.isRunning()) return await handle.choices();
     } catch (error) {
-      console.warn(`[agent] ${running?.agentId} couldn't list its commands`, error);
+      console.warn(`[agent] ${agentId} couldn't list its commands`, error);
     }
-    return readUserChoices(folder);
+    return readChoices(folder, this.hooks.isTrusted(projectRoot(folder)));
   }
 
   /** Claude Code's session ids of every agent started here. */

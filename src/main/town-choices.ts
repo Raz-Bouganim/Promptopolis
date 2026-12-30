@@ -8,7 +8,7 @@ import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 export function readTownChoices(file: string): TownChoices {
   const saved = readSavedJson(file);
   if (saved === null) return NO_CHOICES;
-  const { hidden, added, berths, trust, joined, apart } = saved as Record<
+  const { hidden, added, berths, trust, trusted, joined, apart } = saved as Record<
     keyof TownChoices,
     unknown
   >;
@@ -17,6 +17,7 @@ export function readTownChoices(file: string): TownChoices {
     added: strings(added),
     berths: berthNumbers(berths),
     trust: trustLevels(trust),
+    trusted: strings(trusted),
     joined: pairs(joined),
     apart: pairs(apart),
   };

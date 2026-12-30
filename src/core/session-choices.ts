@@ -22,8 +22,8 @@ export interface Model {
 export interface SessionChoices {
   readonly commands: readonly Command[];
   readonly models: readonly Model[];
-  /** Whether the project's own commands are among them. */
-  readonly knowsProject: boolean;
+  /** Whether the project has commands of its own that aren't among them, for lack of trust. */
+  readonly leavesOutProject: boolean;
 }
 
 /** Commands a typed piece of a name can mean: names that start with it, then the user's own first. */

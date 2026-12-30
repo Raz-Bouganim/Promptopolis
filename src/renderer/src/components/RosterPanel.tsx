@@ -10,6 +10,8 @@ interface RosterPanelProps {
   agents: readonly AgentState[];
   /** The project the roster was read for, or `null` for none. */
   project: Pick<TownPlace, "project" | "label"> | null;
+  /** The project may have agents, but isn't trusted yet. */
+  areAgentsLeftOut: boolean;
   onStart: (member: RosterMember) => void;
   onTalk: (agentId: string) => void;
   onAdd: () => void;
@@ -19,6 +21,7 @@ export function RosterPanel({
   roster,
   agents,
   project,
+  areAgentsLeftOut,
   onStart,
   onTalk,
   onAdd,
@@ -81,7 +84,9 @@ export function RosterPanel({
             ? "Open an island to see the agents saved there."
             : hired.length > 0
               ? "They work only here, and are shared with the project’s team."
-              : "Nobody yet."}
+              : areAgentsLeftOut
+                ? "Agents saved here show once you trust this project, under New task."
+                : "Nobody yet."}
         </p>
         <ul>{hired.map(row)}</ul>
       </section>

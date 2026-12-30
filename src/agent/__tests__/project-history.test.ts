@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -26,6 +26,13 @@ describe("projectRoot", () => {
     for (const folder of ["api", "api/packages/a", "api-fix"]) {
       expect(projectRoot(join(code, folder)), folder).toBe(join(code, "api"));
     }
+  });
+
+  it("doesn't take a folder's word for being a worktree", () => {
+    const claimant = join(code, "claimant");
+    mkdirSync(claimant);
+    writeFileSync(join(claimant, ".git"), `gitdir: ${join(code, "api/.git/worktrees/api-fix")}\n`);
+    expect(projectRoot(claimant)).toBe(claimant);
   });
 
   it("leaves a folder outside any repository as it is", () => {

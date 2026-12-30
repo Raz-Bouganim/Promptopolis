@@ -81,10 +81,12 @@ function commandSuggestions(
     detail: c.description,
     hint: `/${c.name} ${c.argumentHint}\n${c.description}`,
   }));
-  const isPartial = items.length > 0 && !choices.knowsProject;
+  const isPartial = items.length > 0 && choices.leavesOutProject;
   return {
     items,
-    note: isPartial ? "This project's own commands show here while an agent runs in it." : null,
+    note: isPartial
+      ? "This project's own commands work only for agents started after you trust it."
+      : null,
   };
 }
 

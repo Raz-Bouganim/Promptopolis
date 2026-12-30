@@ -1,0 +1,16 @@
+.note {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border: 2px solid var(--fg-dim);
+}
+
+.note p {
+  margin: 0;
+}
+
+.files {
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}

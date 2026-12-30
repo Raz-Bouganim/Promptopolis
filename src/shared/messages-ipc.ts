@@ -29,16 +29,22 @@ export interface FindFilesRequest {
   readonly onlyCommitted: boolean;
 }
 
+export interface ReadChoicesRequest {
+  readonly folder: string;
+  /** Who gets the message; left out for a new agent. */
+  readonly agentId?: string;
+}
+
 export const MESSAGES_IPC = {
   /** renderer -> main, invoke: FindFilesRequest -> paths */
   findFiles: "messages:find-files",
-  /** renderer -> main, invoke: folder -> SessionChoices */
+  /** renderer -> main, invoke: ReadChoicesRequest -> SessionChoices */
   readChoices: "messages:choices",
 } as const;
 
 export interface MessagesBridge {
   /** @returns the best matches, relative to the folder */
   findFiles(req: FindFilesRequest): Promise<string[]>;
-  /** What a message to an agent in this folder can use. Rejects when Claude Code can't say. */
-  readChoices(folder: string): Promise<SessionChoices>;
+  /** What a message can use. Rejects when Claude Code can't say. */
+  readChoices(req: ReadChoicesRequest): Promise<SessionChoices>;
 }

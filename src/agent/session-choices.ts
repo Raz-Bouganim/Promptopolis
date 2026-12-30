@@ -5,6 +5,7 @@ import {
   type SlashCommand,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { Model, SessionChoices } from "../core/session-choices.ts";
+import { findOwnSettings } from "./own-settings.ts";
 
 const TIMEOUT_MS = 15_000;
 
@@ -24,8 +25,16 @@ function withoutDoubles(models: readonly Model[]): Model[] {
   );
 }
 
-/** @param knowsProject - whether the session loads the project's own settings */
-export async function choicesOf(session: Query, knowsProject: boolean): Promise<SessionChoices> {
+function hasOwnCommands(folder: string): boolean {
+  return findOwnSettings(folder).some((path) => /\.claude[\\/](skills|commands)$/.test(path));
+}
+
+/** @param loadsProjectSettings - whether the session was started with what the project brings */
+export async function choicesOf(
+  session: Query,
+  folder: string,
+  loadsProjectSettings: boolean,
+): Promise<SessionChoices> {
   const [commands, models] = await Promise.all([
     session.supportedCommands(),
     session.supportedModels(),
@@ -45,7 +54,7 @@ export async function choicesOf(session: Query, knowsProject: boolean): Promise<
         description: m.description,
       })),
     ),
-    knowsProject,
+    leavesOutProject: !loadsProjectSettings && hasOwnCommands(folder),
   };
 }
 
@@ -56,9 +65,13 @@ async function* sayNothing(signal: AbortSignal): AsyncGenerator<SDKUserMessage> 
 
 /**
  * Asks a Claude Code that is started for it and closed again, and never gets a message.
- * It loads only the user's settings: a project's could run commands of their own.
+ *
+ * @param loadsProjectSettings - only for a project the user trusts: its settings can run commands
  */
-export async function readUserChoices(folder: string): Promise<SessionChoices> {
+export async function readChoices(
+  folder: string,
+  loadsProjectSettings: boolean,
+): Promise<SessionChoices> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
@@ -67,14 +80,14 @@ export async function readUserChoices(folder: string): Promise<SessionChoices> {
       options: {
         cwd: folder,
         abortController: abort,
-        settingSources: ["user"],
+        ...(!loadsProjectSettings && { settingSources: ["user"] }),
         // Asking must not set anything off.
         settings: { disableAllHooks: true },
         strictMcpConfig: true,
         persistSession: false,
       },
     });
-    return await choicesOf(session, false);
+    return await choicesOf(session, folder, loadsProjectSettings);
   } finally {
     clearTimeout(timer);
     abort.abort();

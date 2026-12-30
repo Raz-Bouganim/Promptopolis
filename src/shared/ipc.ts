@@ -7,6 +7,7 @@ import type { PromptopolisEvent } from "../core/events.ts";
 import type { Checks } from "../core/checks.ts";
 import type { Copies, RemoveCopyResult } from "../core/copies.ts";
 import type { FoundLink } from "../core/links.ts";
+import type { OwnSettings } from "../core/own-settings.ts";
 import type { RosterDraft, RosterMember } from "../core/roster.ts";
 import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
@@ -80,6 +81,11 @@ export interface SetTrustRequest {
   trust: Trust;
 }
 
+export interface SetTrustedRequest {
+  project: string;
+  isTrusted: boolean;
+}
+
 export interface TownData {
   history: ProjectRecord[];
   /** False when Claude Code's history couldn't be read, so `history` is empty. */
@@ -135,6 +141,10 @@ export const IPC = {
   separateProjects: "town:separate",
   /** renderer -> main, invoke: SetTrustRequest -> TownChoices */
   setTrust: "town:trust",
+  /** renderer -> main, invoke: folder -> OwnSettings */
+  readOwnSettings: "settings:read",
+  /** renderer -> main, invoke: SetTrustedRequest -> TownChoices */
+  setTrusted: "settings:trust",
   /** renderer -> main, invoke: folder -> boolean */
   canBeCopied: "copy:possible",
   /** renderer -> main, invoke: copy paths -> Copies */
@@ -185,6 +195,10 @@ export interface PromptopolisBridge extends MessagesBridge {
   separateProjects(a: string, b: string): Promise<TownChoices>;
   /** Also changes the project's agents that are already running. */
   setTrust(req: SetTrustRequest): Promise<TownChoices>;
+  /** What the folder's project brings along for Claude Code, and whether agents load it. */
+  readOwnSettings(folder: string): Promise<OwnSettings>;
+  /** For agents that start or continue from then on. */
+  setTrusted(req: SetTrustedRequest): Promise<TownChoices>;
   /** Whether a task in this folder can get its own copy. */
   canBeCopied(folder: string): Promise<boolean>;
   readCopies(paths: readonly string[]): Promise<Copies>;
@@ -193,7 +207,8 @@ export interface PromptopolisBridge extends MessagesBridge {
   /** `null` until the user makes a character. */
   loadYou(): Promise<You | null>;
   saveYou(you: You): Promise<You>;
-  /** The agents saved for a folder and for the user; only the user's for `null`. */
+  /** The agents saved for a folder and for the user; only the user's for `null` or a folder
+   *  they don't trust. */
   loadRoster(folder: string | null): Promise<RosterMember[]>;
   /** Writes a new agent file. */
   saveToRoster(req: SaveToRosterRequest): Promise<SaveToRosterResult>;
