@@ -6,7 +6,7 @@
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
  * it — so swapping Electron for Tauri later means rewriting only this file,
- * `window-guards.ts`, `notify.ts` and the preload.
+ * `branch-handlers.ts`, `window-guards.ts`, `notify.ts` and the preload.
  */
 
 import { existsSync } from "node:fs";
@@ -42,6 +42,7 @@ import {
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
 import { Alerts } from "./alerts.ts";
+import { handleBranchChannels } from "./branch-handlers.ts";
 import { notify } from "./notify.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 import { adoptShellEnvironment } from "./shell-environment.ts";
@@ -300,6 +301,8 @@ void app.whenReady().then(async () => {
     (_evt, { draft, project }: SaveToRosterRequest): SaveToRosterResult =>
       saveToRoster(draft, project, slug(draft.name)),
   );
+
+  handleBranchChannels();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

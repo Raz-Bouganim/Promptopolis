@@ -35,7 +35,7 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
 | Part | Its place |
 |---|---|
 | Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
-| Pull requests: commit, open, checks, merge | `components/work/branch/` |
+| Pull requests: commit, open, checks, merge (built) | `components/work/branch/` |
 | Run: terminal, run and test buttons, website preview | `components/work/run/` |
 | Better messages: images, file picker, commands, model choice | `MessageForm`, `use-messages.ts` |
 
@@ -123,6 +123,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-30** — A task's work goes from changed files to merged in the Branch view: pick files and commit, push
+  and open a pull request, follow its checks, merge on a second click. `agent/work-branch.ts` runs git and
+  `agent/github.ts` the user's own `gh`; `main/branch-work.ts` does one thing at a time per folder and keeps a
+  failure while no view is open. A merge names the commit you saw, so GitHub refuses it when a newer one was
+  pushed. Pull requests from a fork aren't found, and a push only ever goes to `origin`.
 - **2026-12-29** — A work screen beside the map: conversation, changes, branch, run and journal of one task,
   with what the log and git already say. 1 to 5 opens it, M hides the map, Escape goes back. It replaces the
   conversation side panel, whose short list of recent tools was the end of the journal.
