@@ -1,0 +1,140 @@
+.branch {
+  display: grid;
+  gap: 24px;
+  max-width: 760px;
+}
+
+.branch p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.branch code {
+  font-family: var(--font-code);
+  font-size: 14px;
+}
+
+.form,
+.pull {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.form > label {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-weight: 700;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.files,
+.commits,
+.checks {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.files label {
+  display: grid;
+  grid-template-columns: auto 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.path {
+  overflow-wrap: anywhere;
+  font-family: var(--font-code);
+  font-size: 14px;
+}
+
+.commits {
+  margin-block-end: 8px;
+}
+
+.commits code {
+  color: var(--fg-dim);
+}
+
+.new,
+.passed > span {
+  color: var(--status-ok);
+}
+
+.edited,
+.running > span {
+  color: var(--status-warn);
+}
+
+.deleted,
+.conflict,
+.failed > span {
+  color: var(--status-bad);
+}
+
+.checks li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.branch .page {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 12px;
+  background: var(--surface-sunken);
+}
+
+.confirm p,
+.confirm label {
+  width: 100%;
+}
+
+.confirm select {
+  width: auto;
+  margin-inline-start: 8px;
+}
+
+.failure {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-block-end: 10px;
+  color: var(--status-bad);
+}
+
+.failure pre {
+  margin: 0;
+  max-height: 200px;
+  padding: 8px 10px;
+  overflow: auto;
+  background: var(--surface-sunken);
+  color: var(--fg);
+  font: 13px/1.4 var(--font-code);
+  white-space: pre-wrap;
+}

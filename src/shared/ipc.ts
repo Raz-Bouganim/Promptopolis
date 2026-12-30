@@ -15,6 +15,7 @@ import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts
 import type { Trust } from "../core/trust.ts";
 import type { You } from "../core/you.ts";
 import type { MessageExtras, MessagesBridge } from "./messages-ipc.ts";
+import type { BranchBridge } from "./branch-ipc.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
@@ -168,6 +169,7 @@ export const IPC = {
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
 export interface PromptopolisBridge extends MessagesBridge {
+  branch: BranchBridge;
   spawnAgent(req: SpawnRequest): Promise<SpawnResult>;
   stopAgent(agentId: string): void;
   /** Resume a live/idle agent's session with another user turn. */
