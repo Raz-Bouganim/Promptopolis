@@ -26,12 +26,16 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     started.push(options);
     const session_id = options.resume ?? options.sessionId!;
     kept.add(session_id);
-    return (async function* () {
+    const messages = (async function* () {
       yield { type: "system", subtype: "init", session_id };
       await new Promise((_, reject) => {
         options.abortController.signal.addEventListener("abort", () => reject(new Error("gone")));
       });
     })();
+    return Object.assign(messages, {
+      supportedCommands: () => Promise.resolve([]),
+      supportedModels: () => Promise.resolve([]),
+    });
   },
 }));
 
@@ -219,6 +223,26 @@ describe("AgentSupervisor in a project the user hasn't trusted", () => {
     isTrusted = true;
     await supervisor.followUp(agentId, "Go on");
     expect(started.map((o) => o.settingSources)).toEqual([["user"], undefined]);
+    await close(supervisor);
+  });
+
+  it("lists the project's commands for a new agent once it is trusted, not for one from before", async () => {
+    mkdirSync(join(project, ".claude", "commands"), { recursive: true });
+    isTrusted = false;
+    const supervisor = launch();
+    const { agentId } = await startIn(supervisor);
+    const forNew = { folder: project };
+    expect(await supervisor.choicesFor(forNew)).toMatchObject({ leavesOutProject: true });
+    expect(started.at(-1)?.settingSources).toEqual(["user"]);
+
+    isTrusted = true;
+    expect(await supervisor.choicesFor(forNew)).toMatchObject({ leavesOutProject: false });
+    expect(started.at(-1)?.settingSources).toBeUndefined();
+    expect(started).toHaveLength(3);
+    expect(await supervisor.choicesFor({ ...forNew, agentId })).toMatchObject({
+      leavesOutProject: true,
+    });
+    expect(started).toHaveLength(3);
     await close(supervisor);
   });
 

@@ -18,12 +18,15 @@ import { deleteLogs, measureLogs } from "../agent/saved-logs.ts";
 import { hideCopiesFromGit, removeCopy } from "../agent/task-copies.ts";
 import { projectRoot } from "../agent/project-root.ts";
 import { readRoster } from "../agent/roster.ts";
+import { readChoices } from "../agent/session-choices.ts";
 import { spawnAgent, type AgentHandle, type SpawnAgentOptions } from "../agent/session.ts";
 import type { RemoveCopyResult } from "../core/copies.ts";
 import type { PromptopolisEvent } from "../core/events.ts";
 import type { RosterMember } from "../core/roster.ts";
 import type { Trust } from "../core/trust.ts";
 import { parseLog } from "../core/log.ts";
+import type { SessionChoices } from "../core/session-choices.ts";
+import type { MessageExtras, ReadChoicesRequest } from "../shared/messages-ipc.ts";
 import { NO_SAVED_LOGS, type SavedLogs } from "../core/saved-logs.ts";
 import type { AskReply } from "../shared/permissions.ts";
 import type { FollowUpResult, PermissionAnswer, SpawnRequest, SpawnResult } from "../shared/ipc.ts";
@@ -136,6 +139,8 @@ export class AgentSupervisor {
       ...(req.hasOwnCopy && { copyName: copyName(req.prompt, randomUUID().slice(0, 4)) }),
       project,
       prompt: req.prompt,
+      ...(req.images && { images: req.images }),
+      ...(req.model !== undefined && { model: req.model }),
       logPath,
     });
     return { agentId, logPath, project };
@@ -209,24 +214,33 @@ export class AgentSupervisor {
    *
    * @param agentId - the target agent
    * @param text    - the follow-up message (trimmed here)
+   * @param extras  - images can go without a text
    * @returns whether it was accepted, with a reason when not
    */
-  async followUp(agentId: string, text: string): Promise<FollowUpResult> {
+  async followUp(
+    agentId: string,
+    text: string,
+    extras: MessageExtras = {},
+  ): Promise<FollowUpResult> {
     const trimmed = text.trim();
-    if (!trimmed) return { ok: false, reason: "empty message" };
+    if (!trimmed && !extras.images?.length) return { ok: false, reason: "empty message" };
     const earlier = this.resuming.get(agentId);
     if (earlier) {
       await earlier;
-      return this.followUp(agentId, trimmed);
+      return this.followUp(agentId, trimmed, extras);
     }
     const handle = this.agents.get(agentId);
-    if (handle?.isRunning()) return handle.followUp(trimmed);
-    const resuming = this.resume(agentId, trimmed);
+    if (handle?.isRunning()) return handle.followUp(trimmed, extras);
+    const resuming = this.resume(agentId, trimmed, extras);
     this.resuming.set(agentId, resuming);
     return resuming.finally(() => this.resuming.delete(agentId));
   }
 
-  private async resume(agentId: string, prompt: string): Promise<FollowUpResult> {
+  private async resume(
+    agentId: string,
+    prompt: string,
+    extras: MessageExtras,
+  ): Promise<FollowUpResult> {
     const logPath = this.logs.get(agentId);
     if (logPath === undefined) return { ok: false, reason: "unknown agent" };
     await this.agents.get(agentId)?.done;
@@ -239,8 +253,22 @@ export class AgentSupervisor {
       const reason = `${rosterName} is saved in a project you haven't trusted. Trust it under New task first.`;
       return { ok: false, reason };
     }
-    this.start({ ...continuation.options, prompt, logPath });
+    this.start({ ...continuation.options, ...extras, prompt, logPath });
     return { ok: true };
+  }
+
+  /**
+   * What a message can use. A running agent answers for itself, because it keeps what it
+   * started with when the user changes their mind about the project.
+   */
+  async choicesFor({ folder, agentId }: ReadChoicesRequest): Promise<SessionChoices> {
+    const handle = agentId === undefined ? undefined : this.agents.get(agentId);
+    try {
+      if (handle?.isRunning()) return await handle.choices();
+    } catch (error) {
+      console.warn(`[agent] ${agentId} couldn't list its commands`, error);
+    }
+    return readChoices(folder, this.hooks.isTrusted(projectRoot(folder)));
   }
 
   /** Claude Code's session ids of every agent started here. */

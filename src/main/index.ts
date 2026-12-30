@@ -53,6 +53,8 @@ import {
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
 import { Alerts } from "./alerts.ts";
+import { messageExtras } from "./message-extras.ts";
+import { handleMessages } from "./message-handlers.ts";
 import { handleBranchChannels } from "./branch-handlers.ts";
 import { notify } from "./notify.ts";
 import { isTrusted } from "./project-trust.ts";
@@ -266,7 +268,7 @@ void app.whenReady().then(async () => {
   ipcMain.handle(IPC.spawnAgent, async (_evt, req: SpawnRequest): Promise<SpawnResult> => {
     // Until then, a running session would be taken for one a crash cut off.
     await restored;
-    return supervisor.spawn(req);
+    return supervisor.spawn({ ...req, ...messageExtras(req) });
   });
 
   ipcMain.on(IPC.permissionAck, (_evt, { id }: { id: string }) => {
@@ -288,13 +290,15 @@ void app.whenReady().then(async () => {
   });
 
   ipcMain.handle(IPC.followUpAgent, (_evt, req: FollowUpRequest): Promise<FollowUpResult> =>
-    supervisor.followUp(req.agentId, req.text),
+    supervisor.followUp(req.agentId, req.text, messageExtras(req)),
   );
 
   ipcMain.handle(IPC.worldSnapshot, async () => {
     await restored;
     return supervisor.snapshot();
   });
+
+  handleMessages(supervisor);
 
   ipcMain.handle(IPC.loadTown, loadTown);
   ipcMain.handle(IPC.outsideSessions, async (): Promise<OutsideReading> => ({

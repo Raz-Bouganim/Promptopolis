@@ -81,6 +81,7 @@ function blankAgent(id: string): AgentState {
     sessionId: null,
     parentAgentId: null,
     permissionMode: null,
+    model: null,
     location: "hall",
     status: "spawning",
     thought: null,
@@ -211,6 +212,9 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
     case "permission.mode_set":
       return { ...base, permissionMode: event.mode };
 
+    case "model.set":
+      return { ...base, model: event.model };
+
     case "agent.prompt": {
       // A follow-up turn: revive an idle sprite and count the turn. The `exited`
       // guard above already blocks prompts to a finished agent. Don't downgrade
@@ -219,7 +223,12 @@ function applyToAgent(prev: AgentState, event: PromptopolisEvent): AgentState {
       const midTurn = base.activeTools.length > 0 || base.pendingPermissions.length > 0;
       return {
         ...base,
-        ...recordTurn(base, { seq: event.seq, role: "user", text: event.text }),
+        ...recordTurn(base, {
+          seq: event.seq,
+          role: "user",
+          text: event.text,
+          ...(event.images && { images: event.images }),
+        }),
         task: base.task ?? event.text,
         promptCount: base.promptCount + 1,
         status: midTurn || prev.status === "spawning" ? prev.status : "thinking",

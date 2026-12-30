@@ -1,12 +1,14 @@
 import type { TownPlace } from "../../../core/town.ts";
 import type { Trust, TrustChoices } from "../../../core/trust.ts";
 import type { NewAgent } from "../hooks/use-new-agent.ts";
+import { useSessionChoices } from "../hooks/use-session-choices.ts";
 import { BoxForm } from "./BoxForm.tsx";
 import { ClassGuide } from "./ClassGuide.tsx";
 import { ClassSelect } from "./ClassSelect.tsx";
 import { MemberSelect } from "./MemberSelect.tsx";
 import { WorkplaceSelect } from "./WorkplaceSelect.tsx";
-import { submitOnEnter } from "./MessageForm.tsx";
+import { MessageField } from "./message/MessageField.tsx";
+import { ModelSelect } from "./message/ModelSelect.tsx";
 import { ProjectSelect } from "./ProjectSelect.tsx";
 import { OwnSettingsNote } from "./OwnSettingsNote.tsx";
 import { TrustSelect } from "./TrustSelect.tsx";
@@ -38,6 +40,8 @@ export function NewAgentForm({
   onClose,
 }: NewAgentFormProps): JSX.Element {
   const n = newAgent;
+  const choices = useSessionChoices(n.folder, { isTrusted: n.ownSettings.isTrusted });
+  const { onlyFolderBecause, wantsCopy } = n.workplace;
   return (
     <BoxForm
       title="New task"
@@ -99,17 +103,27 @@ export function NewAgentForm({
         </p>
       )}
       <ClassGuide agentClass={n.agentClass} {...(n.member && { limits: n.member.limits })} />
-      <label>
-        Task
-        <textarea
+      <div className={styles.task}>
+        <span aria-hidden>Task</span>
+        <MessageField
+          label="Task"
+          placeholder="What should it do?"
           rows={3}
           autoFocus={n.folder !== ""}
-          value={n.task}
-          placeholder="What should it do?"
-          onChange={(e) => n.setTask(e.target.value)}
-          onKeyDown={submitOnEnter}
-        />
-      </label>
+          draft={n.task}
+          onChange={n.changeTask}
+          files={{ folder: n.folder, onlyCommitted: wantsCopy && onlyFolderBecause === null }}
+          choices={choices}
+        >
+          <ModelSelect
+            choices={choices}
+            chosen={n.task.model}
+            current={null}
+            usual={n.member?.model ? `Its own (${n.member.model})` : "Your usual model"}
+            onChoose={(model) => n.changeTask((d) => ({ ...d, model }))}
+          />
+        </MessageField>
+      </div>
       {role && (
         <p className={styles.note} title={role}>
           It also knows your role: {role}

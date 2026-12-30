@@ -1,0 +1,59 @@
+.list {
+  position: fixed;
+  inset: auto;
+  bottom: anchor(top);
+  left: anchor(left);
+  width: anchor-size(width);
+  max-height: 276px;
+  margin: 0 0 6px;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  position-anchor: --message;
+  color: inherit;
+  background: var(--surface-bg);
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+
+.list ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.list li:hover,
+.list li[aria-selected="true"] {
+  background: var(--selected-bg);
+}
+
+.list b {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-dim);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list p {
+  margin: 0;
+  padding: 4px 12px 8px;
+  color: var(--fg-dim);
+  font-size: 14px;
+  font-weight: 400;
+}

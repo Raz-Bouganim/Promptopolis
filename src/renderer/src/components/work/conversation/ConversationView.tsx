@@ -39,6 +39,11 @@ export function ConversationView({ agent }: WorkViewProps): JSX.Element {
           ) : (
             <div className={styles.text}>{t.text}</div>
           )}
+          {t.images && (
+            <div className={styles.muted}>
+              {t.images.length === 1 ? "Image" : "Images"}: {t.images.join(", ")}
+            </div>
+          )}
         </div>
       ))}
     </div>
