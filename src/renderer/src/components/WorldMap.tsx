@@ -47,6 +47,8 @@ const ARROW_STEPS: Readonly<Partial<Record<string, readonly [dx: number, dy: num
 
 interface WorldMapProps {
   buildings: readonly TownBuilding[];
+  /** The agents whose work is ready to review. */
+  ready: ReadonlySet<string>;
   unpushed: Unpushed;
   links: TownLinks;
   /** The project whose island you are on, or `null` for the whole sea. */
@@ -68,6 +70,7 @@ interface WorldMapProps {
 
 export function WorldMap({
   buildings,
+  ready,
   unpushed,
   links,
   open,
@@ -97,6 +100,7 @@ export function WorldMap({
             look: { project: b.project, size: b.size, stage: stageOf(b, now) },
             berth: b.berth,
             agents: b.agents,
+            ready,
             unpushed: unpushed[b.project] ?? 0,
             isStormy: b.lastCheck?.ok === false,
           },

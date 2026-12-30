@@ -6,8 +6,7 @@
  * Deliberately thin: nothing in `src/agent` or `src/core` imports Electron, and
  * `AgentSupervisor` takes Electron in via a hooks object rather than importing
  * it — so swapping Electron for Tauri later means rewriting only this file,
- * `branch-handlers.ts`, `run-handlers.ts`, `site-preview.ts`, `window-guards.ts`, `notify.ts` and the
- * preload.
+ * `site-preview.ts`, `window-guards.ts`, `notify.ts`, the `*-handlers.ts` and the preload.
  */
 
 import { existsSync } from "node:fs";
@@ -58,6 +57,7 @@ import { handleMessages } from "./message-handlers.ts";
 import { handleBranchChannels } from "./branch-handlers.ts";
 import { notify } from "./notify.ts";
 import { isTrusted } from "./project-trust.ts";
+import { handleReview } from "./review-handlers.ts";
 import { handleRun } from "./run-handlers.ts";
 import { readSavedJson, writeSavedJson } from "./saved-json.ts";
 import { adoptShellEnvironment } from "./shell-environment.ts";
@@ -333,6 +333,8 @@ void app.whenReady().then(async () => {
   ipcMain.handle(IPC.canBeCopied, (_evt, folder: string) => canBeCopied(folder));
   ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));
   ipcMain.handle(IPC.removeCopy, (_evt, path: string) => removeCopy(path));
+
+  handleReview(join(app.getPath("userData"), "editor.json"));
 
   ipcMain.handle(IPC.endedLogs, () => supervisor.endedLogs());
   ipcMain.handle(IPC.deleteEndedLogs, () => supervisor.deleteEndedLogs());
