@@ -78,6 +78,8 @@ const bridge: PromptopolisBridge = {
 
   findFiles: (req) => ipcRenderer.invoke(MESSAGES_IPC.findFiles, req),
   readChoices: (req) => ipcRenderer.invoke(MESSAGES_IPC.readChoices, req),
+  endedLogs: () => ipcRenderer.invoke(IPC.endedLogs),
+  deleteEndedLogs: () => ipcRenderer.invoke(IPC.deleteEndedLogs),
 
   loadYou: () => ipcRenderer.invoke(IPC.loadYou),
   saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),

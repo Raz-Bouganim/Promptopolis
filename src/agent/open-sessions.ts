@@ -12,7 +12,7 @@ import { EventLog } from "./event-log.ts";
 import { readLogEnd } from "./log-end.ts";
 import type { EventDraft } from "./translate.ts";
 
-const LOG_EXTENSION = ".ndjson";
+export const LOG_EXTENSION = ".ndjson";
 
 export interface OpenSession {
   readonly agentId: string;

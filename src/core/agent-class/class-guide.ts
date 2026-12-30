@@ -38,8 +38,8 @@ export function classGuide(agentClass: string, limits: ToolLimits = NO_LIMITS): 
   });
   const push: ClassAbility =
     policy.tools.includes("Bash") && isWithinLimits(limits, "Bash")
-      ? { label: "Push and pull requests", level: "limited", limit: "asks you every time" }
-      : { label: "Push and pull requests", level: "no" };
+      ? { label: "Push, publish and deploy", level: "limited", limit: "asks you every time" }
+      : { label: "Push, publish and deploy", level: "no" };
   const isMcpListed = limits.allowed?.some((tool) => tool.startsWith("mcp__")) ?? true;
   const mcp: ClassAbility = !isMcpListed
     ? { label: "Use MCP tools", level: "no" }

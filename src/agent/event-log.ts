@@ -37,14 +37,14 @@ export class EventLog {
    */
   constructor(path: string, onError?: (err: Error) => void) {
     this.path = path;
-    mkdirSync(dirname(path), { recursive: true });
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     if (existsSync(path)) {
       const { last, end } = readLogEnd(path);
       // Half a line left by a crash would corrupt the next one.
       truncateSync(path, end);
       this.seq = last?.seq ?? 0;
     }
-    this.stream = createWriteStream(path, { flags: "a" });
+    this.stream = createWriteStream(path, { flags: "a", mode: 0o600 });
     this.stream.on("error", (err) => {
       if (onError) onError(err);
       else console.error(`EventLog(${path}) write error:`, err);
