@@ -54,7 +54,7 @@ export function canChangeFiles(agentClass: string): boolean {
 /** What has to be asked first, however much the user's settings or auto mode would allow. */
 export function toolVerdict(agentClass: string, tool: string, input: ToolInput): ToolVerdict {
   if (sharesWork(tool, input)) {
-    return { kind: "ask", reason: "Every push and pull request needs your yes." };
+    return { kind: "ask", reason: "Pushing, publishing and deploying always need your yes." };
   }
   if (tool.startsWith("mcp__") && BY_NAME.get(agentClass)?.mcp === "ask") {
     return { kind: "ask", reason: `A ${agentClass} asks before using an MCP tool.` };

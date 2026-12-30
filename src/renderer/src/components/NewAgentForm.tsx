@@ -82,7 +82,7 @@ export function NewAgentForm({
             onChoose={n.setAgentClass}
           />
         </label>
-        <label title="For every agent in this project. A push or a pull request always asks you.">
+        <label title="For every agent in this project. Pushing, publishing and deploying always ask you.">
           Permissions in this project
           <TrustSelect
             value={trust[n.project]}

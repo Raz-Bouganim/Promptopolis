@@ -46,6 +46,9 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
   The app's shortcuts leave such a key alone.
 - A view is unmounted when you open another one or another agent, so what must go on lives in `main/`.
 
+**Saved logs** — the event log panel says how much the ended sessions take up and deletes them. The logs of
+open tasks stay, because continuing needs them.
+
 Waves 3-4 are proposed, not approved.
 
 Phase 3 (World) is done: truthful map, honest agents, your town, engine update, terminal agents, the
@@ -112,7 +115,7 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
   line there), and `core/local-sites.ts` is the only judge of what the preview opens. Nothing a
   terminal prints is written to disk.
 - Roles: `src/core/agent-class/` — one `AgentClassPolicy` per role (`worker.ts`, `lookout.ts`),
-  `shared-work.ts` (which calls are a push or a pull request) and `registry.ts`. The field is still
+  `shared-work.ts` (which calls are a push, a change on GitHub, a release or a deploy) and `registry.ts`. The field is still
   called `agentClass`, in events and saved files. Permissions per project: `core/trust.ts`, saved as
   `trust` in `town.json`. `npm run try-auto-mode` checks auto mode with a real login.
 - Main: `src/main/agent-supervisor.ts` (`AgentSupervisor` owns the agent Map + pending asks;
