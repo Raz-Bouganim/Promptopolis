@@ -28,6 +28,12 @@ export interface PlottedNeck extends Neck {
   readonly gap: Rect;
 }
 
+export interface PlottedBridge {
+  readonly from: string;
+  readonly to: string;
+  readonly line: readonly Point[];
+}
+
 export interface PlottedSandbar extends SandbarPlan {
   readonly from: string;
   readonly to: string;
@@ -36,7 +42,7 @@ export interface PlottedSandbar extends SandbarPlan {
 /** Every line is in sea pixels; bridges and sandbars go from shore to shore. */
 export interface Crossings {
   readonly necks: readonly PlottedNeck[];
-  readonly bridges: readonly (readonly Point[])[];
+  readonly bridges: readonly PlottedBridge[];
   readonly sandbars: readonly PlottedSandbar[];
   readonly linksOf: ReadonlyMap<string, IslandLinks>;
   /** Joined land for ships to keep clear of. */
@@ -110,7 +116,7 @@ export function plotCrossings(ends: readonly CrossingEnd[], links: MapLinks): Cr
   }));
   const route = (from: Point, to: Point): Point[] => seaRoute(from, to, obstacles);
 
-  const bridges: Point[][] = [];
+  const bridges: PlottedBridge[] = [];
   const sandbars: PlottedSandbar[] = [];
   for (const { from, to, kind } of crossings) {
     if (kind === "land") continue;
@@ -126,7 +132,7 @@ export function plotCrossings(ends: readonly CrossingEnd[], links: MapLinks): Cr
     if (kind === "sandbar") {
       sandbars.push({ from, to, line, isLand });
     } else {
-      bridges.push(line);
+      bridges.push({ from, to, line });
       addRoad(from, to, road);
     }
   }
