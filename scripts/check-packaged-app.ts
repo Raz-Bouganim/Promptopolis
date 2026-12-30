@@ -11,6 +11,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import type { PromptopolisBridge } from "../src/shared/ipc.ts";
+import type { StartResult, TerminalInfo } from "../src/shared/run-ipc.ts";
 
 const PORT = 9223;
 const START_LIMIT_MS = 40_000;
@@ -145,6 +146,19 @@ try {
 
   assert(Array.isArray((await ask("readOutsideSessions")).sessions));
   console.log("✓ Claude Code runs and lists sessions");
+
+  const opened = await inPage<StartResult>(
+    `window.promptopolis.run.openShell(${JSON.stringify(project)})`,
+  );
+  assert(opened.ok, "no terminal opens");
+  await inPage(`window.promptopolis.run.typeInTerminal(${JSON.stringify(opened.id)}, "exit 7\\r")`);
+  await until("the terminal closed", async () => {
+    const terminal = (await inPage<TerminalInfo[]>("window.promptopolis.run.listTerminals()")).find(
+      ({ id }) => id === opened.id,
+    );
+    return terminal?.ending?.exitCode === 7;
+  });
+  console.log("✓ a terminal opens and runs what is typed");
 
   await ask("spawnAgent", {
     name: "Check",

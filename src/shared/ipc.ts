@@ -17,6 +17,7 @@ import type { You } from "../core/you.ts";
 import type { MessageExtras, MessagesBridge } from "./messages-ipc.ts";
 import type { BranchBridge } from "./branch-ipc.ts";
 import type { ReviewBridge } from "./review-ipc.ts";
+import type { RunBridge } from "./run-ipc.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
@@ -172,6 +173,7 @@ export const IPC = {
 export interface PromptopolisBridge extends MessagesBridge {
   branch: BranchBridge;
   review: ReviewBridge;
+  run: RunBridge;
   spawnAgent(req: SpawnRequest): Promise<SpawnResult>;
   stopAgent(agentId: string): void;
   /** Resume a live/idle agent's session with another user turn. */

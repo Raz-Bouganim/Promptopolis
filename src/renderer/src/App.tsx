@@ -180,6 +180,8 @@ export function App(): JSX.Element {
         onAnswer: asks.answer,
         messages,
         copies,
+        trusted: town.trusted,
+        onTrustProject: () => town.setTrusted(agent.project, true),
         onSaveToRoster: isUnsaved(agent) ? () => saveAgent(agent) : null,
       }
     : null;

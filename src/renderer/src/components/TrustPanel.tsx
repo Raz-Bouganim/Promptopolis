@@ -10,7 +10,7 @@ interface TrustPanelProps {
   projects: readonly TownPlace[];
   trust: TrustChoices;
   onChoose: (project: string, trust: Trust) => void;
-  /** Projects whose own Claude settings load because the user said so here. */
+  /** Projects whose Claude settings load and commands run because the user said so here. */
   trusted: readonly string[];
   onDistrust: (project: string) => void;
 }
@@ -49,10 +49,10 @@ export function TrustPanel({
             />
             {trusted.includes(project) && (
               <button
-                title="Agents that start or continue from now on leave its Claude settings out."
+                title="Agents that start or continue from now on leave its Claude settings out, and you can't run its commands from the Run view."
                 onClick={() => onDistrust(project)}
               >
-                Stop trusting its Claude settings
+                Stop trusting this project
               </button>
             )}
           </li>

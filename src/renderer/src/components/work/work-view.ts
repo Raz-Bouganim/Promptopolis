@@ -8,6 +8,10 @@ export type WorkViewId = "conversation" | "changes" | "branch" | "run" | "journa
 export interface WorkViewProps {
   agent: AgentState;
   copies: CopiesModel;
+  /** Projects the user trusts here. */
+  trusted: readonly string[];
+  /** Trusts the agent's project. */
+  onTrustProject: () => void;
 }
 
 export interface WorkView {
