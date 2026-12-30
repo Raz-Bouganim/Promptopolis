@@ -4,6 +4,7 @@ import { freeName, isNameTaken, suggestedName } from "../../../core/agent-names.
 import type { OwnSettings } from "../../../core/own-settings.ts";
 import type { RosterMember } from "../../../core/roster.ts";
 import type { WorldState } from "../../../core/world.ts";
+import { EMPTY_DRAFT, extrasOf, type MessageDraft } from "../message-draft.ts";
 import { useWorkplace, type Workplace } from "./use-workplace.ts";
 import { useOwnSettings } from "./use-own-settings.ts";
 import { useRoster, type Roster } from "./use-roster.ts";
@@ -25,12 +26,12 @@ export interface NewAgent {
   /** What the project brings along for Claude Code. */
   ownSettings: OwnSettings;
   workplace: Workplace;
-  task: string;
+  task: MessageDraft;
   setName: (name: string) => void;
   setAgentClass: (agentClass: string) => void;
   setMember: (name: string | null) => void;
   setFolder: (folder: string) => void;
-  setTask: (task: string) => void;
+  changeTask: (change: (draft: MessageDraft) => MessageDraft) => void;
   /** Lets the user pick any folder to work in. */
   pickFolder: () => Promise<void>;
   isStarting: boolean;
@@ -51,7 +52,7 @@ export function useNewAgent(
   const [{ folder, project }, setPlace] = useState({ folder: "", project: "" });
   const ownSettings = useOwnSettings(folder, trusted);
   const roster = useRoster(folder || null, ownSettings.isTrusted);
-  const [task, setTask] = useState("");
+  const [task, setTask] = useState(EMPTY_DRAFT);
   const [isStarting, setIsStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // State only blocks a second start after a render, which a double click can outrun.
@@ -70,7 +71,7 @@ export function useNewAgent(
 
   const problemBefore = (): string | null => {
     if (!folder) return "Choose a project for the agent to work in.";
-    if (!task.trim()) return "Say what the agent should do.";
+    if (!task.text.trim()) return "Say what the agent should do.";
     if (isNameTaken(world, name)) {
       return `${name} is already working here. Pick another name, like ${freeName(world, name)}.`;
     }
@@ -99,11 +100,12 @@ export function useNewAgent(
         name,
         agentClass,
         cwd: folder,
-        prompt: task,
+        prompt: task.text,
+        ...extrasOf(task),
         hasOwnCopy: await workplace.hasOwnCopy(),
         ...(member && { rosterName: member.name }),
       });
-      setTask("");
+      setTask(EMPTY_DRAFT);
       setMember(null);
       onStarted(started.agentId, started.project);
     } catch {
@@ -133,7 +135,7 @@ export function useNewAgent(
     setAgentClass: setNewClass,
     setMember,
     setFolder: (chosen) => chooseFolder(chosen),
-    setTask,
+    changeTask: setTask,
     pickFolder,
     isStarting,
     problem,

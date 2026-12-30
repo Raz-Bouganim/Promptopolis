@@ -1,0 +1,30 @@
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip li {
+  position: relative;
+}
+
+.strip img {
+  display: block;
+  width: 72px;
+  height: 54px;
+  background: var(--surface-sunken);
+  box-shadow: 0 0 0 2px var(--border);
+  object-fit: cover;
+}
+
+.strip button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 5px 3px;
+  box-shadow: none;
+  font-size: 16px;
+}
