@@ -161,11 +161,6 @@ input:is([type="checkbox"], [type="radio"]) {
 
 /* Utilities shared by more than one component. */
 
-/* A room name, wherever it is shown. */
-.room {
-  color: var(--status-ok);
-}
-
 /* Agent status label colour — the string is `status-${agent.status}`, built in
    several components, so these stay global utilities. */
 .status-spawning {

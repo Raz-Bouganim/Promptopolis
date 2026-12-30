@@ -1,0 +1,73 @@
+.screen {
+  display: flex;
+  grid-column: 3;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 16px;
+  border-inline-start: 4px solid var(--ink);
+}
+
+/* It only takes the focus from code, and no key acts on it. */
+.screen:focus-visible {
+  outline: none;
+}
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.views button {
+  padding-inline: 10px;
+}
+
+.views button[aria-pressed="true"] {
+  background: #ffe27a;
+}
+
+.views kbd {
+  color: var(--fg-dim);
+  font: inherit;
+}
+
+.mapToggle {
+  margin-inline-start: auto;
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: var(--surface-bg);
+  box-shadow: inset 0 0 0 2px var(--border);
+}
+
+.view h3 {
+  margin: 0 0 8px;
+  font: 400 24px/1 var(--font-pixel);
+}
+
+/* A long request scrolls, so what it is about stays in sight. */
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 50%;
+  overflow-y: auto;
+}
+
+.answer > p {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* There the map is hidden anyway. */
+@media (max-width: 1180px) {
+  .mapToggle {
+    display: none;
+  }
+}

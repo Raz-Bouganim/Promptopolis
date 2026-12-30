@@ -100,6 +100,7 @@ Size and one-export-per-file are global (§2). Promptopolis specifics:
     components/              one .tsx + its .module.css each; a component with
                              real internal complexity may own a subfolder of
                              plain-.ts render helpers (see components/world-map/)
+      work/                  the work screen: a subfolder per view, listed in work-views.ts
     hooks/                   use-*.ts
     styles/                  global.css, tokens
   ```

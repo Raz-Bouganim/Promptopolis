@@ -353,7 +353,7 @@ in waves, and each wave needs its own approval before it starts.
 | Wave | What it brings | State |
 |---|---|---|
 | 1. Safe to leave running | A copy and branch per task, one task list across islands, two roles and auto mode, an installed Mac app, notifications and a "what's next" key, sessions that survive closing the app | Approved 2026-12-26 |
-| 2. Finish the work here | Review of every changed line, pull requests and their checks, a terminal, run buttons and a website preview, images and commands in messages. Finished tasks dock in the harbor as a review queue | Proposed |
+| 2. Finish the work here | Review of every changed line, pull requests and their checks, a terminal, run buttons and a website preview, images and commands in messages. Finished tasks dock in the harbor as a review queue | Approved 2026-12-29 |
 | Trial | One normal work week only in Promptopolis. Its list of reasons for leaving decides what comes next | Proposed |
 | 3. Better than the common tools | A warning when two tasks change the same file, proof with every finished task, "While you were away" | Proposed |
 | 4. Wider | A quest board, tasks across joined islands, answering terminal sessions from the map | Proposed |
