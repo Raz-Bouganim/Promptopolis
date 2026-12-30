@@ -13,6 +13,7 @@ import {
   type PromptopolisBridge,
   type SpawnRequest,
 } from "../shared/ipc.ts";
+import { MESSAGES_IPC } from "../shared/messages-ipc.ts";
 
 const bridge: PromptopolisBridge = {
   spawnAgent: (req: SpawnRequest) => ipcRenderer.invoke(IPC.spawnAgent, req),
@@ -72,6 +73,9 @@ const bridge: PromptopolisBridge = {
   canBeCopied: (folder) => ipcRenderer.invoke(IPC.canBeCopied, folder),
   readCopies: (paths) => ipcRenderer.invoke(IPC.readCopies, paths),
   removeCopy: (path) => ipcRenderer.invoke(IPC.removeCopy, path),
+
+  findFiles: (req) => ipcRenderer.invoke(MESSAGES_IPC.findFiles, req),
+  readChoices: (folder) => ipcRenderer.invoke(MESSAGES_IPC.readChoices, folder),
 
   loadYou: () => ipcRenderer.invoke(IPC.loadYou),
   saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),

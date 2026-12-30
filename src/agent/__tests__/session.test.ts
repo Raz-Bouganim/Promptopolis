@@ -51,7 +51,7 @@ let streamed: readonly object[] = backgroundRun;
 let staysOpen = true;
 /** Whether everything in `streamed` has been read. */
 let isStreamRead = false;
-const sent: string[] = [];
+const sent: unknown[] = [];
 const interrupt = vi.fn(() => Promise.resolve());
 /** What the session was told after it started, in order. */
 const changes: unknown[] = [];
@@ -72,6 +72,7 @@ interface SeenOptions {
   askWhenAutoModeCannotCheck?: boolean;
   systemPrompt?: object;
   agent?: string;
+  model?: string;
   cwd?: string;
   extraArgs?: object;
   projectConfigRoot?: string;
@@ -84,7 +85,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     prompt,
     options,
   }: {
-    prompt: AsyncIterable<{ message: { content: string } }>;
+    prompt: AsyncIterable<{ message: { content: unknown } }>;
     options: SeenOptions;
   }) => {
     seenOptions = options;
@@ -107,6 +108,10 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     return Object.assign(stream, {
       interrupt,
       applyFlagSettings: (settings: object) => Promise.resolve(void changes.push(settings)),
+      setModel: (model: string) =>
+        model === "gone"
+          ? Promise.reject(new Error("no such model"))
+          : Promise.resolve(void changes.push(model)),
       setPermissionMode: (mode: string) => Promise.resolve(void changes.push(mode)),
       getContextUsage: () =>
         Promise.resolve({
@@ -312,12 +317,12 @@ describe("spawnAgent — background subagents", () => {
   it("stays open for a follow-up after a subagent's own exit", async () => {
     const { handle } = start();
     await settle();
-    expect(handle.followUp("again")).toEqual({ ok: true });
+    expect(await handle.followUp("again")).toEqual({ ok: true });
     await settle();
     expect(sent.slice(-2)).toEqual(["go", "again"]);
     handle.stop();
     await handle.done;
-    expect(handle.followUp("late")).toMatchObject({ ok: false });
+    expect(await handle.followUp("late")).toMatchObject({ ok: false });
   });
 
   it("writes a clean exit when stopped once the stream has closed", async () => {
@@ -334,6 +339,60 @@ describe("spawnAgent — background subagents", () => {
     const { events, handle } = start();
     await handle.done;
     expect(events.at(-1)).toMatchObject({ kind: "agent.exited", code: null });
+  });
+});
+
+describe("spawnAgent — what a message carries", () => {
+  const image = { name: "cart.png", mediaType: "image/png", data: "aGk=" } as const;
+  const block = {
+    type: "image",
+    source: { type: "base64", media_type: "image/png", data: "aGk=" },
+  };
+
+  it("sends images before the text, and logs only their names", async () => {
+    const { events, handle } = start();
+    await settle();
+    await handle.followUp("look", { images: [image] });
+    await handle.followUp("", { images: [image] });
+    await settle();
+    expect(sent.slice(-2)).toEqual([[block, { type: "text", text: "look" }], [block]]);
+    expect(events.at(-1)).toMatchObject({ kind: "agent.prompt", text: "", images: ["cart.png"] });
+    expect(JSON.stringify(events)).not.toContain("aGk=");
+    handle.stop();
+    await handle.done;
+  });
+
+  it("switches the model before the message, and keeps a message whose model is refused", async () => {
+    const { events, handle } = start();
+    await settle();
+    expect(await handle.followUp("hi", { model: "haiku" })).toEqual({ ok: true });
+    expect(changes).toEqual(["haiku"]);
+    expect(events.slice(-2)).toMatchObject([
+      { kind: "model.set", source: "user", model: "haiku" },
+      { kind: "agent.prompt", text: "hi" },
+    ]);
+    expect(await handle.followUp("lost?", { model: "gone" })).toMatchObject({ ok: false });
+    expect(events.at(-1)).toMatchObject({ text: "hi" });
+    handle.stop();
+    await handle.done;
+  });
+
+  it("logs the model Claude Code reports once until it changes", async () => {
+    const init = { type: "system", subtype: "init", session_id: "sess-1" };
+    streamed = [
+      { ...init, model: "claude-opus-5-5" },
+      { ...init, model: "claude-opus-5-5" },
+      { ...init, model: "claude-haiku-5-5" },
+    ];
+    const { events, handle } = start();
+    await settle();
+    expect(events.flatMap((e) => (e.kind === "model.set" ? [e.model] : []))).toEqual([
+      "claude-opus-5-5",
+      "claude-haiku-5-5",
+    ]);
+    expect(replay(events, initialWorld()).agents["root"]?.model).toBe("claude-haiku-5-5");
+    handle.stop();
+    await handle.done;
   });
 });
 

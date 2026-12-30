@@ -12,11 +12,12 @@ import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { Trust } from "../core/trust.ts";
 import type { You } from "../core/you.ts";
+import type { MessageExtras, MessagesBridge } from "./messages-ipc.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
 export type { PermissionAsk, PermissionDecision };
 
-export interface SpawnRequest {
+export interface SpawnRequest extends MessageExtras {
   name: string;
   agentClass: string;
   cwd: string;
@@ -49,7 +50,7 @@ export interface StopAgentRequest {
 }
 
 /** Another user turn for a live or idle agent. */
-export interface FollowUpRequest {
+export interface FollowUpRequest extends MessageExtras {
   agentId: string;
   text: string;
 }
@@ -151,7 +152,7 @@ export const IPC = {
 } as const;
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
-export interface PromptopolisBridge {
+export interface PromptopolisBridge extends MessagesBridge {
   spawnAgent(req: SpawnRequest): Promise<SpawnResult>;
   stopAgent(agentId: string): void;
   /** Resume a live/idle agent's session with another user turn. */

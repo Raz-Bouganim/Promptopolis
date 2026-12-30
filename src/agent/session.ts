@@ -12,11 +12,14 @@ import { query, type Query, type Settings } from "@anthropic-ai/claude-agent-sdk
 import type { PromptopolisEvent } from "../core/events.ts";
 import { canRunCommands, toolsForClass } from "../core/agent-class/registry.ts";
 import type { Trust } from "../core/trust.ts";
+import type { SessionChoices } from "../core/session-choices.ts";
+import type { MessageExtras, MessageImage } from "../shared/messages-ipc.ts";
 import type { AskReply, PermissionAsk } from "../shared/permissions.ts";
 import { contextMeter } from "./context-meter.ts";
 import { EventLog } from "./event-log.ts";
 import { promptQueue } from "./prompt-queue.ts";
 import { quietWatch } from "./quiet-watch.ts";
+import { choicesOf } from "./session-choices.ts";
 import { toolCallOwners } from "./tool-call-owners.ts";
 import { toolGate } from "./tool-gate.ts";
 import { translate, type EventDraft } from "./translate.ts";
@@ -29,7 +32,8 @@ const AUTO_MODE_LIMITS = {
   },
 } satisfies Settings;
 
-export interface SpawnAgentOptions {
+/** `model` left out keeps the roster agent's or the user's usual one, or a continued session's. */
+export interface SpawnAgentOptions extends MessageExtras {
   agentId: string;
   name: string;
   agentClass: string;
@@ -74,7 +78,9 @@ export interface AgentHandle {
   done: Promise<void>;
   /** Hand the session another message. Mid-turn, the agent reads it at its next step.
    *  Rejected only once the process is done. */
-  followUp: (text: string) => FollowUpResult;
+  followUp: (text: string, extras?: MessageExtras) => Promise<FollowUpResult>;
+  /** What a message to it can use. */
+  choices: () => Promise<SessionChoices>;
   /** Change how its calls are decided, also in the middle of a turn. */
   setTrust: (trust: Trust) => void;
   /** End the current turn and its background work, keeping the session. */
@@ -102,6 +108,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
   const project = opts.project ?? opts.cwd;
   let trust: Trust = opts.trust ?? "ask";
   let mode: Trust | null = null;
+  let model: string | null = null;
   /** Changes when the session starts in its own copy. */
   let workFolder = opts.cwd;
   let isQuiet = false;
@@ -118,8 +125,10 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     // Each turn announces the same session again.
     if (draft.kind === "agent.session_started" && draft.sessionId === sessionId) return;
     if (draft.kind === "permission.mode_set" && draft.mode === mode) return;
+    if (draft.kind === "model.set" && draft.model === model) return;
     const event = log.append(draft.kind === "agent.spawned" ? { ...draft, project } : draft);
     if (event.kind === "permission.mode_set") mode = event.mode;
+    if (event.kind === "model.set") model = event.model;
     if (event.kind === "agent.session_started") {
       sessionId = event.sessionId;
       workFolder = event.cwd ?? workFolder;
@@ -164,10 +173,29 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     abort.abort();
   };
 
-  const send = (text: string): void => {
+  const send = (text: string, images: readonly MessageImage[] = []): void => {
     isQuiet = false;
-    emit({ kind: "agent.prompt", source: "user", agentId: opts.agentId, sessionId, text });
-    prompts.push(text);
+    emit({
+      kind: "agent.prompt",
+      source: "user",
+      agentId: opts.agentId,
+      sessionId,
+      text,
+      ...(images.length > 0 && { images: images.map(({ name }) => name) }),
+    });
+    prompts.push({ text, images });
+  };
+
+  /** @returns whether Claude Code took it */
+  const switchModel = async (wanted: string): Promise<boolean> => {
+    try {
+      await stream?.setModel(wanted);
+    } catch (error) {
+      console.warn(`[agent] ${opts.agentId} kept its model`, error);
+      return false;
+    }
+    emit({ kind: "model.set", source: "user", agentId: opts.agentId, sessionId, model: wanted });
+    return true;
   };
 
   const { askFirst, canUseTool } = toolGate({
@@ -205,6 +233,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
           preset: "claude_code",
           ...(opts.introduction !== undefined && { append: opts.introduction }),
         },
+        ...(opts.model !== undefined && { model: opts.model }),
         // Its tools and the class's are both limits: only what is in both is left.
         ...(opts.rosterName !== undefined && { agent: opts.rosterName }),
         // Replaces the whole environment, so it has to carry the user's.
@@ -283,7 +312,7 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
       sessionId: opts.resume,
     });
   }
-  send(opts.prompt);
+  send(opts.prompt, opts.images);
 
   const done = run()
     .catch((err: unknown) => fail(failureReason(err)))
@@ -298,10 +327,18 @@ export function spawnAgent(opts: SpawnAgentOptions): AgentHandle {
     isRunning: () => !isOver,
     done,
 
-    followUp(text) {
+    async followUp(text, { images, model: wanted } = {}) {
+      if (wanted !== undefined && !isOver && !(await switchModel(wanted))) {
+        return { ok: false, reason: "Claude Code can't switch to that model." };
+      }
       if (isOver) return { ok: false, reason: "the agent has finished" };
-      send(text);
+      send(text, images);
       return { ok: true };
+    },
+
+    async choices() {
+      if (isOver || !stream) throw new Error("no process runs the session");
+      return choicesOf(stream, true);
     },
 
     setTrust(wanted) {

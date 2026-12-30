@@ -1,7 +1,9 @@
-import type { KeyboardEvent } from "react";
 import type { AgentState } from "../../../core/world.ts";
 import type { Messages } from "../hooks/use-messages.ts";
+import { useSessionChoices } from "../hooks/use-session-choices.ts";
 import styles from "./MessageForm.module.css";
+import { MessageField } from "./message/MessageField.tsx";
+import { ModelSelect } from "./message/ModelSelect.tsx";
 
 interface MessageFormProps {
   agent: AgentState;
@@ -9,36 +11,46 @@ interface MessageFormProps {
 }
 
 export function MessageForm({ agent, messages }: MessageFormProps): JSX.Element {
-  const { id, name } = agent;
+  const { id, name, cwd, model, isSuspended } = agent;
   const problem = messages.problemFor(id);
   const draft = messages.draftFor(id);
+  const choices = useSessionChoices(cwd, !isSuspended);
   return (
     <form
-      className={styles.form}
       onSubmit={(e) => {
         e.preventDefault();
         void messages.send(id);
       }}
     >
-      <textarea
-        rows={2}
-        aria-label={`Message to ${name}`}
+      <MessageField
+        label={`Message to ${name}`}
         placeholder={`Tell ${name} what to do next`}
-        value={draft}
-        onChange={(e) => messages.setDraft(id, e.target.value)}
-        onKeyDown={submitOnEnter}
-      />
-      <button type="submit" className="primary" disabled={messages.isSending || !draft.trim()}>
-        Send
-      </button>
-      {problem && <p role="alert">{problem}</p>}
+        rows={2}
+        draft={draft}
+        onChange={(change) => messages.changeDraft(id, change)}
+        files={{ folder: cwd, onlyCommitted: false }}
+        choices={choices}
+      >
+        <ModelSelect
+          choices={choices}
+          chosen={draft.model}
+          current={model}
+          usual="Model"
+          onChoose={(chosen) => messages.changeDraft(id, (d) => ({ ...d, model: chosen }))}
+        />
+        <button
+          type="submit"
+          className={`primary ${styles.send}`}
+          disabled={messages.isSending || (!draft.text.trim() && draft.images.length === 0)}
+        >
+          Send
+        </button>
+      </MessageField>
+      {problem && (
+        <p role="alert" className={styles.problem}>
+          {problem}
+        </p>
+      )}
     </form>
   );
-}
-
-/** Shift+Enter starts a new line, and so does Enter while an input method is composing. */
-export function submitOnEnter(e: KeyboardEvent<HTMLTextAreaElement>): void {
-  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-  e.preventDefault();
-  e.currentTarget.form?.requestSubmit();
 }

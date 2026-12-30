@@ -1,0 +1,28 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  anchor-scope: --message;
+}
+
+.field textarea {
+  anchor-name: --message;
+  resize: vertical;
+}
+
+.problem {
+  margin: 0;
+  color: var(--status-bad);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tools select {
+  width: auto;
+  max-width: 220px;
+}

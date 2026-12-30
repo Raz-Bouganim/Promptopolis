@@ -106,14 +106,23 @@ export interface PermissionModeSetEvent extends EventBase {
   readonly mode: Trust;
 }
 
+/** The model the session answers with from now on. */
+export interface ModelSetEvent extends EventBase {
+  readonly kind: "model.set";
+  /** A full id from Claude Code, or with source `user` the short name that was picked. */
+  readonly model: string;
+}
+
 /** A user turn was handed to the session — the initial task, or a follow-up
  *  sent to a live or idle agent. Recorded so the conversation's
  *  full history and the journal are rebuildable from the log alone
  *  (VISION decision #3). `source` is `"user"`. */
 export interface AgentPromptEvent extends EventBase {
   readonly kind: "agent.prompt";
-  /** The user's message for this turn, verbatim. */
+  /** The user's message for this turn, verbatim. `""` when it is only images. */
   readonly text: string;
+  /** The names of the images sent with it. Claude Code keeps the images themselves. */
+  readonly images?: readonly string[];
 }
 
 /** One turn ended. The agent is still there, and may resume by itself while background
@@ -243,6 +252,7 @@ export type PromptopolisEvent =
   | AgentSpawnedEvent
   | SessionStartedEvent
   | PermissionModeSetEvent
+  | ModelSetEvent
   | AgentPromptEvent
   | AgentTurnFinishedEvent
   | AgentStreamClosedEvent

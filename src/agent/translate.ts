@@ -49,6 +49,8 @@ interface SdkMessageLike {
   is_error?: boolean;
   terminal_reason?: string;
   permissionMode?: string;
+  /** On an `init` message. */
+  model?: string;
   /** On a `result` message. */
   result?: string;
   errors?: string[];
@@ -129,6 +131,15 @@ export function translate(
           agentId,
           sessionId: msg.session_id,
           ...(msg.cwd !== undefined && { cwd: msg.cwd }),
+        });
+      }
+      if (msg.subtype === "init" && msg.model) {
+        drafts.push({
+          kind: "model.set",
+          source: "system",
+          agentId,
+          sessionId: sid,
+          model: msg.model,
         });
       }
       if (msg.subtype === "init" || msg.subtype === "status") {
