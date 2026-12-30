@@ -9,6 +9,7 @@ import { lengthOf, type Point, type Rect } from "./island/paths.ts";
 import type { Isle, IslandModel } from "./isle.ts";
 import { createLabels } from "./labels.ts";
 import { suggestionKey, type MapLinks } from "./links/crossings.ts";
+import type { CrossingInView, SignedIsland } from "./links/sign-places.ts";
 import { createChartView } from "./sea/chart-view.ts";
 import { createSmallMap } from "./sea/small-map.ts";
 import { createShipView } from "./sea/ship-view.ts";
@@ -38,14 +39,18 @@ export interface MapState {
 
 /** Where labels go on the canvas, in CSS pixels. What is missing here is out of view. */
 export interface SignSpots {
-  /** Over each island, then below it. */
-  readonly projects: ReadonlyMap<string, readonly Point[]>;
+  readonly projects: ReadonlyMap<string, Omit<SignedIsland, "project" | "sign">>;
+  /** What an island's sign would hide, or seem tied to. */
+  readonly crossings: readonly CrossingInView[];
   /** Points along each suggestion's sandbar by `suggestionKey`, the best one first. */
   readonly suggestions: ReadonlyMap<string, readonly Point[]>;
 }
 
 /** Where along a sandbar its question may go, as shares of its length. */
 const PROMPT_SHARES = [0.5, 0.35, 0.65, 0.2, 0.8];
+
+/** How far the ship on the chart reaches below its mooring as it bobs, in art pixels. */
+const SHIP_DRAFT = 32;
 
 export interface MapEvents {
   onOpen(project: string): void;
@@ -210,20 +215,27 @@ export function createMapView(
     });
     const isInView = ({ x, y }: Point): boolean => x > 0 && x < width && y > 0 && y < height;
 
-    const projects = new Map<string, readonly Point[]>();
+    const projects = new Map<string, Omit<SignedIsland, "project" | "sign">>();
     for (const isle of sea.isles) {
       if (!isFar && isle === here) continue;
-      const { center, radius } = isle;
+      const { center, radius, mooring } = isle;
       const over = onCanvas({ x: center.x, y: center.y - radius.y - (isFar ? 58 : 50) });
-      const below = onCanvas({ x: center.x, y: center.y + radius.y });
-      if (isInView(over)) projects.set(isle.project, [over, below]);
+      const bottom = Math.max(center.y + radius.y, mooring.y + SHIP_DRAFT);
+      const below = onCanvas({ x: center.x, y: bottom });
+      if (isInView(over)) projects.set(isle.project, { over, below, reach: radius.x * zoom });
     }
+    const { bridges, sandbars } = sea.crossings;
+    const crossings = [...bridges, ...sandbars].map(({ from, to, line }) => ({
+      from,
+      to,
+      points: line.map(onCanvas).filter(isInView),
+    }));
     const suggestions = new Map<string, readonly Point[]>();
-    for (const { from, to, line } of sea.crossings.sandbars) {
+    for (const { from, to, line } of sandbars) {
       const points = PROMPT_SHARES.map((share) => onCanvas(line[Math.floor(line.length * share)]!));
       suggestions.set(suggestionKey(from, to), points.filter(isInView));
     }
-    events.onFrame({ projects, suggestions });
+    events.onFrame({ projects, crossings, suggestions });
   };
 
   const tick = (): void => {

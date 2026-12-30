@@ -24,7 +24,8 @@ import { LinkPrompts } from "./LinkPrompts.tsx";
 import type { Stage } from "./world-map/island/look.ts";
 import { LABEL_FONT } from "./world-map/labels.ts";
 import type { Point, Rect } from "./world-map/island/paths.ts";
-import { boxAbove, clearSpot, type Size } from "./world-map/links/clear-spot.ts";
+import { boxAbove, clearSpot, type Room, type Size } from "./world-map/links/clear-spot.ts";
+import { signPlaces } from "./world-map/links/sign-places.ts";
 import {
   createMapView,
   type MapState,
@@ -167,7 +168,8 @@ export function WorldMap({
               const inTheWay = [...Array.from(cornerRef.current?.children ?? []), smallMap].flatMap(
                 (e) => boxIn(host, e),
               );
-              placeSigns(signs, spots, inTheWay);
+              const canvas = { width: host.clientWidth, height: host.clientHeight };
+              placeSigns(signs, spots, { canvas, taken: inTheWay });
             },
           },
         );
@@ -298,7 +300,7 @@ function boxIn(host: HTMLElement, element: Element): Rect[] {
 function placeSigns(
   elements: ReadonlyMap<string, HTMLElement>,
   spots: SignSpots,
-  inTheWay: readonly Rect[],
+  { canvas, taken: inTheWay }: Room,
 ): void {
   const taken = [...inTheWay];
   const place = (element: HTMLElement, spot: Point | null): void => {
@@ -308,13 +310,17 @@ function placeSigns(
     element.style.transform = transform;
     element.style.visibility = spot ? "visible" : "hidden";
   };
+  const islands = [...spots.projects].flatMap(([project, spot]) => {
+    const element = elements.get(project);
+    return element ? [{ ...spot, project, sign: sizeOf(element) }] : [];
+  });
+  const places = signPlaces(islands, spots.crossings, { canvas, taken: inTheWay });
   for (const [key, element] of elements) {
-    if (spots.suggestions.has(key)) continue;
-    place(element, clearSpot(spots.projects.get(key) ?? [], sizeOf(element), inTheWay));
+    if (!spots.suggestions.has(key)) place(element, places.get(key) ?? null);
   }
   for (const [key, points] of spots.suggestions) {
     const element = elements.get(key);
-    if (element) place(element, clearSpot(points, sizeOf(element), taken));
+    if (element) place(element, clearSpot(points, sizeOf(element), { canvas, taken }));
   }
 }
 

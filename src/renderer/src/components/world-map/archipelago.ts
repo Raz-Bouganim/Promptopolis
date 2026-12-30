@@ -68,7 +68,7 @@ export class Archipelago {
     const { necks, bridges, sandbars } = this.crossings;
     return this.#chart.chart(this.isles, {
       necks,
-      bridges,
+      bridges: bridges.map((b) => b.line),
       sandbars: sandbars.map((s) => s.line),
     });
   }
