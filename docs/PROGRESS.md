@@ -35,7 +35,7 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
 | Part | Its place |
 |---|---|
 | Review: changed lines, comments to the agent, boats dock in the harbor | `components/work/changes/` |
-| Pull requests: commit, open, checks, merge | `components/work/branch/` |
+| Pull requests: commit, open, checks, merge (built) | `components/work/branch/` |
 | Run: terminal, run and test buttons, website preview | `components/work/run/` |
 | Better messages: images, file picker, commands, model choice | `MessageForm`, `use-messages.ts` |
 
@@ -130,6 +130,11 @@ Reference notes (paths as of the Phase 1.5 refactor — see `docs/progress-archi
 _Newest first, one line each. Full detail for everything up to 2026-09-11 is in
 `docs/progress-archive.md`._
 
+- **2026-12-30** — A task's work goes from changed files to merged in the Branch view: pick files and commit, push
+  and open a pull request, follow its checks, merge on a second click. `agent/work-branch.ts` runs git and
+  `agent/github.ts` the user's own `gh`; `main/branch-work.ts` does one thing at a time per folder and keeps a
+  failure while no view is open. A merge names the commit you saw, so GitHub refuses it when a newer one was
+  pushed. Pull requests from a fork aren't found, and a push only ever goes to `origin`.
 - **2026-12-30** — Review a task's changes: every changed line in the Changes view, comments on lines that go to
   the agent as one message, and the file opens at the line in an editor each person chooses. A finished task with
   changes docks beside the pier with crates aboard and says "Done, ready for your review".
@@ -599,7 +604,8 @@ _Things learned the hard way. One line each — what broke, and what fixed it._
 
 - **`git diff` leaves out new files.** `git add --intent-to-add` lists them, through a throwaway
   `GIT_INDEX_FILE` so the agent's own index stays as it was.
-- **A squash merge leaves a branch's changes "not in the project"**, because the commits differ. Such a task stays docked.
+- **A squash merge makes a new commit, so ancestry says the work isn't merged.** `git merge-tree` tells: merging it
+  again would change nothing. Once the same lines change again in the project, that no longer works.
 - **Pixi's `preference: "webgl"` still falls back to other renderers.** Pass an array
   (`["webgl"]`) to allow only the ones listed; `init()` then rejects when none is available.
 - **`x * bigPrime` loses its low bits past 2^53.** Hashes of 32-bit seeds need `Math.imul`.

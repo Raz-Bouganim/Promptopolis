@@ -51,6 +51,7 @@ import {
 } from "../shared/ipc.ts";
 import { AgentSupervisor } from "./agent-supervisor.ts";
 import { Alerts } from "./alerts.ts";
+import { handleBranchChannels } from "./branch-handlers.ts";
 import { notify } from "./notify.ts";
 import { isTrusted } from "./project-trust.ts";
 import { handleReview } from "./review-handlers.ts";
@@ -328,6 +329,8 @@ void app.whenReady().then(async () => {
     (_evt, { draft, project }: SaveToRosterRequest): SaveToRosterResult =>
       saveToRoster(draft, project, slug(draft.name)),
   );
+
+  handleBranchChannels();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

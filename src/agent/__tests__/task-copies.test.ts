@@ -75,6 +75,21 @@ describe("readCopies", () => {
     expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: false } });
   });
 
+  it("knows changes that were merged as one new commit", async () => {
+    for (const name of ["one.ts", "two.ts"]) {
+      writeFileSync(join(copy, name), name);
+      git(copy, "add", ".");
+      commit(copy);
+    }
+    git(project, "merge", "--squash", BRANCH);
+    commit(project);
+    expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: false } });
+    writeFileSync(join(copy, "three.ts"), "");
+    git(copy, "add", ".");
+    commit(copy);
+    expect(await readCopies([copy])).toMatchObject({ [copy]: { hasChanges: true } });
+  });
+
   it("counts commits on no branch at all", async () => {
     git(copy, "switch", "--detach");
     commit(copy);

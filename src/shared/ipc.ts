@@ -14,6 +14,7 @@ import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { Trust } from "../core/trust.ts";
 import type { You } from "../core/you.ts";
+import type { BranchBridge } from "./branch-ipc.ts";
 import type { ReviewBridge } from "./review-ipc.ts";
 import type { AskReply, PermissionAsk, PermissionDecision } from "./permissions.ts";
 
@@ -168,6 +169,7 @@ export const IPC = {
 
 /** Shape exposed on `window.promptopolis` by the preload script. */
 export interface PromptopolisBridge {
+  branch: BranchBridge;
   review: ReviewBridge;
   spawnAgent(req: SpawnRequest): Promise<SpawnResult>;
   stopAgent(agentId: string): void;
