@@ -46,6 +46,9 @@ follow in parallel, one PR each, and each has its own place so they don't meet i
   The app's shortcuts leave such a key alone.
 - A view is unmounted when you open another one or another agent, so what must go on lives in `main/`.
 
+**Saved logs** — the event log panel says how much the ended sessions take up and deletes them. The logs of
+open tasks stay, because continuing needs them.
+
 Waves 3-4 are proposed, not approved.
 
 Phase 3 (World) is done: truthful map, honest agents, your town, engine update, terminal agents, the

@@ -292,6 +292,9 @@ void app.whenReady().then(async () => {
   ipcMain.handle(IPC.readCopies, (_evt, paths: string[]) => readCopies(paths));
   ipcMain.handle(IPC.removeCopy, (_evt, path: string) => supervisor.removeCopy(path));
 
+  ipcMain.handle(IPC.endedLogs, () => supervisor.endedLogs());
+  ipcMain.handle(IPC.deleteEndedLogs, () => supervisor.deleteEndedLogs());
+
   ipcMain.handle(IPC.loadYou, loadYou);
   ipcMain.handle(IPC.saveYou, (_evt, you: unknown) => saveYou(you));
   ipcMain.handle(IPC.loadRoster, (_evt, folder: string | null) => readRoster(folder));

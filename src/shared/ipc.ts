@@ -8,6 +8,7 @@ import type { Checks } from "../core/checks.ts";
 import type { Copies, RemoveCopyResult } from "../core/copies.ts";
 import type { FoundLink } from "../core/links.ts";
 import type { RosterDraft, RosterMember } from "../core/roster.ts";
+import type { SavedLogs } from "../core/saved-logs.ts";
 import type { Unpushed } from "../core/unpushed.ts";
 import type { OutsideReading, ProjectRecord, TownChoices } from "../core/town.ts";
 import type { Trust } from "../core/trust.ts";
@@ -140,6 +141,10 @@ export const IPC = {
   readCopies: "copy:read",
   /** renderer -> main, invoke: copy path -> RemoveCopyResult */
   removeCopy: "copy:remove",
+  /** renderer -> main, invoke: SavedLogs */
+  endedLogs: "logs:ended",
+  /** renderer -> main, invoke: nothing -> nothing */
+  deleteEndedLogs: "logs:delete-ended",
   /** renderer -> main, invoke: You, or null before the user made a character */
   loadYou: "you:load",
   /** renderer -> main, invoke: You -> what was saved */
@@ -189,6 +194,9 @@ export interface PromptopolisBridge {
   readCopies(paths: readonly string[]): Promise<Copies>;
   /** Refuses while the copy holds unsaved work or an agent uses it. */
   removeCopy(path: string): Promise<RemoveCopyResult>;
+  endedLogs(): Promise<SavedLogs>;
+  /** Leaves the logs of open sessions, and Claude Code's own history. */
+  deleteEndedLogs(): Promise<void>;
   /** `null` until the user makes a character. */
   loadYou(): Promise<You | null>;
   saveYou(you: You): Promise<You>;

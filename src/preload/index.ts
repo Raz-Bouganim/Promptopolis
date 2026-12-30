@@ -73,6 +73,9 @@ const bridge: PromptopolisBridge = {
   readCopies: (paths) => ipcRenderer.invoke(IPC.readCopies, paths),
   removeCopy: (path) => ipcRenderer.invoke(IPC.removeCopy, path),
 
+  endedLogs: () => ipcRenderer.invoke(IPC.endedLogs),
+  deleteEndedLogs: () => ipcRenderer.invoke(IPC.deleteEndedLogs),
+
   loadYou: () => ipcRenderer.invoke(IPC.loadYou),
   saveYou: (you) => ipcRenderer.invoke(IPC.saveYou, you),
   loadRoster: (folder) => ipcRenderer.invoke(IPC.loadRoster, folder),

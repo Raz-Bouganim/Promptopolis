@@ -23,6 +23,7 @@ import { YouForm } from "./components/YouForm.tsx";
 import { YourRow } from "./components/YourRow.tsx";
 import { ProjectLinks } from "./components/ProjectLinks.tsx";
 import { RawLog } from "./components/RawLog.tsx";
+import { SavedLogsNote } from "./components/SavedLogsNote.tsx";
 import { SidePanel } from "./components/SidePanel.tsx";
 import type { Talk } from "./components/talk.ts";
 import { TaskList } from "./components/TaskList.tsx";
@@ -323,6 +324,7 @@ export function App(): JSX.Element {
             selectedId={agent?.id ?? null}
             selectedName={agent?.name}
           />
+          <SavedLogsNote />
         </SidePanel>
       )}
       {panel === "projects" && (
